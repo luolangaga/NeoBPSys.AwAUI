@@ -272,6 +272,10 @@ public sealed partial class MainView
                 await Do(PostOwnPrimaryUserCloseProof);await Task.Delay(450);
                 await Do(()=>{
                     Check(primaryUserCloseRequests==1&&primaryExitDialogOpen.Peek()&&FindTourElement(Root!.RootElement,e=>e.HasClass("af-dialog-command")&&e.GetAttribute("aria-label")==AppLocale.Key("Confirm","确认")) is not null,"actual own HWND WM_CLOSE raises UserClosing and shows exit confirmation instead of closing");
+                    ConfirmBpuiActivation("synthetic-exit-queue.bpui");
+                    ProcessPendingBpuiActivation();
+                    Check(pendingBpuiActivations.Count==1&&!modalOpen.Peek(),"package activation deferred behind the native exit dialog");
+                    pendingBpuiActivations.Clear();
                     SaveTourProofImage(Root!,Path.Combine(root,tag+"-exit-confirmation.png"));
                     Click("PrimaryExitCancel");
                 });
