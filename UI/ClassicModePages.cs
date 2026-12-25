@@ -12,6 +12,9 @@ namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
     readonly List<Window> classicWindows=new();
+    Window? classicModalOwner;
+    bool ShouldRenderPrimaryModal=>classicModalOwner is null;
+    void CaptureClassicModalOwner()=>classicModalOwner=classicWindows.LastOrDefault(w=>w.Host?.Window.IsActive==true);
     readonly State<bool> classicTalentExpanded=new(false),classicGameDataExpanded=new(false),classicScorePreview=new(false),classicBanExpanded=new(false),classicGlobalRecordExpanded=new(false);
     void CloseClassicWindows()
     {
@@ -20,22 +23,24 @@ public sealed partial class MainView
     }
     void ClassicShow(string title,float width,float height,Func<Node> content)
     {
-        var window=new Window(new WindowOptions {Title=title,Size=new Size(width,height),MinWidth=width==1280?1200:width==1000?800:Math.Min(680,width),MinHeight=width==1280?760:width==1000?600:Math.Min(420,height),Resizable=true,Decorations=WindowDecorations.ExtendClientArea,StartupLocation=WindowStartupLocation.CenterScreen});
+        var options=new WindowOptions {Title=title,Size=new Size(width,height),MinWidth=width==1280?1200:width==1000?800:Math.Min(680,width),MinHeight=width==1280?760:width==1000?600:Math.Min(420,height),Resizable=true,Decorations=WindowDecorations.ExtendClientArea,StartupLocation=WindowStartupLocation.CenterScreen};
+        if(NeoApplication.CaptureTest){options.ShowInTaskbar=false;options.ShowActivated=false;options.CanActivate=false;options.Position=new Point(-7600,-5000);options.StartupLocation=WindowStartupLocation.Manual;}
+        var window=new Window(options);
         classicWindows.Add(window);
-        window.Closed+=_=>classicWindows.Remove(window);
+        window.Closed+=_=>{classicWindows.Remove(window);if(ReferenceEquals(classicModalOwner,window)){classicModalOwner=null;CloseModal();modalContent=null;Refresh();}};
         window.Content=new ClassicNativeView(this,title,content);
         window.Show();
     }
-    public void OpenClassicBackend()=>ClassicShow("经典后台管理",1280,760,ClassicBackendCard);
+    public void OpenClassicBackend()=>ClassicShow("经典后台管理",1280,760,()=>ClassicBackendCard(false));
     void OpenClassicPage(string title,Func<Node> content)=>ClassicShow(title,1000,760,content);
-    Node ClassicBackendCard()
+    Node ClassicBackendCard(bool isPrimary=false)
     {
         Node Expand(string title,State<bool> open,Func<Node> content)=>new F.Expander{
             Header=AppLocale.Text(title),Content=content(),IsExpanded=open.Value,IsExpandedChanged=v=>open.Value=v,Padding=10,Style="margin:10px 0 0 0;"};
         Node Column(params Node[] children)=>new F.ScrollViewer(DataStack(children)){VerticalScrollBarVisibility=F.ScrollBarVisibility.Auto,Style="min-height:0;max-height:100%;"};
         var management=DataCard(DataStack(Tx("管理入口","title"),new F.WrapPanel(
-            Btn("前台管理",()=>OpenClassicPage("前台管理",FrontPage)),Btn("设置",()=>OpenClassicPage("设置",SettingsPage)),Btn("SmartBP",()=>OpenClassicPage("SmartBP",SmartBpPage)),Btn("队员信息",()=>OpenClassicPage("队员信息",TeamPage)),
-            Btn("切换现代后台",()=>{CloseClassicWindows();Go("home");})){Spacing=8,Style="margin-top:10px;"}));
+            Btn("前台管理",()=>OpenClassicPage("前台管理",FrontPage)),TourTarget(Btn("设置",()=>OpenClassicPage("设置",SettingsPage)),"ClassicSettingsPage"),Btn("SmartBP",()=>OpenClassicPage("SmartBP",SmartBpPage)),Btn("队员信息",()=>OpenClassicPage("队员信息",TeamPage)),
+            TourTarget(Btn(isPrimary?"下次启动现代后台":"切换现代后台",()=>ClassicSwitchToModern(isPrimary)),"ClassicSwitchModern")){Spacing=8,Style="margin-top:10px;"}));
         var center=Column(ClassicBanCards(Camp.Hun),ClassicBanCards(Camp.Sur),ClassicPickCard());
         var left=Column(management,MapPage(),Expand("禁用数量控制",classicBanExpanded,ClassicBanCount));
         var right=Column(ClassicScoreControl(),Expand("天赋",classicTalentExpanded,TalentPage),Expand("赛后数据",classicGameDataExpanded,GameDataPage),Expand("全局禁用记录",classicGlobalRecordExpanded,ClassicGlobalRecord));
@@ -83,17 +88,17 @@ public sealed partial class MainView
             var global=camp==Camp.Sur?game.SurTeam.GlobalBannedSurList:game.HunTeam.GlobalBannedHunList;
             return HasCharacter(current,c)||HasCharacter(global,c)||(camp==Camp.Sur&&game.SurPlayerList.Where((_,i)=>i!=index).Any(p=>p.Character?.ImageFileName==c.ImageFileName));
         }
-        Node Player(Player model,int i)=>DataStack(Tx(model.Member.Name),
+        Node Player(Player model,int i)=>DataStack(RawText(model.Member.Name),
             SelectorCard("classicPickSur"+i,Camp.Sur,model.Character,c=>Unavailable(Camp.Sur,i,c),(value,empty)=>PickCommit(Camp.Sur,i,value,empty)),
             new F.StackPanel(Enumerable.Range(0,4).Where(j=>j!=i).Select(j=>Btn((j+1).ToString(),()=>_ = SwapPicks(i,j))).ToArray()){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10});
         return DataCard(DataStack(DataRow(Tx("选择角色","title"),new F.CheckBox{Content="允许角色重选",IsChecked=allowReselect.Value,IsCheckedChanged=v=>allowReselect.Value=v==true}),
             Tx("求生者"),new F.WrapPanel(game.SurPlayerList.Select((p,i)=>Player(p,i)).ToArray()){Spacing=8},
-            Tx("监管者"),DataStack(Tx(game.HunPlayer.Member.Name),
+            Tx("监管者"),DataStack(RawText(game.HunPlayer.Member.Name),
                 SelectorCard("classicPickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty)))));
     }
     Node ClassicGlobalRecord()
     {
-        Node Record(Team team)=>DataCard(DataStack(Tx(team.Name,"title"),Tx("求生者"),
+        Node Record(Team team)=>DataCard(DataStack(RawText(team.Name,"title"),Tx("求生者"),
             new F.WrapPanel(team.GlobalBannedSurRecordList.Select((c,i)=>SelectorCard("classic"+team.TeamType+"RS"+i,Camp.Sur,c,_=>false,(value,empty)=>{team.GlobalBannedSurRecordList[i]=value;Refresh();},true,true)).ToArray()){Spacing=8},
             Tx("监管者"),new F.WrapPanel(team.GlobalBannedHunRecordList.Select((c,i)=>SelectorCard("classic"+team.TeamType+"RH"+i,Camp.Hun,c,_=>false,(value,empty)=>{team.GlobalBannedHunRecordList[i]=value;Refresh();},true,true)).ToArray()){Spacing=8}));
         return DataStack(new F.CheckBox{Content="自动记录",IsChecked=recordGlobal.Value,IsCheckedChanged=v=>recordGlobal.Value=v==true},Record(home),Record(away));
@@ -115,8 +120,8 @@ public sealed partial class MainView
             DataRow(new F.StackPanel(Preset(GameResult.Escape4),Preset(GameResult.Escape3)){Spacing=8},
                 new F.StackPanel(Preset(GameResult.Tie)){Style="margin:28px 4px 0 0;"},
                 new F.StackPanel(Preset(GameResult.Out4),Preset(GameResult.Out3)){Spacing=8}),controls,
-            Tx(home.Name+$" W:{game.MatchScore.HomeMajorWin} D:{game.MatchScore.HomeMajorTie} 小比分:{game.MatchScore.HomeCurrentMinorScoreText} 总小比分:{game.MatchScore.HomeTotalMinorScore}"),
-            Tx(away.Name+$" W:{game.MatchScore.AwayMajorWin} D:{game.MatchScore.AwayMajorTie} 小比分:{game.MatchScore.AwayCurrentMinorScoreText} 总小比分:{game.MatchScore.AwayTotalMinorScore}")));
+            RawText(home.Name+$" W:{game.MatchScore.HomeMajorWin} D:{game.MatchScore.HomeMajorTie} {AppLocale.Text("小比分")}:{game.MatchScore.HomeCurrentMinorScoreText} {AppLocale.Text("总小比分")}:{game.MatchScore.HomeTotalMinorScore}"),
+            RawText(away.Name+$" W:{game.MatchScore.AwayMajorWin} D:{game.MatchScore.AwayMajorTie} {AppLocale.Text("小比分")}:{game.MatchScore.AwayCurrentMinorScoreText} {AppLocale.Text("总小比分")}:{game.MatchScore.AwayTotalMinorScore}")));
     }
     sealed class ClassicNativeView(MainView owner,string title,Func<Node> render):Component
     {
@@ -124,11 +129,11 @@ public sealed partial class MainView
         protected override void OnMount(){if(Root?.Host is {} host)F.FluentControls.UseFluentUI(host);}
         protected override Node Build()
         {
-            _=owner.revision.Value;
+            _=owner.revision.Value;var open=owner.modalOpen.Value;
             return Styled(owner.dark.Value?"app app-dark":"app","width:100%;height:100%;overflow:hidden;",
                 new F.FluentTitleBar{Height=35,Title=AppLocale.Text(title),IsPaneToggleVisible=false,ShowCaptionButtons=true,IconSource=ImageSource.FromFile(Path.Combine(AssetRoot,"icon.png"))},
                 Styled("column","flex:1;min-height:0;overflow:hidden;padding:8px;",render()),
-                owner.modalContent is {} modal?new F.ContentDialog{IsOpen=owner.modalOpen.Value,IsOpenChanged=open=>owner.modalOpen.Value=open,Content=modal(),IsLightDismissEnabled=false,Width=600}:new F.Border());
+                ReferenceEquals(owner.classicModalOwner,HostWindow)&&owner.modalContent is {} modal?new F.ContentDialog{IsOpen=open,IsOpenChanged=value=>owner.modalOpen.Value=value,Closed=_=>{if(!owner.modalOpen.Peek()&&ReferenceEquals(owner.classicModalOwner,HostWindow)){owner.classicModalOwner=null;owner.modalContent=null;owner.Refresh();}},Content=modal(),IsLightDismissEnabled=false,Width=600}:new F.Border());
         }
     }
     void OpenFreeInGameScoreEditor()

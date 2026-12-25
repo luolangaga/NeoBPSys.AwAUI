@@ -37,11 +37,11 @@ public sealed partial class MainView
     {
        var profile=RapidNativeModelCatalog.Read().First(p=>p.Id==ocrRapidProfileId.Value);
        ShowModal(()=>Box("column",Tx("可信模型清单","heading"),Tx("仅接受下列原版清单中的完全匹配资产。不自动下载或安装运行库。","subtitle"),
-          Box("column",profile.Files.Select(file=>(Node)Card(file.FileName,Tx(file.Sha256),Tx(file.Source??"本机可信 NuGet 包内资源","subtitle"))).ToArray()),Btn("关闭",CloseModal)));
+          Box("column",profile.Files.Select(file=>(Node)Card(file.FileName,Tx(file.Sha256),Tx(file.Source??"本机可信 NuGet 包内资源","subtitle"))).ToArray()),TourTarget(Btn("关闭",CloseModal),"SmartBpRapidManifestClose")));
     }
     Node SmartBpRapidProviderControls()=>Box("column",
         Row(Btn(ocrUseRapid.Value?"赛后 OCR：RapidOCR":"OCR：Tesseract",()=>{if(!ocrBusy.Value&&!forceSyncBusy.Value)ocrUseRapid.Value=!ocrUseRapid.Value;}),
-            Btn("选择 RapidOCR 模型",ChooseRapidProfile),Btn("选择并校验本地模型",()=>_ = PickRapidModelFolder()),Btn("查看模型清单",ShowRapidManifest)),
+            Btn("选择 RapidOCR 模型",ChooseRapidProfile),Btn("选择并校验本地模型",()=>_ = PickRapidModelFolder()),TourTarget(Btn("查看模型清单",ShowRapidManifest),"SmartBpRapidManifestButton")),
         Tx(ocrRapidProfileId.Value+" · "+ocrRapidStatus.Value,"subtitle"),
         Tx("RapidOCR CPU 原生 AOT 辅助程序。包内 Latin 适用于英文/数字赛后；仅选中并通过原版 SHA256 校验的中文模型才用于 BP 阶段。其他情况保持 Tesseract。","subtitle"));
 }

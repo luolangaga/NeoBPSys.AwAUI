@@ -1,0 +1,86 @@
+[
+  {
+    "Page": "home",
+    "Pass": true,
+    "ReadyMs": 618,
+    "Hwnd": 20845818,
+    "Exited": false
+  },
+  {
+    "Page": "team",
+    "Pass": true,
+    "ReadyMs": 519,
+    "Hwnd": 20911354,
+    "Exited": false
+  },
+  {
+    "Page": "map",
+    "Pass": true,
+    "ReadyMs": 659,
+    "Hwnd": 20976890,
+    "Exited": false
+  },
+  {
+    "Page": "banhun",
+    "Pass": true,
+    "ReadyMs": 865,
+    "Hwnd": 21042426,
+    "Exited": false
+  },
+  {
+    "Page": "bansur",
+    "Pass": true,
+    "ReadyMs": 936,
+    "Hwnd": 21107962,
+    "Exited": false
+  },
+  {
+    "Page": "pick",
+    "Pass": true,
+    "ReadyMs": 671,
+    "Hwnd": 21173498,
+    "Exited": false
+  },
+  {
+    "Page": "talent",
+    "Pass": true,
+    "ReadyMs": 546,
+    "Hwnd": 21239034,
+    "Exited": false
+  },
+  {
+    "Page": "smartbp",
+    "Pass": true,
+    "ReadyMs": 519,
+    "Hwnd": 21304570,
+    "Exited": false
+  },
+  {
+    "Page": "front",
+    "Pass": true,
+    "ReadyMs": 542,
+    "Hwnd": 21370106,
+    "Exited": false
+  },
+  {
+    "Page": "score",
+    "Pass": true,
+    "ReadyMs": 507,
+    "Hwnd": 35916996,
+    "Exited": false
+  },
+  {
+    "Page": "data",
+    "Pass": true,
+    "ReadyMs": 527,
+    "Hwnd": 17174740,
+    "Exited": false
+  },
+  {
+    "Page": "settings",
+    "Pass": true,
+    "ReadyMs": 613,
+    "Hwnd": 17240276,
+    "Exited": false
+  }
+]

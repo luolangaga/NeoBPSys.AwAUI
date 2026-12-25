@@ -8,15 +8,17 @@ public sealed partial class MainView
 {
  sealed partial class BehaviorEditor
  {
-  void OpenGraphCanvas(){var set=setIndex.Value;var b=behaviorIndex.Value;var graph=graphName.Value;var w=new Window(new WindowOptions{Title="动画节点画布 - "+graph,Size=new Size(1200,750),MinWidth=750,MinHeight=480,Resizable=true});w.Content=new GraphCanvasEditor(doc,set,b,graph,()=>revision.Value++);w.Show();}
-  sealed class GraphCanvasEditor(FrontedBehaviorDocument document,int set,int behavior,string graphName,Action changed):Component
+  void OpenGraphCanvas(){var set=setIndex.Value;var b=behaviorIndex.Value;var graph=graphName.Value;var w=new Window(new WindowOptions{Title="动画节点画布 - "+graph,Size=new Size(1200,750),MinWidth=750,MinHeight=480,Resizable=true});w.Content=new GraphCanvasEditor(doc,set,b,graph);w.Show();}
+  sealed class GraphCanvasEditor(FrontedBehaviorDocument document,int set,int behavior,string graphName):Component
   {
    readonly State<int> rev=new(0);readonly State<string> status=new(""),selected=new(""),newType=new("action.animateProperty");
    sealed record GraphNode(string Id,string Type,int Index,double X,double Y,string[] Outputs);
    Element? active;long pointer;double sx,sy,dx,dy;GraphNode? dragging;string? wirePort;double originX,originY;IReadOnlyList<GraphNode> rendered=[];
    const double NW=184,NH=92;
-   protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
-   void Apply(Action change){try{change();changed();rev.Value++;status.Value="已更新";}catch(Exception e){status.Value=e.Message;}}
+   protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);document.Changed+=OnDocumentChanged;}
+   protected override void OnUnmount()=>document.Changed-=OnDocumentChanged;
+   void OnDocumentChanged(){rev.Value++;}
+   void Apply(Action change){try{change();status.Value="已更新";}catch(Exception e){status.Value=e.Message;}}
    static double Number(JsonNode? node)=>node is null?0:double.TryParse(node.ToString(),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var value)?value:0;
    static string Style(FormattableString s)=>s.ToString(System.Globalization.CultureInfo.InvariantCulture);
    static Node Line(double x1,double y1,double x2,double y2,string color,int index,Action? remove=null){var length=Math.Sqrt(Math.Pow(x2-x1,2)+Math.Pow(y2-y1,2));var angle=Math.Atan2(y2-y1,x2-x1)*180/Math.PI;return new Div{Key="edge-"+index,Id="graph-edge-"+index,Style=Style($"position:absolute;left:{x1}px;top:{y1}px;width:{length}px;height:3px;background:{color};transform-origin:0% 50%;transform:rotate({angle}deg);z-index:1;cursor:pointer;"),OnClick=remove is null?null:_=>remove()};}
@@ -31,6 +33,9 @@ public sealed partial class MainView
   }
  }
 }
+
+
+
 
 
 

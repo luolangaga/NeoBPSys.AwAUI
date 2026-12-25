@@ -22,7 +22,7 @@ public sealed partial class MainView
   }return result.OrderBy(p=>p.Name,StringComparer.CurrentCulture).ToArray();
  }
  void ActivateInstalledPackage(string path){
-  try{if(!string.IsNullOrEmpty(path))_=FrontedPackage.LoadDirectory(path);foreach(var key in frontWindows.Keys.ToArray())CloseFront(key);packageDir.Value=path;PersistFrontPackage();InvalidateWebLayout();Refresh();Report(path.Length==0?"已使用内置默认布局":"已切换前台布局包");}catch(Exception e){Report(e.Message);}
+  try{if(!string.IsNullOrEmpty(path))_=FrontedPackage.LoadDirectory(path);foreach(var key in frontWindows.Keys.ToArray())DestroyFront(key);packageDir.Value=path;PersistFrontPackage();InvalidateWebLayout();Refresh();Report(path.Length==0?"已使用内置默认布局":"已切换前台布局包");}catch(Exception e){Report(e.Message);}
  }
  FrontedPackageWorkspace EnsureEditablePackage(){
   if(!string.IsNullOrWhiteSpace(packageDir.Value))return new(packageDir.Value);
@@ -44,7 +44,7 @@ public sealed partial class MainView
   }catch(Exception e){Report(e.Message);}
  }
  void RenameInstalledPackage(string path,string oldName){
-  string draft=oldName;ShowModal(()=>Box("column",Tx("重命名布局包","heading"),Field(draft,s=>draft=s),Row(Btn("取消",CloseModal),Btn("保存",()=>{try{new FrontedPackageWorkspace(path).Rename(draft);CloseModal();Refresh();}catch(Exception e){Report(e.Message);}},"btn btn-primary"))));
+  string draft=oldName;ShowModal(()=>Box("column",Tx("重命名布局包","heading"),TourTarget(Field(draft,s=>draft=s),"RenamePackageField"),Row(Btn("取消",CloseModal),TourTarget(Btn("保存",()=>{try{new FrontedPackageWorkspace(path).Rename(draft);CloseModal();Refresh();}catch(Exception e){Report(e.Message);}},"btn btn-primary"),"RenamePackageAcceptButton"))));
  }
  Node InstalledFrontedPackagesCard(){
   var list=InstalledPackages();
@@ -68,7 +68,7 @@ public sealed partial class MainView
   if(NeoApplication.CaptureTest||string.IsNullOrEmpty(packageDir.Value))return Card("自定义窗口",Btn("创建窗口",CreateCustomFrontedWindow));
   try{
    var pkg=FrontedPackage.LoadDirectory(packageDir.Value);var entries=pkg.Manifest.Get("Content").Items("CustomWindows").Select(item=>item.Str("Window")).Where(k=>k is not null).Select(k=>k!).ToArray();
-   return Card("自定义窗口",Btn("创建窗口",CreateCustomFrontedWindow),Box("column",entries.Select(key=>Row(Tx(pkg.OpenLayout(key,isBo3.Value).DisplayName(),"title"),Btn("开启",()=>OpenFront(key)),Btn("关闭",()=>CloseFront(key)),Btn("编辑",()=>OpenNativeLayoutEditor(key)),Btn("移除",()=>Confirm("移除自定义窗口","将文档与行为保存到归档。",()=>{try{CloseFront(key);new FrontedPackageWorkspace(packageDir.Value).RemoveCustomWindow(key);InvalidateWebLayout();Refresh();}catch(Exception e){Report(e.Message);}})))).ToArray()));
+   return Card("自定义窗口",Btn("创建窗口",CreateCustomFrontedWindow),Box("column",entries.Select(key=>Row(RawText(pkg.OpenLayout(key,isBo3.Value).DisplayName(),"title"),Btn("开启",()=>OpenFront(key)),Btn("关闭",()=>CloseFront(key)),Btn("编辑",()=>OpenNativeLayoutEditor(key)),Btn("移除",()=>Confirm("移除自定义窗口","将文档与行为保存到归档。",()=>{try{DestroyFront(key);new FrontedPackageWorkspace(pkg.Root).RemoveCustomWindow(key);InvalidateWebLayout();Refresh();}catch(Exception e){Report(e.Message);}})))).ToArray()));
   }catch(Exception e){return Card("自定义窗口",Tx(e.Message));}
  }
  async Task ImportPackageResources(){
@@ -107,4 +107,5 @@ public sealed partial class MainView
  Node ArchivedFrontedPackagesCard()=>Card("已归档布局包",Box("column",ArchivedPackages().Select(p=>Row(Tx(p.Name),Btn("恢复",()=>RestoreArchivedPackage(p.Path)))).ToArray()));
 
 }
+
 

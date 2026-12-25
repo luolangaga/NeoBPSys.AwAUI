@@ -31,10 +31,10 @@ public sealed partial class MainView
   try{
    FrontedPackage? pkg=null;FrontedResourceResolver resources;
    if(!string.IsNullOrWhiteSpace(packageDir.Value)){
-    pkg=FrontedPackage.LoadDirectory(packageDir.Value);resources=pkg.CreateResourceResolver(ResourceRoot);
+    pkg=EffectivePackageForKey(key,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);
    }else resources=new(ResourceRoot);
    var layout=LoadEditedLayout(key,pkg);
-   var window=new Window(new WindowOptions{Title="前台布局设计器 — "+layout.DisplayName(),Size=new Size(1180,720),MinWidth=800,MinHeight=550,Resizable=true});
+   var window=new Window(new WindowOptions{Title="前台布局设计器 — "+layout.DisplayName(),Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true});
    window.Content=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,Bindings,key,path=>{
     SetOverride(key,pkg?.PackageId,path);InvalidateWebLayout();Report("已保存自定义布局："+path+"；重新打开前台窗口应用。");
    },(path,edited)=>FrontedPackageExport.SaveNew(path,key,edited,pkg,EditedBehaviorPath(key,pkg)),()=>OpenBehaviorEditor(key,pkg));window.Show();
@@ -46,19 +46,34 @@ public sealed partial class MainView
   readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"));
   string x="",y="",w="",h="",customProperty="",customValue="",newName="",background="";
   bool initialized;
-  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
+  string windowWidth="",windowHeight="",windowLeft="",windowTop="",windowColor="",canvasWidth="",canvasHeight="";
+  readonly State<int> windowStretch=new(1);
+  readonly State<bool> windowTransparent=new(true),windowTopmost=new(false),showWindowOptions=new(false);
+  static readonly string[] StretchModes=["None","Fill","Uniform","UniformToFill"];
+  void SyncWindowOptions(){var l=document.Layout;string N(double? n)=>n?.ToString(CultureInfo.InvariantCulture)??"";windowWidth=N(l.WindowWidth);windowHeight=N(l.WindowHeight);windowLeft=N(l.WindowSettings.OptNum("WindowLeft"));windowTop=N(l.WindowSettings.OptNum("WindowTop"));windowColor=l.WindowSettings.Str("BackgroundColor")??"#00000000";canvasWidth=N(l.CanvasWidth);canvasHeight=N(l.CanvasHeight);windowTransparent.Value=l.AllowsTransparency;windowTopmost.Value=l.Topmost;windowStretch.Value=Math.Max(0,Array.IndexOf(StretchModes,l.WindowSettings.Str("ViewboxStretch")??"Fill"));}
+  double? OptionalNumber(string value)=>string.IsNullOrWhiteSpace(value)?null:Number(value);
+  void ApplyWindowOptions()=>Attempt(()=>{document.SetWindowOptions(Number(windowWidth),Number(windowHeight),OptionalNumber(windowLeft),OptionalNumber(windowTop),windowTransparent.Value,windowTopmost.Value,windowColor,StretchModes[windowStretch.Value]);SyncWindowOptions();});
+  void ApplyCanvasSize()=>Attempt(()=>{document.SetCanvasSize(Number(canvasWidth),Number(canvasHeight));SyncWindowOptions();ResetFit();});
+  Node WindowOptionsEditor()=>new AwA.FluentUI.Expander{Header="窗口和画布设置",DefaultIsExpanded=true,Content=Column(
+   Row(FieldBox("窗口宽度",windowWidth,v=>windowWidth=v,"96px","WindowWidthInput"),FieldBox("窗口高度",windowHeight,v=>windowHeight=v,"96px")),
+   Row(FieldBox("窗口 X（空＝居中）",windowLeft,v=>windowLeft=v,"96px"),FieldBox("窗口 Y（空＝居中）",windowTop,v=>windowTop=v,"96px")),
+   new AwA.FluentUI.ToggleSwitch{IsOn=windowTransparent.Value,IsOnChanged=v=>windowTransparent.Value=v,OnContent="允许透明",OffContent="不透明"},
+   new AwA.FluentUI.ToggleSwitch{IsOn=windowTopmost.Value,IsOnChanged=v=>windowTopmost.Value=v,OnContent="置顶",OffContent="不置顶"},
+   FieldBox("背景色 #AARRGGBB",windowColor,v=>windowColor=v),
+   new AwA.FluentUI.ComboBox(StretchModes){SelectedIndex=windowStretch.Value,SelectedIndexChanged=i=>{if(i>=0&&i<StretchModes.Length)windowStretch.Value=i;}},
+   new AwA.FluentUI.Button("应用窗口设置",_=>ApplyWindowOptions()){Id="ApplyWindowOptions"},
+   Row(FieldBox("画布宽度",canvasWidth,v=>canvasWidth=v,"96px"),FieldBox("画布高度",canvasHeight,v=>canvasHeight=v,"96px")),
+   new AwA.FluentUI.Button("应用画布尺寸",_=>ApplyCanvasSize()){Id="ApplyCanvasSize"})};
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);if(Root is {} root)root.LayoutCompleted+=MeasureDesignerViewport;}
+  protected override void OnUnmount(){if(Root is {} root)root.LayoutCompleted-=MeasureDesignerViewport;}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#555;"};
   static Node Button(string text,Action click)=>new AwA.FluentUI.Button(text,_=>click());
-  static Node FieldBox(string label,string value,Action<string> changed,string width="100%"){var box=new FrontedInputField{Value=value,InputStyle="height:29px;width:"+width+";font-size:12px;",Changed=changed};return new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),box]};}
+  static Node FieldBox(string label,string value,Action<string> changed,string width="100%",string? id=null){var box=new FrontedInputField{TargetId=id,Value=value,InputStyle="height:29px;width:"+width+";font-size:12px;",Changed=changed};return new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),box]};}
   static Div Column(params Node[] children)=>new(){Style="display:flex;flex-direction:column;gap:7px;",Children=[..children]};
   static Div Row(params Node[] children)=>new(){Style="display:flex;flex-direction:row;gap:6px;align-items:center;flex-wrap:wrap;",Children=[..children]};
   void Attempt(Action a){try{a();status.Value="已更新";update.Value++;}catch(Exception e){status.Value=e.Message;}}
-  void Select(string name){selection.Value=name;
-   var c=document.Layout.Controls.FirstOrDefault(c=>c.Name==name);
-   if(c!=null){x=c.X.ToString(CultureInfo.InvariantCulture);y=c.Y.ToString(CultureInfo.InvariantCulture);w=c.Width?.ToString(CultureInfo.InvariantCulture)??"";h=c.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=name+"_Copy";}
-   update.Value++;
-  }
-  static double Number(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
+  void Select(string name)=>SetSelection(name,false);
+  double Number(string value){if(!value.TrimStart().StartsWith("="))return double.Parse(value,CultureInfo.InvariantCulture);var current=document.Layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);var l=document.Layout;if(!FrontedNumericExpressionEvaluator.TryEvaluate(value,key=>key.ToLowerInvariant() switch{"x" or "left"=>(true,current?.X??0),"y" or "top"=>(true,current?.Y??0),"width"=>(true,current?.Width??40),"height"=>(true,current?.Height??24),"canvas.width"=>(true,l.CanvasWidth),"canvas.height"=>(true,l.CanvasHeight),_=>(false,0)},out var result,out var error))throw new InvalidDataException(error);return result;}
   void Save(){
    var p=Path.GetFullPath(savePath.Value);if(!string.Equals(Path.GetExtension(p),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("请使用 .json 文件。");
    Directory.CreateDirectory(Path.GetDirectoryName(p)!);document.SaveNew(p);saved(p);status.Value="已保存新文件："+p;
@@ -66,61 +81,33 @@ public sealed partial class MainView
    savePath.Value=Path.Combine(Path.GetDirectoryName(p)!,Path.GetFileNameWithoutExtension(p)+"-next.json");
   }
 
-  Element? dragged;long dragId;double startX,startY,dragDx,dragDy,dragScale;FrontedControl? dragControl;bool resizing;
-  Node HitBox(FrontedControl item,double scale,bool resize=false)
-  {
-   var sel=item.Name==selection.Value;double left=item.X*scale,top=item.Y*scale,width=Math.Max(8,(item.Width??30)*scale),height=Math.Max(8,(item.Height??20)*scale);
-   if(resize){left+=width-9;top+=height-9;width=9;height=9;}
-   return new Div{Key=(resize?"resize-":"hit-")+item.Name,Style=FormattableString.Invariant($"position:absolute;z-index:{(resize?20000:10000+item.ZIndex)};left:{left}px;top:{top}px;width:{width}px;height:{height}px;border:{(sel?"1px solid #2f94ff":"1px solid transparent")};background:{(resize?"#2f94ff":"transparent")};cursor:{(resize?"nwse-resize":"move")};"),OnPointerDown=e=>{
-    if(e.CurrentTarget is not {} el)return;dragged=el;dragId=e.PointerId;startX=e.Position.X;startY=e.Position.Y;dragDx=dragDy=0;dragScale=scale;dragControl=item;resizing=resize;
-    try{el.SetPointerCapture(e.PointerId);}catch{dragged=null;dragControl=null;}
-    e.PreventDefault();e.StopPropagation();
-   },OnPointerMove=e=>{
-    if(dragged is null||dragId!=e.PointerId)return;
-    dragDx=e.Position.X-startX;dragDy=e.Position.Y-startY;
-    dragged.SetStyleOverride("transform",FormattableString.Invariant($"translate({dragDx}px,{dragDy}px)"));
-    Root?.Host?.RequestFrame();e.PreventDefault();
-   },OnPointerUp=e=>{
-    if(dragged is not {} el||dragId!=e.PointerId||dragControl is not {} source)return;
-    dragged=null;dragControl=null;
-    if(el.HasPointerCapture(e.PointerId))el.ReleasePointerCapture(e.PointerId);
-    el.SetStyleOverride("transform","none");
-    if(Math.Abs(dragDx)+Math.Abs(dragDy)>1)Attempt(()=>{
-     if(resizing)document.Move(source.Name,source.X,source.Y,Math.Max(1,(source.Width??20)+dragDx/dragScale),Math.Max(1,(source.Height??20)+dragDy/dragScale));
-     else document.Move(source.Name,source.X+dragDx/dragScale,source.Y+dragDy/dragScale);
-    });
-    Select(source.Name);e.PreventDefault();e.StopPropagation();
-   },OnPointerCancel=e=>{
-    if(dragged is not {} el||dragId!=e.PointerId)return;dragged=null;dragControl=null;el.SetStyleOverride("transform","none");
-    if(el.HasPointerCapture(e.PointerId))el.ReleasePointerCapture(e.PointerId);
-   }};
-  }
-
   protected override Node Build(){
-   _=update.Value;var layout=document.Layout;
-   if(!initialized){initialized=true;selection.Value=layout.Controls.FirstOrDefault()?.Name??"";var first=layout.Controls.FirstOrDefault();if(first!=null){x=first.X.ToString(CultureInfo.InvariantCulture);y=first.Y.ToString(CultureInfo.InvariantCulture);w=first.Width?.ToString(CultureInfo.InvariantCulture)??"";h=first.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=first.Name+"_Copy";}background=layout.BackgroundImage??"";}
+   _=update.Value;_=selectionTick.Value;var layout=document.Layout;
+   if(!initialized){initialized=true;SyncWindowOptions();selection.Value=layout.Controls.FirstOrDefault()?.Name??"";if(selection.Value.Length>0)selectedNames.Add(selection.Value);var first=layout.Controls.FirstOrDefault();if(first!=null){x=first.X.ToString(CultureInfo.InvariantCulture);y=first.Y.ToString(CultureInfo.InvariantCulture);w=first.Width?.ToString(CultureInfo.InvariantCulture)??"";h=first.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=first.Name+"_Copy";}background=layout.BackgroundImage??"";}
    var c=layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);
-   var controls=layout.Controls.Where(c=>string.IsNullOrWhiteSpace(query.Value)||c.Name.Contains(query.Value,StringComparison.OrdinalIgnoreCase)||c.Type.Contains(query.Value,StringComparison.OrdinalIgnoreCase)).Select(c=>new Div{Style="padding:6px;border-radius:4px;background:"+(c.Name==selection.Value?"#cfe5ff":"#f5f6f7")+";cursor:pointer;",OnClick=_=>Select(c.Name),Children=[Label(c.Name+" · "+c.Type)]});
-   var left=TourTarget(Column(Label("控件树"),FieldBox("搜索",query.Value,s=>query.Value=s),new Div{Style="height:540px;overflow:auto;display:flex;flex-direction:column;gap:2px;",Children=[..controls],Id="LayerPanelScrollViewer"}),"LayerPanelHostGrid");
-   var paneW=550d;var paneH=Math.Min(440,paneW*layout.CanvasHeight/layout.CanvasWidth);paneW=Math.Min(paneW,paneH*layout.CanvasWidth/layout.CanvasHeight);
-   var preview=new FrontedCanvas{Key="preview-"+update.Value,Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=paneW,InitialHeight=paneH,TrackWindowSize=false};
+   var controls=layout.Controls.Where(c=>string.IsNullOrWhiteSpace(query.Value)||c.Name.Contains(query.Value,StringComparison.OrdinalIgnoreCase)||c.Type.Contains(query.Value,StringComparison.OrdinalIgnoreCase)).Select(c=>new Div{Style="padding:6px;border-radius:4px;background:"+(selectedNames.Contains(c.Name)?"#cfe5ff":"#f5f6f7")+";cursor:pointer;",OnPointerDown=e=>{SetSelection(c.Name,e.Modifiers.HasFlag(KeyModifiers.Control));e.StopPropagation();},Children=[Label(c.Name+" · "+c.Type)]});
+   var left=TourTarget(Column(Label("控件树"),FieldBox("搜索",query.Value,s=>query.Value=s),new Div{Style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;",Children=[..controls],Id="LayerPanelScrollViewer"}),"LayerPanelHostGrid");
+   var scale=EffectiveScale(layout);var paneW=layout.CanvasWidth*scale;var paneH=layout.CanvasHeight*scale;
+   var preview=new FrontedCanvas{Key="preview-"+update.Value+"-"+scale,Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=paneW,InitialHeight=paneH,TrackWindowSize=false,DesignerPreviewRefs=previewRefs};
    var items=new List<Node>{Label("属性编辑"),Label(c?.Name??"未选择控件"),Row(FieldBox("X",x,s=>x=s,"90px"),FieldBox("Y",y,s=>y=s,"90px")),Row(FieldBox("宽度",w,s=>w=s,"90px"),FieldBox("高度",h,s=>h=s,"90px")),
     Row(Button("应用位置 / 尺寸",()=>Attempt(()=>document.Move(selection.Value,Number(x),Number(y),string.IsNullOrWhiteSpace(w)?null:Number(w),string.IsNullOrWhiteSpace(h)?null:Number(h)))),Button("切换可见性",()=>Attempt(()=>document.Set(selection.Value,"Visibility",JsonValue.Create(c?.Visible==true?"Collapsed":"Visible"))))),
     FieldBox("新控件名称",newName,s=>newName=s),Row(Button("复制",()=>Attempt(()=>{document.Duplicate(selection.Value,newName);Select(newName);})),Button("新建文本",()=>Attempt(()=>{document.Add(newName,new JsonObject{["ControlType"]="Text",["Text"]="新文本",["Left"]=0,["Top"]=0,["Width"]=180,["Height"]=40,["ZIndex"]=99,["Color"]="#FFFFFFFF",["FontSize"]=22});Select(newName);})),Button("移除",()=>Attempt(()=>{document.Remove(selection.Value);Select(document.Layout.Controls.FirstOrDefault()?.Name??"");}))),
     Label("高级属性（JSON 值，保留原格式）"),FieldBox("属性名",customProperty,s=>customProperty=s),FieldBox("值，如 \"Center\" 或 24",customValue,s=>customValue=s),Button("写入属性",()=>Attempt(()=>document.Set(selection.Value,customProperty,JsonNode.Parse(customValue)))),
     FieldBox("背景资源 URI",background,s=>background=s),Button("应用背景",()=>Attempt(()=>{if(!string.IsNullOrWhiteSpace(background)&&resources.Resolve(background)==null)throw new InvalidDataException("资源不存在或路径不安全。请填写原版 Resources/… 或当前包 bpui://… URI");document.SetBackground(string.IsNullOrWhiteSpace(background)?null:background);})),
-    Label("窗口尺寸："+layout.WindowWidth+" × "+layout.WindowHeight),FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
+    FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
    if(c!=null)items.Insert(2,BindingTools(c));
-   var handles=new List<Node>{preview};var scale=paneW/layout.CanvasWidth;handles.AddRange(layout.Controls.Where(c=>c.Visible).Select(c=>HitBox(c,scale)));if(c!=null)handles.Add(HitBox(c,scale,true));
-   var layer=new Div{Id="PreviewWorkspace",Style=FormattableString.Invariant($"position:relative;width:{paneW}px;height:{paneH}px;overflow:hidden;"),Children=[..handles]};
-   var center=Column(Label("实时预览（拖动选择框移动，右下角调整大小）"),new Div{Style="display:flex;justify-content:center;align-items:center;height:470px;background:#252a32;border-radius:7px;",Children=[layer]},Label($"逻辑画布 {layout.CanvasWidth} × {layout.CanvasHeight}；{layout.Controls.Count} 个控件"));
+   var center=BuildAdvancedSurface(layout,preview,paneW,paneH,scale,c);
    return new Div{Style="padding:14px;gap:9px;background:#edf1f5;display:flex;flex-direction:column;width:100%;height:100%;",Children=[
-    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
-    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;padding:10px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(items.ToArray())]}]},
+    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();SyncWindowOptions();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();SyncWindowOptions();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
+    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:10px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(Row(new AwA.FluentUI.Button("控件属性",_=>showWindowOptions.Value=false){Id="ShowControlProperties"},new AwA.FluentUI.Button("窗口 / 画布",_=>showWindowOptions.Value=true){Id="ShowWindowProperties"}),showWindowOptions.Value?WindowOptionsEditor():Column(items.ToArray()))]}]},
     Label(status.Value)]};
   }
  }
 }
+
+
+
+
 
 
 

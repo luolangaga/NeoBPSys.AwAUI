@@ -20,7 +20,7 @@ public sealed partial class MainView
     async Task InitializeProductTourAsync()
     {
         if(NeoApplication.CaptureTest){BeginTourSpotlightProof();BeginMatchInputProof();return;}
-        if(!string.IsNullOrWhiteSpace(InitialPackageFile))return;
+        if(ClassicStartupRequested||!string.IsNullOrWhiteSpace(InitialPackageFile))return;
         await OpenTourAsync(true);
     }
     async Task OpenTourAsync(bool firstRun)
@@ -45,6 +45,7 @@ public sealed partial class MainView
         tourSandbox?.Dispose();
         tourSandbox=new(ResourceRoot,Path.Combine(Path.GetDirectoryName(ResourceRoot)!,"GameRule.json"));
         practicedTourSteps.Clear();tourPackageIndex=index; tourStatus="";
+        tourPracticeName="";tourPracticeSearch="";tourPracticeCharacter.Value="";foreach(var picked in tourPracticePicks)picked.Value="";
         if(index<0)tourSteps=tourCatalog.ExpandFirstRun();
         else {var package=tourCatalog.Packages[index];tourSteps=package.Steps.Select(step=>(package.Id,step)).ToArray();}
         string key=TourSelectionId();

@@ -10,16 +10,19 @@ public sealed partial class MainView
     readonly State<bool> previewCaptureRunning=new(false);
     readonly State<string> previewCaptureStatus=new("尚未采集");
     OcrFrame? lastOcrCaptureFrame;
-    bool previewCaptureModal;
-    readonly State<int> previewCaptureTick=new(0);
+    Func<Node>? previewCaptureContent;
+    readonly State<ImageSource?> capturePreviewImage=new((ImageSource?)null);
+    bool IsCapturePreviewVisible()=>modalOpen.Peek()&&ReferenceEquals(modalContent,previewCaptureContent)&&page.Peek()=="smartbp";
     void UpdateCaptureFrame(OcrFrame frame)
     {
        lastOcrCaptureFrame=frame;
-       if(previewCaptureModal&&modalOpen.Value)previewCaptureTick.Value++;
+       if(IsCapturePreviewVisible())capturePreviewImage.Value=ImageSource.FromBytes(OcrFramePreview.Encode(frame));
+       else if(capturePreviewImage.Peek()!=null)capturePreviewImage.Value=null;
     }
     void StartPreviewCapture()
     {
-       if(previewCaptureRunning.Value||ocrBusy.Value||forceSyncBusy.Value||selectedGameWindow is not {} window)return;
+       if(previewCaptureRunning.Value||ocrBusy.Value||forceSyncBusy.Value)return;
+       if(selectedGameWindow is not {} window){Report("请先明确选择游戏窗口。");return;}
        var cancellation=new CancellationTokenSource();previewCaptureCancel=cancellation;previewCaptureRunning.Value=true;
        bool useWgc=ocrUseWgc.Value;previewCaptureStatus.Value="已启动明确选定窗口的采集。";
        previewCaptureLoop=Run();
@@ -28,8 +31,8 @@ public sealed partial class MainView
            using var wgc=useWgc?new WgcSelectedWindowFrameSource(window):null;
            ISelectedFrameSource source=wgc is null?new ExplicitWindowFrameSource(window):wgc;
            while(!cancellation.IsCancellationRequested){
-             try{var frame=await source.CaptureSelectedAsync(cancellation.Token);Root?.Host?.Dispatcher?.Post(()=>{if(!cancellation.IsCancellationRequested){UpdateCaptureFrame(frame);previewCaptureStatus.Value=$"选定窗口 · {frame.Width}×{frame.Height}";}});}
-             catch(NoFreshWgcFrameException){}
+             try{var frame=await source.CaptureSelectedAsync(cancellation.Token);Root?.Host?.Dispatcher?.Post(()=>{if(!cancellation.IsCancellationRequested&&ReferenceEquals(previewCaptureCancel,cancellation)){if(page.Peek()!="smartbp"){cancellation.Cancel();return;}UpdateCaptureFrame(frame);previewCaptureStatus.Value=$"选定窗口 · {frame.Width}×{frame.Height}";}});}
+             catch(NoFreshWgcFrameException){await ForceOnOwnerAsync(()=>{if(page.Peek()!="smartbp")cancellation.Cancel();return Task.FromResult(true);}).WaitAsync(cancellation.Token);}
              await Task.Delay(700,cancellation.Token);
            }
          },cancellation.Token);}
@@ -48,11 +51,11 @@ public sealed partial class MainView
     void OpenOcrCapturePreview()
     {
        if(lastOcrCaptureFrame is not {} frame){Report("请先开始已选择窗口的采集。");return;}
-       previewCaptureModal=true;
-       ShowModal(()=>{_=previewCaptureTick.Value;var current=lastOcrCaptureFrame??frame;
+       capturePreviewImage.Value=ImageSource.FromBytes(OcrFramePreview.Encode(frame));
+       previewCaptureContent=()=>{var current=capturePreviewImage.Value;
           return Box("column",Tx("所选游戏窗口 · 实时灰度预览","heading"),Tx(previewCaptureStatus.Value,"subtitle"),
-            new Image{Source=ImageSource.FromBytes(OcrFramePreview.Encode(current)),Style="width:560px;height:310px;object-fit:contain;"},
-            Btn("关闭",()=>{previewCaptureModal=false;CloseModal();}));});
+            current is null?Tx("预览已暂停。","subtitle"):new Image{Source=current,Style="width:560px;height:310px;object-fit:contain;"},
+            TourTarget(Btn("关闭",()=>{previewCaptureContent=null;capturePreviewImage.Value=null;CloseModal();}),"SmartBpCloseCapturePreview"));};ShowModal(previewCaptureContent);
     }
     Node SmartBpCaptureControls()=>Box("column",
       Tx("只采集明确选定窗口，预览与识别分离。","subtitle"),
@@ -60,7 +63,7 @@ public sealed partial class MainView
           TourTarget(Btn(previewCaptureRunning.Value?"采集中…":"开始采集",StartPreviewCapture),"SmartBpStartCaptureButton"),
           TourTarget(Btn("预览",OpenOcrCapturePreview),"SmartBpPreviewButton"),
           TourTarget(Btn("停止采集/识别",StopSmartBpCapture),"SmartBpStopCaptureButton")),
-      Tx(previewCaptureStatus.Value,"subtitle"),
+      TourTarget(Tx(previewCaptureStatus.Value,"subtitle"),"SmartBpCaptureStatus"),
       TourTarget(Row(TourTarget(Btn("开始完整 BP 识别",()=>_ = StartFullBpFlow(),"btn btn-primary"),"SmartBpStartFullBpFlowButton"),
           Btn("停止自动识别",()=>bpCancellation?.Cancel())),"SmartBpStartFullBpFlowBorder"),
       Tx("页面快捷键：Ctrl+Alt+P 预览 · Ctrl+Alt+B 开始完整识别 · Ctrl+Alt+S 停止 · Ctrl+Alt+R 强制同步预览","subtitle"));

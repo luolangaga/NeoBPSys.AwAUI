@@ -8,24 +8,41 @@ using System.Text.Json;
 namespace NeoBPSys.AwAUI.Frontend;
 public static class FrontedWindowHost
 {
- static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window,FrontedBehaviorRuntime> Runtimes=new();
- public static void Dispatch(Window window,string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null){if(Runtimes.TryGetValue(window,out var runtime))runtime.Dispatch(eventType,payload,source);}
+ sealed class LiveWindow(FrontedCanvas canvas,string? behaviorPath,Action? visibilityChanged)
+ {
+  public FrontedCanvas Canvas{get;}=canvas;
+  public string? BehaviorPath{get;}=behaviorPath;
+  public bool Visible{get;set;}=true;
+  public Action? VisibilityChanged{get;}=visibilityChanged;
+ }
+ static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window,LiveWindow> Windows=new();
+ static FrontedBehaviorRuntime? LoadRuntime(string? path)=>path is not null&&File.Exists(path)?FrontedBehaviorRuntime.Load(path):null;
+ public static bool IsShowing(Window window)=>Windows.TryGetValue(window,out var live)&&live.Visible;
+ public static void Dispatch(Window window,string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null){if(Windows.TryGetValue(window,out var live)&&live.Visible)live.Canvas.BehaviorRuntime?.Dispatch(eventType,payload,source);}
+ // Keep actual HWND (and therefore capture identity and dragged position) while hidden.
+ public static void Hide(Window window){if(!Windows.TryGetValue(window,out var live)||!live.Visible)return;live.Visible=false;live.Canvas.SuspendLive();window.Hide();live.VisibilityChanged?.Invoke();}
+ public static void Show(Window window){if(!Windows.TryGetValue(window,out var live))return;if(!live.Visible){live.Canvas.ResumeLive(LoadRuntime(live.BehaviorPath));live.Visible=true;window.Show();live.VisibilityChanged?.Invoke();}else window.Show();}
+ public static void Close(Window window){if(Windows.TryGetValue(window,out var live)){live.Canvas.SuspendLive();Windows.Remove(window);}window.Close();}
  public static Window Open(string layoutPath,string resourceRoot,IFrontedBindingSource bindings,bool isBo3=false)
   =>Open(FrontedLayout.Load(layoutPath,isBo3),new FrontedResourceResolver(resourceRoot),bindings,behaviorPath:Path.Combine(resourceRoot,"FrontedBehaviors",Path.GetFileNameWithoutExtension(layoutPath)+".behaviors.json"));
- public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true,string? behaviorPath=null)
+ public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true,string? behaviorPath=null,Point? positionOverride=null,Action? visibilityChanged=null)
  {
   ArgumentNullException.ThrowIfNull(layout);ArgumentNullException.ThrowIfNull(resources);ArgumentNullException.ThrowIfNull(bindings);
-  // The original front-end is an undecorated capture window when per-pixel transparency is requested.
+  // Original WPF uses WindowStyle.None / NoResize; its entire overlay is the native drag area.
   var o=new WindowOptions{ Title=layout.DisplayName(),Size=new Size((float)layout.WindowWidth,(float)layout.WindowHeight),
-   Topmost=layout.Topmost,Resizable=true,CanActivate=activate,ShowInTaskbar=true,ShowActivated=activate,
-   Decorations=layout.AllowsTransparency?WindowDecorations.None:WindowDecorations.ExtendClientArea,
+   Topmost=layout.Topmost,Resizable=false,CanActivate=activate,ShowInTaskbar=true,ShowActivated=activate,
+   Decorations=WindowDecorations.None,
    TransparentBackground=layout.AllowsTransparency,StartupLocation=WindowStartupLocation.CenterScreen };
   if(layout.WindowSettings.OptNum("WindowLeft") is double x&&layout.WindowSettings.OptNum("WindowTop") is double y)
   { o.Position=new Point((float)x,(float)y);o.StartupLocation=WindowStartupLocation.Manual; }
+  if(positionOverride is {} pos){o.Position=pos;o.StartupLocation=WindowStartupLocation.Manual;}
   var w=new Window(o);
-  var runtime=behaviorPath!=null&&File.Exists(behaviorPath)?FrontedBehaviorRuntime.Load(behaviorPath):null;
-  if(runtime!=null)Runtimes.Add(w,runtime);
-  w.Content=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight,BehaviorRuntime=runtime};
+  w.NonClientHitTest=_=>WindowHitTestKind.Caption;
+  var runtime=LoadRuntime(behaviorPath);
+  var canvas=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight,BehaviorRuntime=runtime};
+  Windows.Add(w,new(canvas,behaviorPath,visibilityChanged));w.Content=canvas;
+  w.Closing+=()=>{if(Windows.TryGetValue(w,out _)){Hide(w);return false;}return true;};
+  w.Closed+=_=>Windows.Remove(w);
   w.Show();return w;
  }
 }
@@ -40,11 +57,12 @@ public sealed partial class FrontedCanvas : Component
  public Action<string>? OnError {get;set;}
  public Action<string>? FontRegistered {get;set;}
  public bool TrackWindowSize {get;set;}=true;
+ public IDictionary<string,Ref<Element>>? DesignerPreviewRefs{get;set;}
  readonly State<int> revision=new(0);
  readonly State<double> width=new(0),height=new(0);
  readonly Dictionary<string,ImageSource> imageSources=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> unsupported=new(StringComparer.Ordinal);
- bool mounted;
+ bool mounted,suspended;
  int queued;
  protected override void OnMount()
  {
@@ -52,18 +70,20 @@ public sealed partial class FrontedCanvas : Component
   // A transparent Win32 composition swap chain still needs a transparent AwA app root.
   if(TrackWindowSize&&Layout.AllowsTransparency&&Root?.RootElement is {} rootElement){rootElement.SetStyleOverride("background-color","transparent");rootElement.SetStyleOverride("background","transparent");}
   if(TrackWindowSize && Root is {} root)root.LayoutCompleted+=OnLayout;
-  Bindings.Changed+=Changed;
   RegisterFonts();
-  Changed();AttachBehaviors();
+  if(!suspended){Bindings.Changed+=Changed;Changed();AttachBehaviors();}
  }
+ internal void SuspendLive(){if(suspended)return;suspended=true;if(mounted)Bindings.Changed-=Changed;DetachBehaviors();BehaviorRuntime=null;}
+ internal void ResumeLive(FrontedBehaviorRuntime? runtime){if(!suspended){runtime?.Dispose();return;}suspended=false;BehaviorRuntime=runtime;if(mounted){Bindings.Changed+=Changed;AttachBehaviors();Changed();}}
  protected override void OnUnmount()
  {
-  mounted=false;Bindings.Changed-=Changed;DetachBehaviors();
+  mounted=false;if(!suspended)Bindings.Changed-=Changed;DetachBehaviors();
   if(Root is {} root)root.LayoutCompleted-=OnLayout;
   imageSources.Clear();tints.Clear();
  }
  void OnLayout(UIRoot root)
  {
+  if(suspended)return;
   if(root.Host is not {} host)return;
   var s=host.Window.ClientSize;if(s.Width<=0||s.Height<=0)return;
   if(Math.Abs(s.Width-width.Peek())>.05||Math.Abs(s.Height-height.Peek())>.05)
@@ -72,8 +92,8 @@ public sealed partial class FrontedCanvas : Component
  void Changed()
  {
   // All callbacks are posted onto the owning UI loop; burst updates collapse to one rebuild.
-  if(!mounted||Root?.Host?.Dispatcher is not {} dispatcher||Interlocked.Exchange(ref queued,1)!=0)return;
-  try{dispatcher.Post(()=>{Interlocked.Exchange(ref queued,0);if(mounted)revision.Value++;});}catch{Interlocked.Exchange(ref queued,0);}
+  if(!mounted||suspended||Root?.Host?.Dispatcher is not {} dispatcher||Interlocked.Exchange(ref queued,1)!=0)return;
+  try{dispatcher.Post(()=>{Interlocked.Exchange(ref queued,0);if(mounted&&!suspended)revision.Value++;});}catch{Interlocked.Exchange(ref queued,0);}
  }
  void RegisterFonts()
  {
@@ -97,7 +117,7 @@ public sealed partial class FrontedCanvas : Component
   foreach(var c in Layout.Controls.Where(c=>c.Visible))
   {
    var node=RenderBehaviorControl(c,v,ordinal++);
-   if(node!=null)nodes.Add(node);
+   if(node!=null){if(DesignerPreviewRefs is {} map&&node is ElementNode el){if(!map.TryGetValue(c.Name,out var rf))map[c.Name]=rf=new Ref<Element>();el.Ref=rf;}nodes.Add(node);}
   }
   if(BehaviorRuntime!=null)Root?.RequestAfterLayout(ApplyBehaviorVisuals);
   return new Div{Style=F($"position:relative;width:{w}px;height:{h}px;overflow:hidden;background-color:{FrontedText.Color(Layout.BackgroundColor)};"),Children=[..nodes]};
@@ -302,7 +322,7 @@ public sealed partial class FrontedCanvas : Component
    if(dispatcher is not null)_=Task.Run(()=>{
     ImageSource? rendered=null;
     try{rendered=FrontedTint.Create(bg,layout,c,color);}catch(Exception){ }
-    dispatcher.Post(()=>{if(mounted&&tints.TryGetValue(c.Name,out var active)&&active.Token==token){tints[c.Name]=(token,rendered??previous);revision.Value++;}});
+    dispatcher.Post(()=>{if(mounted&&!suspended&&tints.TryGetValue(c.Name,out var active)&&active.Token==token){tints[c.Name]=(token,rendered??previous);revision.Value++;}});
    });
    else tints.Remove(c.Name);
   }
@@ -330,6 +350,7 @@ public sealed partial class FrontedCanvas : Component
  }
 
 }
+
 
 
 

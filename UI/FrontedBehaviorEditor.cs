@@ -33,7 +33,9 @@ public sealed partial class MainView
   string propertyName="",propertyValue="",nodeX="0",nodeY="0";
   string controlName="",newBehaviorName="新行为",newKind="OneShot",newEvent="Guidance.StepChanged",newNodeType="action.animateProperty",sourceNode="",sourcePort="Out",targetPort="In",triggerName="Trigger",triggerJson="{}";
   string file=Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".behaviors.json");
-  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);doc.Changed+=OnDocumentChanged;SyncNodeDraft();}
+  protected override void OnUnmount()=>doc.Changed-=OnDocumentChanged;
+  void OnDocumentChanged(){SyncNodeDraft();revision.Value++;}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#24292f;"};
   static Node Button(string text,Action action,bool accent=false)=>new AwA.FluentUI.Button(text,_=>action()){IsAccent=accent};
   static Node Field(string label,string value,Action<string> change){var box=new FrontedInputField{Value=value,Changed=change};return Column(Label(label),box);}
@@ -41,23 +43,26 @@ public sealed partial class MainView
   static Node Row(params Node[] nodes)=>new Div{Style="display:flex;flex-direction:row;gap:5px;flex-wrap:wrap;",Children=[..nodes]};
   void Attempt(Action action){try{action();revision.Value++;}catch(Exception e){status.Value=e.Message;}}
   static JsonNode? At(JsonArray? array,int index)=>array is not null&&index>=0&&index<array.Count?array[index]:null;
-  void SelectNode(int index,JsonNode item){
-   nodeIndex.Value=index;nodeX=item["X"]?.ToString()??"0";nodeY=item["Y"]?.ToString()??"0";revision.Value++;
-  }
+  string? selectedNodeId,modelX,modelY,modelProperty;
+  void SyncNodeDraft(bool force=false){var sets=doc.Snapshot()["ControlBehaviorSets"] as JsonArray;setIndex.Value=Math.Clamp(setIndex.Peek(),0,Math.Max(0,(sets?.Count??0)-1));var set=At(sets,setIndex.Peek());var behaviors=set?["Behaviors"] as JsonArray;behaviorIndex.Value=Math.Clamp(behaviorIndex.Peek(),0,Math.Max(0,(behaviors?.Count??0)-1));var behavior=At(behaviors,behaviorIndex.Peek());var graph=behavior?[graphName.Peek()];var nodes=graph?["Nodes"] as JsonArray;nodeIndex.Value=Math.Clamp(nodeIndex.Peek(),0,Math.Max(0,(nodes?.Count??0)-1));var node=At(nodes,nodeIndex.Peek());var id=node?["NodeId"]?.ToString();var mx=node?["X"]?.ToString()??"0";var my=node?["Y"]?.ToString()??"0";bool changed=force||id!=selectedNodeId;if(changed||mx!=modelX||my!=modelY){nodeX=mx;nodeY=my;modelX=mx;modelY=my;}if(changed){propertyName="";propertyValue="";modelProperty=null;}else if(propertyName.Length>0){var vp=node?["Properties"]?[propertyName]?.ToJsonString()??"null";if(vp!=modelProperty){modelProperty=vp;propertyValue=vp;}}selectedNodeId=id;if(sourceNode.Length>0&&!(nodes?.Any(n=>n?["NodeId"]?.ToString()==sourceNode)??false))sourceNode="";}
+  void SelectNode(int index,JsonNode item){nodeIndex.Value=index;SyncNodeDraft(true);revision.Value++;}
+  void ChooseSet(int index){Reactive.Batch(()=>{setIndex.Value=index;behaviorIndex.Value=0;nodeIndex.Value=0;SyncNodeDraft(true);revision.Value++;});}
+  void ChooseBehavior(int index){Reactive.Batch(()=>{behaviorIndex.Value=index;nodeIndex.Value=0;SyncNodeDraft(true);revision.Value++;});}
+  void ChooseGraph(string name){Reactive.Batch(()=>{graphName.Value=name;nodeIndex.Value=0;SyncNodeDraft(true);revision.Value++;});}
   protected override Node Build()
   {
    _=revision.Value;var sets=doc.Snapshot()["ControlBehaviorSets"] as JsonArray;
    var set=At(sets,setIndex.Value);var behaviors=set?["Behaviors"] as JsonArray;var behavior=At(behaviors,behaviorIndex.Value);
    var graph=behavior?[graphName.Value];var nodes=graph?["Nodes"] as JsonArray;var edges=graph?["Connections"] as JsonArray;var node=At(nodes,nodeIndex.Value);
    var choices=new List<Node>{Label("控件行为")};
-   if(sets!=null)for(int i=0;i<sets.Count;i++){int index=i;var s=sets[i];choices.Add(Button(s?["DisplayName"]?.ToString()??s?["BehaviorGuid"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{setIndex.Value=index;behaviorIndex.Value=0;nodeIndex.Value=0;}),index==setIndex.Value));}
+   if(sets!=null)for(int i=0;i<sets.Count;i++){int index=i;var s=sets[i];choices.Add(Button(s?["DisplayName"]?.ToString()??s?["BehaviorGuid"]?.ToString()??index.ToString(),()=>ChooseSet(index),index==setIndex.Value));}
    choices.Add(Field("控件名称",controlName,s=>controlName=s));
    choices.Add(Field("行为名称",newBehaviorName,s=>newBehaviorName=s));
    choices.Add(Field("OneShot / Loop / Transition",newKind,s=>newKind=s));
    choices.Add(Field("事件类型",newEvent,s=>newEvent=s));
    choices.Add(TourTarget(Button("新增控件行为",()=>Attempt(()=>{var control=layout.Controls.FirstOrDefault(c=>c.Name==controlName)??throw new InvalidDataException("控件不存在");doc.AddBehavior(control.Raw.Str("BehaviorGuid")??"",control.Name,newBehaviorName,newKind,newEvent);})),"AddBehaviorButton"));
    var items=new List<Node>{Label("行为与触发器")};
-   if(behaviors!=null)for(int i=0;i<behaviors.Count;i++){int index=i;var b=behaviors[i];items.Add(Button(b?["Name"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{behaviorIndex.Value=index;nodeIndex.Value=0;}),index==behaviorIndex.Value));}
+   if(behaviors!=null)for(int i=0;i<behaviors.Count;i++){int index=i;var b=behaviors[i];items.Add(Button(b?["Name"]?.ToString()??index.ToString(),()=>ChooseBehavior(index),index==behaviorIndex.Value));}
    if(behavior!=null){
     bool enabled=behavior["Enabled"]?.GetValue<bool>()??true;
     items.Add(Button(enabled?"已启用 · 点击停用":"已停用 · 点击启用",()=>Attempt(()=>doc.SetEnabled(setIndex.Value,behaviorIndex.Value,!enabled))));
@@ -66,7 +71,7 @@ public sealed partial class MainView
    items.Add(Field("Trigger / StartTrigger / StopTriggers / TransitionTrigger",triggerName,s=>triggerName=s));
    items.Add(Field("触发器 JSON",triggerJson,s=>triggerJson=s));
    items.Add(Button("编辑触发器",()=>Attempt(()=>doc.SetTrigger(setIndex.Value,behaviorIndex.Value,triggerName,JsonNode.Parse(triggerJson)))));
-   var graphButtons=new[]{"Graph","StartGraph","LoopGraph","StopGraph","ExitGraph","EnterGraph"}.Where(n=>behavior?[n]!=null).Select(n=>Button(n,()=>Reactive.Batch(()=>{graphName.Value=n;nodeIndex.Value=0;}),n==graphName.Value)).ToArray();
+   var graphButtons=new[]{"Graph","StartGraph","LoopGraph","StopGraph","ExitGraph","EnterGraph"}.Where(n=>behavior?[n]!=null).Select(n=>Button(n,()=>ChooseGraph(n),n==graphName.Value)).ToArray();
    var nodeChoices=new List<Node>{Label("运行节点 — "+(nodes?.Count??0)+"；连接 "+(edges?.Count??0))};
    if(nodes!=null)for(int i=0;i<nodes.Count;i++){int index=i;var n=nodes[i]!;
     nodeChoices.Add(Button(n["NodeType"]?.ToString()??index.ToString(),()=>SelectNode(index,n),index==nodeIndex.Value));
@@ -82,7 +87,7 @@ public sealed partial class MainView
    if(edges!=null)for(int i=0;i<edges.Count;i++){int index=i;var edge=edges[i];nodeChoices.Add(Button("断开 "+edge?["SourcePort"]+"→"+edge?["TargetPort"]+" #"+i,()=>Attempt(()=>doc.Disconnect(setIndex.Value,behaviorIndex.Value,graphName.Value,index))));}
    var edit=new List<Node>{Label("节点属性"),Label(node?["NodeType"]?.ToString()??"未选择节点")};
    if(node?["Properties"] is JsonObject props)foreach(var prop in props){
-    string k=prop.Key,value=prop.Value?.ToJsonString()??"null";edit.Add(Button(k+" = "+value,()=>{propertyName=k;propertyValue=value;revision.Value++;}));
+    string k=prop.Key,value=prop.Value?.ToJsonString()??"null";edit.Add(Button(k+" = "+value,()=>{propertyName=k;propertyValue=value;modelProperty=value;revision.Value++;}));
    }
    edit.Add(Field("属性名",propertyName,s=>propertyName=s));edit.Add(Field("JSON 属性值",propertyValue,s=>propertyValue=s));
    edit.Add(Button("写入属性",()=>Attempt(()=>doc.SetNodeProperty(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value,propertyName,JsonNode.Parse(propertyValue)))));
@@ -96,6 +101,7 @@ public sealed partial class MainView
   }
  }
 }
+
 
 
 

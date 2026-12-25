@@ -13,7 +13,9 @@ public sealed partial class MainView
     readonly OcrTextDraft ocrModelFolder=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","tessdata")),ocrLibraryPath=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","win-x64","tesseract50.dll")),ocrLanguages=new("chi_sim+eng"),ocrImagePath=new("");
     readonly State<string> ocrStatus=new("选择明确的本地比赛图片后开始。");
     readonly State<bool> ocrBusy=new(false);
-    SmartBpEvidence? smartBpEvidence;
+    readonly State<SmartBpEvidence?> smartBpEvidenceState=new((SmartBpEvidence?)null);
+    SmartBpEvidence? smartBpEvidence{get=>smartBpEvidenceState.Value;set=>smartBpEvidenceState.Value=value;}
+    readonly State<int> smartBpHistoryRevision=new(0);
     object? ocrSourceGame;
     CoreProgress ocrSourceProgress;
     object? ocrSourceSurTeam,ocrSourceHunTeam;
@@ -98,9 +100,10 @@ public sealed partial class MainView
     }
     async Task StartContinuousBp()
     {
-        if(forceSyncBusy.Value||ocrBusy.Value||selectedGameWindow is not {} window)return;
+        if(forceSyncBusy.Value||ocrBusy.Value||previewCaptureRunning.Value)return;
+        if(selectedGameWindow is not {} window){Report("请先明确选择游戏窗口。");return;}
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        int samplingInterval=OcrSamplingInterval();bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
+        int samplingInterval=OcrSamplingInterval();bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;smartBpHistoryRevision.Value++;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         ocrStatus.Value="正在监视选定窗口；识别结果等待核对。";
         smartBpEvidence=null;
         try{
@@ -119,17 +122,18 @@ public sealed partial class MainView
                     var evidence=cached!;
                     // Each capture is a new observation, even when pixel fingerprint matches a previously OCR'd frame.
                     var operations=tracker.Observe(evidence);var gate=tracker.Gate;var frameSequence=history.Add(frame,evidence,DateTimeOffset.UtcNow);
-                    Root?.Host?.Dispatcher?.Post(async()=>{
-                        if(cancellation.IsCancellationRequested)return;
+                    await ForceOnOwnerAsync(async()=>{
+                        if(cancellation.IsCancellationRequested||!ReferenceEquals(bpCancellation,cancellation))return false;
                         UpdateCaptureFrame(frame);
                         if(!ReferenceEquals(game,sourceGame)||game.GameProgress!=sourceProgress||!ReferenceEquals(game.SurTeam,surTeam)||!ReferenceEquals(game.HunTeam,hunTeam)){
-                            ocrAutoApply.Value=false;cancellation.Cancel();ocrStatus.Value="对局或队伍已变更，持续识别已停止。";return;}
+                            ocrAutoApply.Value=false;cancellation.Cancel();ocrStatus.Value="对局或队伍已变更，持续识别已停止。";return false;}
                         smartBpEvidence=evidence;ocrSourceGame=sourceGame;ocrSourceProgress=sourceProgress;ocrSourceSurTeam=surTeam;ocrSourceHunTeam=hunTeam;
                         ocrGateText.Value=gate.Kind+" · "+(gate.EligibleRegion is {} r?BpRegionLabel(r):"禁止自动写入");
                         foreach(var operation in operations){if(cancellation.IsCancellationRequested)break;try{await ApplyStableBpOperation(operation);}catch(Exception error){ocrAutoApply.Value=false;Report("自动BP写入停止："+error.Message);break;}}
                         try{await RefreshHistoricalReview(frameSequence,cancellation.Token);}catch(OperationCanceledException){}catch(Exception ex){Report("历史补帧暂停："+ex.Message);}
-                        if(changed||operations.Count>0){ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");Refresh();}
-                    });
+                        if(changed||operations.Count>0)ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");
+                        smartBpHistoryRevision.Value++;return true;
+                    }).WaitAsync(cancellation.Token);
                     if(gate.Stop){Root?.Host?.Dispatcher?.Post(()=>{ocrStatus.Value="已进入游戏阶段，已自动停止 BP 识别。";ocrAutoApply.Value=false;});break;}
                     await Task.Delay(samplingInterval,cancellation.Token);
                 }
@@ -157,7 +161,8 @@ public sealed partial class MainView
     }
     async Task StartBpOcr()
     {
-        if(forceSyncBusy.Value||ocrBusy.Value||string.IsNullOrWhiteSpace(ocrImagePath.Value))return;
+        if(forceSyncBusy.Value||ocrBusy.Value||previewCaptureRunning.Value)return;
+        if(string.IsNullOrWhiteSpace(ocrImagePath.Value)){Report("请选择需要识别的本地 PNG/BMP 图像。");return;}
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
         var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         smartBpEvidence=null;ocrStatus.Value="正在本地识别，等待真实 OCR 结果…";
@@ -208,8 +213,8 @@ public sealed partial class MainView
                 Row(Tx("语言模型"),TourTarget(Field(ocrLanguages.Value,s=>ocrLanguages.Value=s,"width:200px;"),"SmartBpInputLanguages")),SmartBpRapidProviderControls()),"SmartBpOcrModelManagementCard"),
             Card("识别画面",Tx("使用原版 16:9 SmartBP 七区域坐标；当前入口为显式本地图片。","subtitle"),
                 Row(TourTarget(Field(ocrImagePath.Value,s=>{ocrImagePath.Value=s;smartBpEvidence=null;},"width:320px;"),"SmartBpInputImagePath"),Btn("选择 BP 图片",()=>_ = PickOcrImage())),
-                Row(Btn(ocrBusy.Value?"识别中…":"开始识别",()=>_ = StartBpOcr(),"btn btn-primary"),Btn("停止",()=>bpCancellation?.Cancel())),
-                Tx(ocrStatus.Value)),
+                Row(TourTarget(Btn(ocrBusy.Value?"识别中…":"开始识别",()=>_ = StartBpOcr(),"btn btn-primary"),"SmartBpRecognizeButton"),TourTarget(Btn("停止",StopSmartBpCapture),"SmartBpRecognizeStopButton")),
+                TourTarget(Tx(ocrStatus.Value),"SmartBpRecognitionStatus")),
             Card("持续监视选定的游戏窗口",Tx(selectedWindowName.Value,"subtitle"),
                 SmartBpCaptureControls(),
                 Row(Btn(ocrUseWgc.Value?"捕获：Windows Graphics Capture":"捕获：PrintWindow",()=>{if(!ocrBusy.Value)ocrUseWgc.Value=!ocrUseWgc.Value;})),
@@ -218,14 +223,15 @@ public sealed partial class MainView
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };
         nodes.Add(SmartBpForceSyncCard());nodes.Add(TourTarget(SmartBpRegionEditorCard(),"SmartBpPostGamePreviewPanel"));nodes.Add(SmartBpHistoryCard());
-        if(smartBpEvidence is {} evidence){
-            nodes.Add(Card("阶段识别",Tx(evidence.Phase,"heading"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));
+        var evidence=smartBpEvidence;
+        if(evidence is not null){
+            nodes.Add(Card("阶段识别",TourTarget(Tx(evidence.Phase,"heading"),"SmartBpEvidencePhase"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));
             foreach(var part in evidence.Regions){
                 IReadOnlyList<SmartBpRecognizedPlayerCharacterSlot> slots=part.Value.Result.PickedHun is {} h?[h]:part.Value.Result.Slots;
                 nodes.Add(Card(BpRegionLabel(part.Key),slots.Select(s=>(Node)Row(
                     Tx($"{s.Index+1} · {s.CharacterName} · {s.RecognitionConfidence:P0}"),
                     Tx(s.SlotState.ToString(),"subtitle"),
-                    s.SlotState==SmartBpRecognizedSlotState.Selected?Btn(s.IsAutoApplySafe?"核对后写入":"低可信 · 人工核对",()=>ConfirmBpSlot(part.Key,s)):Tx("需人工核对","subtitle")
+                    s.SlotState==SmartBpRecognizedSlotState.Selected?Btn(s.IsAutoApplySafe?"核对后写入":"低可信 · 人工核对",()=>{if(!ReferenceEquals(evidence,smartBpEvidence)){Report("识别证据已更新，请重新核对。");return;}ConfirmBpSlot(part.Key,s);}):Tx("需人工核对","subtitle")
                 )).ToArray()));
             }
             nodes.Add(Card("原始识别证据",evidence.Text.Select(e=>(Node)Box("column",Tx(BpRegionLabel(e.Key),"title"),Tx(e.Value.FullText))).ToArray()));

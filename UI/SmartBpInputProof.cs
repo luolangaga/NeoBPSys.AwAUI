@@ -7,6 +7,7 @@ public sealed partial class MainView
     // Only runs from the app's offscreen capture-test harness, never the user's actual window.
     void BeginSmartBpInputProof()
     {
+       if(InitialPage=="smartbp-reactive-proof"){BeginSmartBpReactiveProof();return;}
        if(smartBpInputProofStarted||!NeoApplication.CaptureTest||InitialPage!="smartbp-input-proof"||Environment.GetEnvironmentVariable("NEOBP_SMARTBP_INPUT_FIXTURE_ROOT") is not {} output||Root?.Host?.Dispatcher is not {} dispatcher)return;
        smartBpInputProofStarted=true;Directory.CreateDirectory(output);
        _=Task.Run(async()=>{

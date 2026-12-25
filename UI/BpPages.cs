@@ -39,7 +39,7 @@ public sealed partial class MainView
     }
     Node CharacterTile(Character c,Action chosen,bool unavailable)
     {
-        return new Div{Class="character-tile "+(unavailable?"unavailable":""),OnClick=_=>{if(!unavailable)chosen();},Children=[Pic(c.HeaderImage?.FilePath,66,66),Tx(c.Name),unavailable?Tx("不可用","subtitle"):Tx("")]};
+        return new Div{Class="character-tile "+(unavailable?"unavailable":""),OnClick=_=>{if(!unavailable)chosen();},Children=[Pic(c.HeaderImage?.FilePath,66,66),RawText(c.Name),unavailable?Tx("不可用","subtitle"):Tx("")]};
     }
     Character[] FindCharacters(Camp camp)=>characters.Values.Where(c=>c.Camp==camp&&(string.IsNullOrWhiteSpace(bpSearch.Value)||
         (c.Name??"").Contains(bpSearch.Value,StringComparison.OrdinalIgnoreCase)||c.FullSpell.Contains(bpSearch.Value,StringComparison.OrdinalIgnoreCase)||c.Abbrev.Contains(bpSearch.Value,StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -62,7 +62,7 @@ public sealed partial class MainView
       var items=characters.Values.Where(c=>c.Camp==camp).ToArray(); 
       var combo=new AwA.FluentUI.ComboBox{
          ItemsSource=items,Style="width:150px;height:35px;",IsEditable=true,IsEnabled=active,MaxDropDownHeight=200,
-         ItemText=obj=>(obj as Character)?.Name,ItemTemplate=obj=>obj is Character c?Row(Pic(c.HeaderImage?.FilePath,26,26),Tx(c.Name)):Tx(""),
+         ItemText=obj=>(obj as Character)?.Name,ItemTemplate=obj=>obj is Character c?Row(Pic(c.HeaderImage?.FilePath,26,26),RawText(c.Name)):Tx(""),
          IsItemEnabled=obj=>obj is Character c&&!disabled(c),
          ItemFilter=(obj,text)=>obj is Character c&&(c.Name.Contains(text,StringComparison.OrdinalIgnoreCase)||c.FullSpell.Contains(text,StringComparison.OrdinalIgnoreCase)||c.Abbrev.Contains(text,StringComparison.OrdinalIgnoreCase)),
          Text=draft.Text,PlaceholderText="搜索角色",
@@ -101,19 +101,19 @@ public sealed partial class MainView
     Node PickPage()
     {
       bool Unavailable(Camp camp,int index,Character c){if(allowReselect.Value)return false;var current=camp==Camp.Sur?game.CurrentSurBannedList:game.CurrentHunBannedList;var global=camp==Camp.Sur?game.SurTeam.GlobalBannedSurList:game.HunTeam.GlobalBannedHunList;return HasCharacter(current,c)||HasCharacter(global,c)||(camp==Camp.Sur&&game.SurPlayerList.Where((_,i)=>i!=index).Any(p=>p.Character?.ImageFileName==c.ImageFileName));}
-      Node RecordPanel(Team team)=>Box("column",Tx(team.Name,"title"),Tx("全局禁用求生者"),Box("wrap",team.GlobalBannedSurRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RS"+i,Camp.Sur,c,_=>false,(value,empty)=>{team.GlobalBannedSurRecordList[i]=value;Refresh();},true,true)).ToArray()),
+      Node RecordPanel(Team team)=>Box("column",RawText(team.Name,"title"),Tx("全局禁用求生者"),Box("wrap",team.GlobalBannedSurRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RS"+i,Camp.Sur,c,_=>false,(value,empty)=>{team.GlobalBannedSurRecordList[i]=value;Refresh();},true,true)).ToArray()),
          Tx("全局禁用监管者"),Box("wrap",team.GlobalBannedHunRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RH"+i,Camp.Hun,c,_=>false,(value,empty)=>{team.GlobalBannedHunRecordList[i]=value;Refresh();},true,true)).ToArray()));
       void ShowSwap(int from)
       {
          var targets=Enumerable.Range(0,4).Select(to=>Btn((to+1).ToString(),()=>_ = SwapPicks(from,to))).ToArray();
          ShowModal(()=>Box("column",Tx("请选择目标位置"),Row(targets)));
       }
-      Node SurSelector(Player p,int i)=>Box("column",Tx(p.Member.Name),
+      Node SurSelector(Player p,int i)=>Box("column",RawText(p.Member.Name),
          SelectorCard("pickSur"+i,Camp.Sur,p.Character,c=>Unavailable(Camp.Sur,i,c),(value,empty)=>PickCommit(Camp.Sur,i,value,empty)),Btn("交换位置",()=>ShowSwap(i)));
       return Box("wrap",
         TourTarget(Card("选择求生者",new AwA.FluentUI.CheckBox{Content="允许角色重选",IsChecked=allowReselect.Value,IsCheckedChanged=v=>allowReselect.Value=v==true},
           Box("wrap",game.SurPlayerList.Select((p,i)=>SurSelector(p,i)).ToArray())),"SurvivorPickSelectorGroupBorder"),
-        Card("选择监管者",Tx(game.HunPlayer.Member.Name),SelectorCard("pickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty))),
+        Card("选择监管者",RawText(game.HunPlayer.Member.Name),SelectorCard("pickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty))),
         TourTarget(Card("全局禁用记录",new AwA.FluentUI.CheckBox{Content="自动记录",IsChecked=recordGlobal.Value,IsCheckedChanged=v=>recordGlobal.Value=v==true},RecordPanel(home),RecordPanel(away)),"GlobalBanRecordPanel"));
     }
 }

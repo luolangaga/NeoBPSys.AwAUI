@@ -15,7 +15,7 @@ public sealed partial class FrontedCanvas
  void DetachBehaviors(){if(BehaviorRuntime is not null){BehaviorRuntime.Changed-=BehaviorChanged;BehaviorRuntime.Dispose();}visuals.Clear();exitingImages.Clear();exiting.Clear();}
  void BehaviorChanged()
  {
-  if(!mounted||Root?.Host?.Dispatcher is not {} dispatcher||Interlocked.Exchange(ref visualQueued,1)!=0)return;
+  if(!mounted||suspended||Root?.Host?.Dispatcher is not {} dispatcher||Interlocked.Exchange(ref visualQueued,1)!=0)return;
   dispatcher.Post(()=>{
    Interlocked.Exchange(ref visualQueued,0);if(!mounted||BehaviorRuntime is null)return;bool rebuild=false;
    foreach(var c in Layout.Controls){var g=c.Raw.Str("BehaviorGuid");if(g is null||!BehaviorRuntime.HasTarget(g))continue;

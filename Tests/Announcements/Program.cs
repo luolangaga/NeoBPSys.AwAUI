@@ -63,9 +63,91 @@ try{
     updateManifest="""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","version":"1.0.0","releaseNotesUrl":"https://elsewhere.invalid/exec.exe"}""";
     var current=await updates.CheckAsync();
     Check(current.Status=="current"&&current.Notes is null,"foreign release URL ignored; current version correctly identified");
+    byte[] packageBytes=new byte[200000];for(int i=0;i<packageBytes.Length;i++)packageBytes[i]=(byte)(i*13);
+    var pin=Convert.ToHexString(SHA256.HashData(packageBytes));
+    string configWithPin=$$"""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","currentVersion":"1.0.0","manifestUrl":"https://fixture.invalid/manifest.json","packageVersion":"2.0.0","packageSha256":"{{pin}}"}""";
+    string manifestWithPackage=$$$"""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","version":"2.0.0","package":{"url":"https://fixture.invalid/packages/../../file.zip","sha256":"{{{pin}}}","size":{{{packageBytes.Length}}}}}""";
+    updateManifest=manifestWithPackage;
+    Check((await updates.CheckAsync()).Package is null,"remote hash alone cannot authorize downloading");
+    await File.WriteAllTextAsync(updateConfig,configWithPin);
+    var package=(await updates.CheckAsync()).Package!;
+    Check(package is not null&&package.Sha256==pin&&package.Bytes==packageBytes.Length,"independent local version and SHA256 pin match exact own product manifest");
+    updateManifest=manifestWithPackage.Replace("fixture.invalid/packages","other.invalid/packages");
+    Check((await updates.CheckAsync()).Package is null,"cross-origin package offer rejected");
+    updateManifest=manifestWithPackage.Replace("2.0.0","3.0.0");
+    Check((await updates.CheckAsync()).Package is null,"different release version cannot use previously pinned digest");
+    updateManifest=manifestWithPackage.Replace(pin,new string('a',64));
+    Check((await updates.CheckAsync()).Package is null,"manifest digest mismatch rejected before package request");
+    updateManifest=manifestWithPackage.Replace(packageBytes.Length.ToString(),(MigrationUpdateStaging.MaxPackageBytes+1).ToString());
+    Check((await updates.CheckAsync()).Package is null,"package size bound rejects oversized offer");
+    var stageDir=Path.Combine(root,"stage");
+
+    string partial=Path.Combine(stageDir,pin+".partial");string final=Path.Combine(stageDir,pin+".verified-package");
+    string mode="normal";int requests=0;long? requestedFrom=null;
+    var stage=new MigrationUpdateStaging(()=>new HttpClient(new FixtureHandler(PackageReply)),stageDir);
+    HttpResponseMessage PackageReply(HttpRequestMessage request)
+    {
+        requests++;requestedFrom=request.Headers.Range?.Ranges.Single().From;
+        if(mode=="redirect")return new(HttpStatusCode.OK){RequestMessage=new HttpRequestMessage(HttpMethod.Get,"https://other.invalid/file.zip"),Content=new ByteArrayContent(packageBytes)};
+        if(mode=="3xx")return new(HttpStatusCode.Redirect){RequestMessage=request,Headers={Location=new Uri("https://other.invalid/file.zip")}};
+        byte[] bytes=mode=="badHash"?new byte[packageBytes.Length]:packageBytes;
+        if(mode=="short")bytes=bytes.Take(80000).ToArray();
+        if(mode=="resume"||mode=="badRange")
+        {
+            long start=requestedFrom??0;
+            var message=new HttpResponseMessage(HttpStatusCode.PartialContent){RequestMessage=request,Content=new ByteArrayContent(bytes[(int)start..])};
+            message.Content.Headers.ContentRange=new System.Net.Http.Headers.ContentRangeHeaderValue(start+(mode=="badRange"?1:0),bytes.Length-1,bytes.Length);
+            return message;
+        }
+        return new(HttpStatusCode.OK){RequestMessage=request,Content=new ByteArrayContent(bytes)};
+    }
+    mode="redirect";
+    Check((await stage.DownloadAsync(package)).Status=="rejected"&&!File.Exists(final),"response redirect cannot become staged verified package");
+    mode="3xx";
+    Check((await stage.DownloadAsync(package)).Status=="unavailable"&&!File.Exists(final),"raw HTTP redirect is never followed");
+    mode="short";
+    Check((await stage.DownloadAsync(package)).Status=="rejected"&&!File.Exists(final),"inconsistent declared length rejected before saving");
+    Directory.CreateDirectory(stageDir);
+    await File.WriteAllBytesAsync(partial,packageBytes[..80000]);
+    mode="badRange";
+    Check((await stage.DownloadAsync(package)).Status=="rejected"&&new FileInfo(partial).Length==80000,"incorrect Content-Range retains previous partial only");
+    mode="resume";
+    var done=await stage.DownloadAsync(package);
+    Check(done.Status=="verified"&&done.Path==final&&requestedFrom==80000&&!File.Exists(partial)&&SHA256.HashData(await File.ReadAllBytesAsync(final)).SequenceEqual(Convert.FromHexString(pin)),"safe Range resume verified complete bytes and confined filename");
+    int cachedRequests=requests;
+    Check((await stage.DownloadAsync(package)).Status=="verified"&&requests==cachedRequests,"already staged file reverified locally, no network");
+    await File.WriteAllBytesAsync(final,[1,2,3]);
+    mode="badHash";
+    Check((await stage.DownloadAsync(package)).Status=="checksum-failed"&&!File.Exists(partial)&&!File.Exists(final),"tampered existing stage and corrupted new content removed");
+    await File.WriteAllBytesAsync(partial,packageBytes[..80000]);
+    mode="normal";
+    Check((await stage.DownloadAsync(package)).Status=="verified"&&requestedFrom==80000,"HTTP 200 ignoring Range restarts full download safely");
+    File.Delete(final);
+    await File.WriteAllBytesAsync(partial,packageBytes[..10000]);
+    await stage.CancelAsync(package);
+    Check(!File.Exists(partial),"cancel clears incomplete bytes only");
+    var pausedStage=new MigrationUpdateStaging(()=>new HttpClient(new FixtureHandler(request=>new HttpResponseMessage(HttpStatusCode.OK){RequestMessage=request,Content=new StreamContent(new PauseFixtureStream(packageBytes))})),stageDir);
+    using var stop=new CancellationTokenSource();
+    var progress=new InlineProgress(value=>{if(value>0)stop.Cancel();});
+    var paused=await pausedStage.DownloadAsync(package,progress,stop.Token);
+    Check(paused.Status=="paused"&&File.Exists(partial)&&!File.Exists(final),"cancel token pauses transfer and preserves partial");
+    await pausedStage.CancelAsync(package);
+    Check(!File.Exists(partial),"explicit cancel removes paused partial");
     Console.WriteLine($"PASS {checks}/{checks} NativeAOT announcement and migration update assertions; synthetic HttpMessageHandler only");
 }finally{if(root.StartsWith(Path.GetTempPath(),StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(root).StartsWith("NeoBP-announcement-fixture-")&&Directory.Exists(root))Directory.Delete(root,true);}
 sealed class FixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> response):HttpMessageHandler
 {
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellationToken)=>Task.FromResult(response(request));
 }
+
+sealed class InlineProgress(Action<long> callback):IProgress<long>{public void Report(long value)=>callback(value);}
+sealed class PauseFixtureStream(byte[] original):MemoryStream(original)
+{
+    int calls;
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default)
+    {
+        if(++calls>1)await Task.Delay(250,token);
+        return await base.ReadAsync(buffer,token);
+    }
+}
+

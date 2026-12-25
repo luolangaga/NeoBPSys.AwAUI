@@ -26,12 +26,12 @@ public sealed partial class MainView
     readonly State<int> frontManageTab=new(0);
     Node FrontPage()=>Box("column",Tx("前台管理","heading"),TourTarget(Row(Btn("前台窗口",()=>frontManageTab.Value=0,frontManageTab.Value==0?"btn btn-primary":"btn"),Btn("布局包",()=>frontManageTab.Value=1,frontManageTab.Value==1?"btn btn-primary":"btn"),Btn("Web 推流",()=>frontManageTab.Value=2,frontManageTab.Value==2?"btn btn-primary":"btn")),"FrontManageTabs"),frontManageTab.Value switch{
      1=>Box("column",TourTarget(InstalledFrontedPackagesCard(),"LayoutPackageList"),TourTarget(Box("column",CustomFrontedWindowsCard(),FrontedResourceManagerCard()),"ActiveLayoutPackagePanel"),ArchivedFrontedPackagesCard()),2=>WebStreamingCard(),
-     _=>Card("前台窗口",Tx("打开原版直播布局并实时展示当前对局","subtitle"),Row(TourTarget(Btn("前台设计器",()=>OpenLayoutEditor(ActiveWindows().FirstOrDefault().Key??"BpWindow")),"OpenFrontedDesignerButton"),TourTarget(Btn("全部打开",()=>{foreach(var item in ActiveWindows())OpenFront(item.Key);}),"OpenAllFrontedWindowsButton"),TourTarget(Btn("全部关闭",()=>{foreach(var key in frontWindows.Keys.ToArray())CloseFront(key);}),"CloseAllFrontedWindowsButton"),TourTarget(Btn("停止所有循环动画",()=>{FrontedBehaviorRuntime.StopAllLoops();_ = WebStopAllLoopsAsync();}),"StopAllLoopAnimationsButton")),TourTarget(Box("wrap",ActiveWindows().Select(item=>Box("card",Tx(item.Title,"title"),Row(Btn("开",()=>OpenFront(item.Key)),Btn("关",()=>CloseFront(item.Key)),Btn("布局",()=>{selectedLayout.Value=item.Key;OpenLayoutEditor(item.Key);})),Tx(frontWindows.ContainsKey(item.Key)?"已打开":"未打开","subtitle"))).ToArray()),"ManageableWindowGroupsPanel"))});
-    void OpenFront(string key){try{if(frontWindows.TryGetValue(key,out var w)){w.Show();return;}var dir=packageDir.Value;
+     _=>Card("前台窗口",Tx("打开原版直播布局并实时展示当前对局","subtitle"),Row(TourTarget(Btn("前台设计器",()=>OpenLayoutEditor(ActiveWindows().FirstOrDefault().Key??"BpWindow")),"OpenFrontedDesignerButton"),TourTarget(Btn("全部打开",()=>{foreach(var item in ActiveWindows())OpenFront(item.Key);}),"OpenAllFrontedWindowsButton"),TourTarget(Btn("全部关闭",()=>{foreach(var key in frontWindows.Keys.ToArray())CloseFront(key);}),"CloseAllFrontedWindowsButton"),TourTarget(Btn("停止所有循环动画",()=>{FrontedBehaviorRuntime.StopAllLoops();_ = WebStopAllLoopsAsync();}),"StopAllLoopAnimationsButton")),TourTarget(Box("wrap",ActiveWindows().Select(item=>Box("card",Tx(item.Title,"title"),Row(Btn("开",()=>OpenFront(item.Key)),Btn("关",()=>CloseFront(item.Key)),Btn("布局",()=>{selectedLayout.Value=item.Key;OpenLayoutEditor(item.Key);})),Tx((frontWindows.TryGetValue(item.Key,out var f)&&FrontedWindowHost.IsShowing(f))?"已打开":"未打开","subtitle"))).ToArray()),"ManageableWindowGroupsPanel"))});
+    void OpenFront(string key){try{if(frontWindows.TryGetValue(key,out var w)){FrontedWindowHost.Show(w);ReplayFrontState(w);Refresh();return;}var dir=packageDir.Value;
          FrontedPackage? active=string.IsNullOrWhiteSpace(dir)?null:FrontedPackage.LoadDirectory(dir);
          var effective=EffectivePackageForKey(key,active);
          var resources=effective is null?new FrontedResourceResolver(ResourceRoot):effective.CreateResourceResolver(ResourceRoot);
-         frontWindows[key]=FrontedWindowHost.Open(LoadEditedLayout(key,effective),resources,Bindings,behaviorPath:EditedBehaviorPath(key,effective));
+         frontWindows[key]=FrontedWindowHost.Open(LoadEditedLayout(key,effective),resources,Bindings,behaviorPath:EditedBehaviorPath(key,effective),visibilityChanged:Refresh);
          frontWindows[key].Closed+=_=>{frontWindows.Remove(key);Refresh();};ReplayFrontState(frontWindows[key]);Refresh();}catch(Exception ex){Report("前台窗口打开失败："+ex.Message);}}
     static FrontedPackage? EffectivePackageForKey(string key,FrontedPackage? active){
       if(active is null||active.Windows.Any(w=>w.Window.Equals(key,StringComparison.Ordinal)))return active;
@@ -42,17 +42,18 @@ public sealed partial class MainView
       var snapshot=guidance.GetRuntimeSnapshot();if(snapshot.IsStarted)FrontedWindowHost.Dispatch(window,"Guidance.StepChanged",new Dictionary<string,object?>{["Action"]=snapshot.CurrentAction?.ToString(),["Indexes"]=snapshot.CurrentIndexes.ToArray(),["PreviousAction"]=null,["PreviousIndexes"]=Array.Empty<int>()},"AwAUI");
       foreach(var pair in game.MapV2Dictionary)FrontedWindowHost.Dispatch(window,"MapV2.PickingBorderStateChanged",new Dictionary<string,object?>{["MapKey"]=pair.Key,["IsPickingBorderVisible"]=pair.Value.IsBreathing&&!pair.Value.IsVisuallyBanned},"AwAUI");
     }
-    void CloseFront(string key){if(frontWindows.Remove(key,out var w)){try{w.Close();}catch(Exception ex){Report(ex.Message);}}Refresh();}
+    void CloseFront(string key){if(frontWindows.TryGetValue(key,out var w)){try{FrontedWindowHost.Hide(w);}catch(Exception ex){Report(ex.Message);}}Refresh();}
+    void DestroyFront(string key){if(frontWindows.Remove(key,out var w)){try{FrontedWindowHost.Close(w);}catch(Exception ex){Report(ex.Message);}}Refresh();}
     async Task ImportFrontPackage(){
        try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入 .bpui 布局包",AllowMultiple=false});if(!result.IsOk||result.Value?.FirstOrDefault() is not {} file)return;
        var dir=Path.Combine(AppConstants.AppDataPath,"FrontedPackages",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
        var archive=Path.Combine(dir,"source.bpui");await using(var input=await file.OpenReadAsync()){await using var output=new FileStream(archive,FileMode.CreateNew);await CopyBpuiArchiveBoundedAsync(input,output);}
        var extracted=Path.Combine(dir,"layout");await ExtractBpuiPackageAsync(archive,extracted);
-       packageDir.Value=extracted;PersistFrontPackage();Report("已导入布局包。重新打开前台窗口可应用。");}catch(Exception ex){Report("导入失败："+ex.Message);OpenValidationDetails(new[]{new ValidationDetailsItem("错误","BPUI_IMPORT","","",ex.Message)});}
+       Root?.Host?.Dispatcher?.Post(()=>{ActivateInstalledPackage(extracted);Report("已导入布局包。重新打开前台窗口可应用。");});}catch(Exception ex){Report("导入失败："+ex.Message);OpenValidationDetails(new[]{new ValidationDetailsItem("错误","BPUI_IMPORT","","",ex.Message)});}
     }
     void OpenLayoutEditor(string key)=>OpenNativeLayoutEditor(key);
     static Node Setting(string label,Node control,string? description=null)=>new AwA.FluentUI.SettingsCard{Header=AppLocale.Text(label),Description=description,Content=control,IsActionIconVisible=false};
-    static Node Switch(bool value,Action<bool> set)=>new AwA.FluentUI.ToggleSwitch{IsOn=value,IsOnChanged=set,OnContent="",OffContent=""};
+    Node Switch(bool value,Action<bool> set)=>new AwA.FluentUI.ToggleSwitch{IsOn=value,IsOnChanged=v=>{set(v);Refresh();},OnContent="",OffContent=""};
     Node SettingsPage()=>Box("column",Tx("设置","heading"),
       Setting("语言",new AwA.FluentUI.ComboBox("系统默认","简体中文","English","日本語"){Style="width:215px;",SelectedIndex=settings.Language==LanguageKey.System?0:locale.Value=="en-US"?2:locale.Value=="ja-JP"?3:1,SelectedIndexChanged=i=>{if(i>=0&&i<4)ChangeLanguage(new[]{"system","zh-CN","en-US","ja-JP"}[i]);}}),
       new AwA.FluentUI.Expander{Header="关于",DefaultIsExpanded=true,Content=Box("column",Row(Pic(Path.Combine(AssetRoot,"icon.png"),48,48),Tx("Neo BP System · AwAUI","title")),Tx("原作者：零风PLFJY · GPL-3.0"),Tx("Powered by .NET 10 Native AOT & AwA.FluentUI"),
@@ -62,7 +63,7 @@ public sealed partial class MainView
       Tx("常规","heading"),
       Setting("浅色 / 深色",new AwA.FluentUI.ComboBox("浅色","深色"){Style="width:160px;",SelectedIndex=dark.Value?1:0,SelectedIndexChanged=i=>{dark.Value=i==1;ApplyTheme();}}),
       Setting("页面切换动画",Switch(pageAnimations.Value,value=>{pageAnimations.Value=value;PersistSettings();})),
-      Setting("经典模式",Btn("打开经典后台",OpenClassicBackend),"复用同一个当前对局，在独立经典后台窗口操作。"),
+      Setting("经典模式",ClassicModeStartupSettingsControl(),"切换后下次启动生效；当前比赛不会强制中断"),
       Setting("记录全局禁用",Switch(recordGlobal.Value,val=>{recordGlobal.Value=val;PersistSettings();})),
       Setting("允许角色重选",Switch(allowReselect.Value,val=>{allowReselect.Value=val;PersistSettings();})),
       Setting("下一局免确认",Switch(skipNextConfirm.Value,val=>{skipNextConfirm.Value=val;PersistSettings();})),
@@ -72,11 +73,11 @@ public sealed partial class MainView
       FileAssociationCard(),Setting("配置目录",Btn("打开配置文件位置",()=>_ = OpenOwnDirectory(AppConstants.AppDataPath))),
       Setting("对局输出目录",Btn("打开对局输出位置",()=>_ = OpenOwnDirectory(string.IsNullOrWhiteSpace(customSaveDir.Value)?AppConstants.AppOutputPath:customSaveDir.Value))),
       Setting("日志目录",Btn("打开日志位置",()=>_ = OpenOwnDirectory(AppConstants.LogPath))),
-      Setting("日志级别",new AwA.FluentUI.ComboBox(Enum.GetNames<AppLogLevel>()){Style="width:160px;",SelectedIndex=Array.IndexOf(Enum.GetValues<AppLogLevel>(),settings.LogLevel),SelectedIndexChanged=i=>{if(i>=0&&i<Enum.GetValues<AppLogLevel>().Length){settings.LogLevel=Enum.GetValues<AppLogLevel>()[i];PersistSettings();}}}),
+      Setting("日志级别",new AwA.FluentUI.ComboBox(Enum.GetNames<AppLogLevel>()){Style="width:160px;",SelectedIndex=Array.IndexOf(Enum.GetValues<AppLogLevel>(),settings.LogLevel),SelectedIndexChanged=i=>{if(i>=0&&i<Enum.GetValues<AppLogLevel>().Length){settings.LogLevel=Enum.GetValues<AppLogLevel>()[i];PersistSettings();Refresh();}}}),
       Setting("内存回收",Btn("手动回收",()=>{GC.Collect();GC.WaitForPendingFinalizers();Report("已执行内存回收。");})),
       Setting("产品导览及文档",Row(Btn("产品教程",ShowTour),Btn("查看原版文档",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri("https://docs.bpsys.plfjy.top/"))))));
     async Task OpenOwnDirectory(string dir){try{Directory.CreateDirectory(dir);await Platform.Launcher.LaunchUriAsync(new Uri(Path.GetFullPath(dir)+Path.DirectorySeparatorChar));}catch(Exception ex){Report(ex.Message);}}
-    void ChangeLanguage(string value){try{settings.Language=value switch{"zh-CN"=>LanguageKey.zh_Hans,"en-US"=>LanguageKey.en_US,"ja-JP"=>LanguageKey.ja_JP,_=>LanguageKey.System};locale.Value=value=="system"?(settings.CultureInfo.Name.StartsWith("ja")?"ja-JP":settings.CultureInfo.Name.StartsWith("zh")?"zh-CN":"en-US"):value;AppLocale.Load(ResolveFolder("Locales"),locale.Value);var file=Path.Combine(ResourceRoot,"data",value=="zh-CN"?"CharacterList.json":$"CharacterList-{value}.json");ReloadCharacters();PersistSettings();Refresh();}catch(Exception ex){Report(ex.Message);}}
+    void ChangeLanguage(string value){try{settings.Language=value switch{"zh-CN"=>LanguageKey.zh_Hans,"en-US"=>LanguageKey.en_US,"ja-JP"=>LanguageKey.ja_JP,_=>LanguageKey.System};locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);var file=Path.Combine(ResourceRoot,"data",value=="zh-CN"?"CharacterList.json":$"CharacterList-{value}.json");ReloadCharacters();characterTransitions.SynchronizeImmediately();frontChanged?.Invoke();PersistSettings();Refresh();}catch(Exception ex){Report(ex.Message);}}
     async Task ChooseSaveDirectory(){try{var r=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="保存目录"});if(r.IsOk&&r.Value is {} folder){customSaveDir.Value=folder.Path??"";settings.IsGameStateSaveDirectoryPromptSuppressed=false;PersistSettings();}}catch(Exception ex){Report(ex.Message);}}
     void PersistFrontPackage(){if(NeoApplication.CaptureTest)return;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),packageDir.Value);}
     static void WriteOwnSettingsAtomic(string path,string value){string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(temp,value);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}}
@@ -185,6 +186,7 @@ public sealed partial class MainView
       public FrontedMapDisplay? ResolveMap(string key){if(!owner.game.MapV2Dictionary.TryGetValue(key,out var map))return null;return new(map.MapName is {} m?MapNames[(int)m]:key,map.OperationTeam?.Name,map.IsCampVisible?map.OperationTeam?.Camp?.ToString():null,Image(map.ImageSource),map.IsVisuallyBanned,map.IsBreathing);}
     }
 }
+
 
 
 

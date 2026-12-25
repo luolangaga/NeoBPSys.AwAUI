@@ -15,6 +15,9 @@ public sealed partial class MainView
     WebStreamClient? webStream;
     readonly State<string> webStatus=new("未启动"), webPort=new("19527");
     readonly State<bool> webBusy=new(false);
+    readonly State<int> webUiRevision=new(0);
+    bool webStopping;
+    CancellationTokenSource? webStartCancellation;
     readonly List<(string Id,FrontedLayout Layout)> webLayouts=[];
     readonly List<JsonObject> webBehaviors=[];
     int webClientCount;
@@ -24,10 +27,19 @@ public sealed partial class MainView
     string webMode="";
     JsonObject? webLastValues,webLastAuthority;
     bool webQueued;
-    Node WebStreamingCard()=>Card("Web Renderer 网页直播源",Tx("复用原版网页渲染器，启动后将网址用于本机浏览器或 OBS 浏览器源。","subtitle"),
-      Row(Field(webPort.Value,t=>webPort.Value=t,"width:120px;"),Btn(webBusy.Value?"处理中…":"启动",()=>_ = StartWebStream()),Btn("停止",()=>_ = StopWebStream()),Btn("打开网页",()=>{if(webStream?.BrowserAddress is {} url)_=Platform.Launcher.LaunchUriAsync(url);})),
-      Tx(webStatus.Value,"subtitle"),
-      webStream?.BrowserAddress is {} address?Box("column",webLayouts.Select(w=>Row(Tx(w.Layout.DisplayName()),Btn("打开",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri(address,"render/"+EncodeWebWindow(w.Id)))))).ToArray()):Box("column"));
+    Node WebStreamingCard()
+    {
+        _=webUiRevision.Value;
+        bool busy=webBusy.Value;
+        var active=webStream is {IsRunning:true};
+        var controls=new List<Node>{Tx("使用原版网页渲染器，地址仅在本机开放，可作为 OBS 浏览器源。","subtitle"),
+            Row(Field(webPort.Value,t=>webPort.Value=t,"width:120px;"),TourTarget(Btn(busy?"处理中…":active?"已启动":"启动",()=>_ = StartWebStream()),"ModuleWebStart"),
+            TourTarget(Btn("停止",()=>_ = StopWebStream()),"ModuleWebStop"),Btn("打开网页",()=>{if(webStream?.BrowserAddress is {} url)_=Platform.Launcher.LaunchUriAsync(url);})),
+            TourTarget(Tx(webStatus.Value,"subtitle"),"ModuleWebStatus")};
+        if(webStream?.BrowserAddress is {} address)
+            controls.Add(Box("column",webLayouts.ToArray().Select(w=>Row(Tx(w.Layout.DisplayName()),TourTarget(Btn("打开",()=>{if(webStream?.BrowserAddress is {} current&&webLayouts.Any(x=>x.Id==w.Id))_=Platform.Launcher.LaunchUriAsync(new Uri(current,"render/"+EncodeWebWindow(w.Id)));}),"ModuleWebRoute"+w.Id))).ToArray()));
+        return Card("Web Renderer 网页直播源",controls.ToArray());
+    }
     static string EncodeWebWindow(string id)=>Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(id)).TrimEnd('=').Replace('+','-').Replace('/','_');
     string WebHostPath()
     {
@@ -42,30 +54,45 @@ public sealed partial class MainView
     }
     async Task StartWebStream()
     {
-        if(webBusy.Value||webStream?.IsRunning==true)return;
+        if(webBusy.Value||webStopping||webStream?.IsRunning==true)return;
         if(!int.TryParse(webPort.Value,out var port)||port is <1 or >65535){webStatus.Value="端口须为 1–65535";return;}
-        webBusy.Value=true;
+        webBusy.Value=true;webUiRevision.Value++;
+        using var startToken=new CancellationTokenSource();
+        webStartCancellation=startToken;
         try
         {
             var stream=new WebStreamClient();
             webStream=stream;
             webClientCount=0;stream.MessageReceived+=message=>{if(message["type"]?.GetValue<string>()=="sidecar.clientsChanged"){int next=message["payload"]?["count"]?.GetValue<int>()??0;int previous=Interlocked.Exchange(ref webClientCount,next);if(next>previous)Root?.Host?.Dispatcher?.Post(()=>_ = ReplayWebState());}};
-            await stream.StartAsync(WebHostPath(),port);
+            await stream.StartAsync(WebHostPath(),port,startToken.Token);
+            startToken.Token.ThrowIfCancellationRequested();
             await PublishWebSnapshot(true);
+            startToken.Token.ThrowIfCancellationRequested();
             frontChanged+=OnWebFrontChanged;
             webStatus.Value=stream.BrowserAddress?.ToString()??"已启动";
             Refresh();
         }
-        catch(Exception ex){await StopWebStream();webStatus.Value="启动失败："+ex.Message;}
-        finally{webBusy.Value=false;}
+        catch(OperationCanceledException)when(startToken.IsCancellationRequested){await StopWebStreamCore();webStatus.Value="已停止";}
+        catch(Exception ex){await StopWebStreamCore();webStatus.Value="启动失败："+ex.Message;}
+        finally{webStartCancellation=null;webBusy.Value=false;webUiRevision.Value++;}
     }
     async Task StopWebStream()
+    {
+        if(webStartCancellation is {} pending){pending.Cancel();return;}
+        if(webStopping)return;
+        webStopping=true;webBusy.Value=true;webUiRevision.Value++;
+        try{await StopWebStreamCore();webStatus.Value="已停止";}
+        catch(Exception ex){webStatus.Value="停止失败："+ex.Message;}
+        finally{webStopping=false;webBusy.Value=false;webUiRevision.Value++;}
+    }
+    async Task StopWebStreamCore()
     {
         frontChanged-=OnWebFrontChanged;
         var stream=webStream;webStream=null;
         if(stream is not null){await webSend.WaitAsync();try{await stream.DisposeAsync();}finally{webSend.Release();}}
         webLayouts.Clear();webBehaviors.Clear();webImageCache.Clear();webLastValues=null;webLastAuthority=null;webMode="";
-        webStatus.Value="已停止";
+        Interlocked.Exchange(ref webClientCount,0);
+        webUiRevision.Value++;
     }
     void InvalidateWebLayout(){webMode="";OnWebFrontChanged();}
     void OnWebFrontChanged()
@@ -111,7 +138,7 @@ public sealed partial class MainView
                 var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
                 webSequence=0;webLastValues=null;webLastAuthority=null;
                 await SendWebBootstrapAsync(stream,boot);
-                webMode=mode;
+                webMode=mode;webUiRevision.Value++;
             }
             var values=new JsonObject{["IsBo3Mode"]=ResolvedWebValue("boolean",JsonValue.Create(isBo3.Value))};
             foreach(var (key,layout) in webLayouts)
@@ -382,5 +409,8 @@ public sealed partial class MainView
         }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
     }
 }
+
+
+
 
 

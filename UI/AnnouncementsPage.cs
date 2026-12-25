@@ -22,6 +22,7 @@ public sealed partial class MainView
     async Task InitializeAnnouncementCache()
     {
         if(announcementCacheInitialized)return;
+
         announcementCacheInitialized=true;
         try{await AnnouncementsService.InitializeFromCacheAsync();announcementStatus.Value="本地缓存 · 尚未联网刷新";}
         catch(Exception){announcementStatus.Value="本地缓存读取失败";}
@@ -72,7 +73,7 @@ public sealed partial class MainView
         var unseen=service.SeenAnnouncementIds.ToHashSet(StringComparer.Ordinal);
         var content=new List<Node>{
             Row(Tx("公告中心","heading"),Box("grow"),Tx($"未读 {service.UnseenCount}","subtitle")),
-            Tx(announcementStatus.Value,"subtitle"),
+            TourTarget(Tx(announcementStatus.Value,"subtitle"),"ModuleAnnouncementStatus"),
             Row(Btn(announcementBusy.Value?"同步中…":"刷新",()=>_=RefreshAnnouncementsPage()),Btn("稍后阅读",CloseModal),Btn("全部标为已读",()=>_=MarkAnnouncementsSeen(),"btn btn-primary"))
         };
         foreach(var announcement in service.Announcements)
@@ -81,7 +82,7 @@ public sealed partial class MainView
             bool isNew=!unseen.Contains(announcement.Id);
             string level=announcement.Level switch{RemoteAnnouncementLevel.Critical=>"重要",RemoteAnnouncementLevel.Warning=>"警告",_=>"信息"};
             var children=new List<Node>{Row(Tx(level,"subtitle"),Tx(announcement.PublishedAt.ToLocalTime().ToString("yyyy/MM/dd",CultureInfo.InvariantCulture),"subtitle"),Box("grow"),isNew?Tx("未读","subtitle"):Tx("已读","subtitle")),
-                Btn((expanded?"⌄ ":"› ")+AnnouncementText(announcement.Title),()=>{announcementExpanded[announcement.Id]=!expanded;announcementRevision.Value++;Refresh();})};
+                Btn((expanded?"⌄ ":"› ")+AnnouncementText(announcement.Title),()=>{announcementExpanded[announcement.Id]=!announcementExpanded.GetValueOrDefault(announcement.Id);announcementRevision.Value++;Refresh();})};
             if(expanded)
             {
                 var body=AnnouncementText(announcement.Content);
@@ -107,31 +108,105 @@ public sealed partial class MainView
     }
     readonly State<string> migrationUpdateStatus=new("");
     readonly State<bool> migrationUpdateBusy=new(false);
+    readonly State<long> migrationUpdateBytes=new(0);
+    readonly State<int> migrationUpdateRevision=new(0);
     Uri? migrationUpdateNotes;
+    MigrationUpdatePackage? migrationUpdatePackage;
+    MigrationUpdateStaging? migrationStaging;
+    CancellationTokenSource? migrationDownloadCancellation;
+    bool migrationCancelRequested;
+    string? migrationVerifiedPath;
     string MigrationFeedConfig=>Path.Combine(AppConstants.AppDataPath,"UpdateFeed.json");
+    MigrationUpdateStaging Staging=>migrationStaging??=new(
+        ()=>new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(6)}){Timeout=Timeout.InfiniteTimeSpan},
+        Path.Combine(AppConstants.AppDataPath,"VerifiedUpdates"));
     void OpenMigrationUpdateCheck()
     {
-        migrationUpdateStatus.Value="正在检查…";migrationUpdateNotes=null;
-        ShowModal(()=>Box("column",Tx("检查迁移版更新","heading"),Tx(migrationUpdateStatus.Value),
-            Tx("仅检查 NeoBPSys.AwAUI 独立发行源的版本信息，不会下载或安装原 WPF 发行包。","subtitle"),
-            Tx("本地发布源配置："+MigrationFeedConfig,"subtitle"),
-            migrationUpdateNotes is {} link?Btn("查看发行说明",()=>Confirm("打开发行说明",link.AbsoluteUri,()=>_=Platform.Launcher.LaunchUriAsync(link))):Box("row"),
-            Row(Btn(migrationUpdateBusy.Value?"检查中…":"重新检查",()=>_=CheckMigrationUpdates()),Btn("关闭",CloseModal))));
-        _=CheckMigrationUpdates();
+        ShowModal(MigrationUpdatePanel);
+        if(!migrationUpdateBusy.Value&&migrationDownloadCancellation is null&&migrationUpdatePackage is null)
+            _=CheckMigrationUpdates();
+    }
+    Node MigrationUpdatePanel()
+    {
+        _=migrationUpdateRevision.Value;
+        _=migrationUpdateBytes.Value;
+        var offer=migrationUpdatePackage;
+        var children=new List<Node>{
+            Tx("检查迁移版更新","heading"),TourTarget(Tx(migrationUpdateStatus.Value),"ModuleUpdaterStatus"),
+            Tx("仅下载当前 AwAUI 产品、与配置中的 SHA-256 固定值一致的软件包。不会安装原 WPF 发行包，也不会自动执行下载文件。","subtitle"),
+            Tx("本地发行源配置："+MigrationFeedConfig,"subtitle")};
+        if(migrationUpdateNotes is {} link)
+            children.Add(Btn("查看发行说明",()=>_=Platform.Launcher.LaunchUriAsync(link)));
+        if(offer is not null)
+        {
+            double percent=Math.Clamp(100.0*migrationUpdateBytes.Value/offer.Bytes,0,100);
+            children.Add(Tx($"版本 {offer.Version}   {migrationUpdateBytes.Value/1048576.0:F2} / {offer.Bytes/1048576.0:F2} MiB   {percent:F1}%","subtitle"));
+            if(migrationVerifiedPath is {} path)
+            {
+                children.Add(Tx("SHA-256 校验通过。已暂存到本地；尚未安装。","subtitle"));
+                children.Add(new Text(path){Style="white-space:pre-wrap;word-break:break-word;max-width:100%;"});
+                children.Add(Tx("正式发布需要平台安装包/签名及独立的用户确认机制，当前不执行安装。","subtitle"));
+            }
+            else if(migrationDownloadCancellation is not null)
+                children.Add(Row(TourTarget(Btn("暂停",()=>migrationDownloadCancellation?.Cancel()),"ModuleUpdatePause"),TourTarget(Btn("取消下载",()=>{migrationCancelRequested=true;migrationDownloadCancellation?.Cancel();}),"ModuleUpdateCancel")));
+            else children.Add(Row(TourTarget(Btn("下载 / 继续下载",()=>_=DownloadMigrationUpdate()),"ModuleUpdateDownload"),Btn("清除未完成下载",()=>_=CancelMigrationPartial())));
+        }
+        children.Add(Row(Btn(migrationUpdateBusy.Value?"检查中…":"重新检查",()=>_=CheckMigrationUpdates()),Btn("关闭",CloseModal)));
+        return Box("column",children.ToArray());
     }
     async Task CheckMigrationUpdates()
     {
-        if(migrationUpdateBusy.Value)return;
-        migrationUpdateBusy.Value=true;migrationUpdateNotes=null;
+        if(migrationUpdateBusy.Value||migrationDownloadCancellation is not null)return;
+        migrationUpdateBusy.Value=true;migrationUpdateNotes=null;migrationUpdatePackage=null;migrationVerifiedPath=null;migrationUpdateBytes.Value=0;
+        migrationUpdateStatus.Value="正在检查…";migrationUpdateRevision.Value++;
         try{
             var checker=new MigrationUpdateService(()=>new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(6)}){Timeout=TimeSpan.FromSeconds(12)},MigrationFeedConfig);
-            var result=await checker.CheckAsync();migrationUpdateNotes=result.Notes;
+            var result=await checker.CheckAsync();migrationUpdateNotes=result.Notes;migrationUpdatePackage=result.Package;
             migrationUpdateStatus.Value=result.Status switch{
-                "unpublished"=>"当前为 3.2.7 上游基线的本地 AwAUI 迁移版本；尚未配置本迁移版正式发布源。",
-                "available"=>$"发现迁移版新版本：{result.Latest}（本机发布版本 {result.Current}）。",
-                "current"=>$"本机迁移版 {result.Current} 已是配置发布源的最新版本。",
-                "invalid"=>"发布源配置或产品标识无效，已停止检查。",
-                _=>"暂时无法连接迁移版发布源。"};
-        }finally{migrationUpdateBusy.Value=false;Refresh();}
+                "unpublished"=>"当前为 3.2.7 功能基线的 AwAUI 迁移版本。尚未配置正式发行源。",
+                "available" when result.Package is not null=>$"发现已固定 SHA-256 的新版：{result.Latest}（当前 {result.Current}）。",
+                "available"=>$"发现版本信息 {result.Latest}（当前 {result.Current}），未配置可验证的软件包，不能下载。",
+                "current"=>$"当前迁移版 {result.Current} 已是配置发行源中的最新版本。",
+                "invalid"=>"发行源配置或产品标识无效，已停止检查。",
+                _=>"暂时无法连接迁移版发行源。"};
+        }finally{migrationUpdateBusy.Value=false;migrationUpdateRevision.Value++;Refresh();}
+    }
+    async Task DownloadMigrationUpdate()
+    {
+        if(migrationDownloadCancellation is not null||migrationUpdateBusy.Value||migrationUpdatePackage is not {} package)return;
+        using var token=new CancellationTokenSource();
+        migrationDownloadCancellation=token;migrationCancelRequested=false;migrationUpdateStatus.Value="下载并校验中…";migrationUpdateRevision.Value++;Refresh();
+        try
+        {
+            var result=await Staging.DownloadAsync(package,new Progress<long>(bytes=>{if(ReferenceEquals(migrationDownloadCancellation,token)&&!migrationCancelRequested)migrationUpdateBytes.Value=bytes;}),token.Token);
+            migrationUpdateBytes.Value=result.Bytes;
+            if(migrationCancelRequested)
+            {
+                await Staging.CancelAsync(package);migrationUpdateBytes.Value=0;
+                migrationUpdateStatus.Value=result.Status=="verified"?"下载完成后才收到取消请求；已校验文件仍保留。":"已取消并清除未完成下载。";
+            }
+            else migrationUpdateStatus.Value=result.Status switch{
+                "verified"=>"软件包已下载并通过 SHA-256 校验，尚未安装。",
+                "paused"=>"已暂停，可安全继续下载。",
+                "checksum-failed"=>"软件包 SHA-256 不匹配，已丢弃。",
+                "rejected"=>"服务器响应不符合固定包约束，未接受。",
+                "incomplete"=>"下载未完成，可继续下载。",
+                _=>"下载暂时无法完成，可重试。"};
+            migrationVerifiedPath=result.Status=="verified"?result.Path:null;
+        }
+        catch(Exception){migrationUpdateStatus.Value="无法完成暂存操作，请检查本地空间或权限。";}
+        finally{migrationDownloadCancellation=null;migrationUpdateRevision.Value++;Refresh();}
+    }
+    async Task CancelMigrationPartial()
+    {
+        if(migrationDownloadCancellation is not null||migrationUpdateBusy.Value||migrationUpdatePackage is not {} package)return;
+        migrationUpdateBusy.Value=true;
+        try{await Staging.CancelAsync(package);migrationUpdateBytes.Value=0;migrationUpdateStatus.Value="已清除未完成下载。";}
+        catch(Exception){migrationUpdateStatus.Value="无法清除未完成下载。";}
+        finally{migrationUpdateBusy.Value=false;migrationUpdateRevision.Value++;Refresh();}
     }
 }
+
+
+
+

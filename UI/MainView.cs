@@ -1,3 +1,4 @@
+using NeoBPSys.AwAUI.Frontend;
 using AwAUI;
 using AwAUI.UI;
 using AwAUI.Controls;
@@ -41,7 +42,7 @@ public sealed partial class MainView : Component
     internal static string AssetRoot=>ResolveFolder("Assets");
     public MainView(){
        ImageHelper.ResourceRoot=ResourceRoot;
-       LoadSettings();RestoreFrontPackage();if(settings.Language==LanguageKey.System){var lang=settings.CultureInfo.Name;locale.Value=lang.StartsWith("ja",StringComparison.OrdinalIgnoreCase)?"ja-JP":lang.StartsWith("zh",StringComparison.OrdinalIgnoreCase)?"zh-CN":"en-US";}AppLocale.Load(ResolveFolder("Locales"),locale.Value);
+       LoadSettings();RestoreFrontPackage();locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);
        shared=new PortableSharedDataService(settings,ResourceRoot,action=>Root?.Host?.Dispatcher?.Post(action),Report);
        characterTransitions=new PortableFrontedCharacterTransitionQueue(shared,RunQueuedCharacterTransitionAsync,ResolveActiveCharacterBehaviorGuid,action=>{if(Root?.Host?.Dispatcher is {} dispatcher)dispatcher.Post(action);else action();},ex=>Report(ex.Message));
        characterTransitions.Changed+=()=>frontChanged?.Invoke();
@@ -70,20 +71,34 @@ public sealed partial class MainView : Component
     void ApplyTheme(){if(Root is {} root)global::AwAUI.Themes.Fluent.FluentTheme.SetVariant(root,dark.Value?global::AwAUI.Themes.Fluent.FluentThemeVariant.Dark:global::AwAUI.Themes.Fluent.FluentThemeVariant.Light);}
     void ToggleTheme(){dark.Value=!dark.Value;ApplyTheme();Refresh();}
     readonly State<bool> pinned=new(false);
-    void TogglePin(){if(HostWindow is { } win){pinned.Value=!pinned.Value;win.Host!.Window.Topmost=pinned.Value;}}
+    bool pinInFlight;
+    async void TogglePin(){
+      if(pinInFlight||HostWindow is not {} win||Root?.Host?.Dispatcher is not {} dispatcher)return;
+      pinInFlight=true;bool desired=!NativeWindowActions.ReadTopmost(win);
+      try{
+        for(int attempt=0;attempt<3;attempt++){
+          // Complete pointer-up / native capture before asking Windows to reorder our own window.
+          await Task.Delay(60).ConfigureAwait(false);var t=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+          dispatcher.Post(()=>{if(win.IsClosed){t.TrySetResult(false);return;}try{bool ok=NativeWindowActions.SetTopmost(win,desired,out bool actual);pinned.Value=actual;t.TrySetResult(ok);}catch(Exception ex){t.TrySetException(ex);}});
+          if(await t.Task.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false))return;
+        }
+        dispatcher.Post(()=>Report("窗口置顶状态未能设置，请重试。"));
+      }catch(Exception ex){dispatcher.Post(()=>Report(ex.Message));}
+      finally{dispatcher.Post(()=>pinInFlight=false);}
+    }
     void Go(string target){page.Value=target;notice.Value="";}
-    void ShowModal(Func<Node> content){modalContent=content;modalOpen.Value=true;}
+    void ShowModal(Func<Node> content){CaptureClassicModalOwner();modalContent=content;if(modalOpen.Peek())revision.Value++;else modalOpen.Value=true;}
     void CloseModal(){modalOpen.Value=false;Root?.Host?.Dispatcher?.Post(ProcessPendingBpuiActivation);}
-    void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(Btn("取消",CloseModal),Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"))));
+    void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(TourTarget(Btn("取消",CloseModal),"ConfirmCancelButton"),TourTarget(Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"),"ConfirmAcceptButton"))));
     protected override void OnMount(){
        if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
-       if(HostWindow is {} win)win.NonClientHitTest=TitleHitTest;
-       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof();
+       if(HostWindow is {} win){win.NonClientHitTest=TitleHitTest;win.ClosingRequested+=OnPrimaryClosingRequested;}
+       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof();
     }
     protected override void OnUnmount(){
-       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{window.Close();}catch{} frontWindows.Clear();
+       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
        if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;}
-       if(HostWindow is {} win)win.NonClientHitTest=null;
+       if(HostWindow is {} win){win.NonClientHitTest=null;win.ClosingRequested-=OnPrimaryClosingRequested;}
        ImageHelper.DispatchToUi=null;
     }
     void ResizeLayout(UIRoot root){if(root.Host is not {} host)return;var size=host.Window.ClientSize;
@@ -99,6 +114,7 @@ public sealed partial class MainView : Component
        return WindowHitTestKind.Client;
     }
     static Text Tx(string t,string? cls=null)=>new(AppLocale.Text(t)){Class=cls};
+    static Text RawText(string? value,string? cls=null)=>new(value??string.Empty){Class=cls};
     static Div Box(string cls,params Node[] list)=>new(){Class=cls,Children=[..list]};
     static Div Styled(string cls,string style,params Node[] list)=>new(){Class=cls,Style=style,Children=[..list]};
     static AwA.FluentUI.Button Btn(string title,Action click,string cls="btn")=>new(AppLocale.Text(title),_=>click()){IsAccent=cls.Contains("primary",StringComparison.Ordinal),Class=cls=="btn"||cls=="btn btn-primary"?"":cls,IsSubtle=cls.Contains("subtle",StringComparison.Ordinal)};
@@ -121,11 +137,11 @@ public sealed partial class MainView : Component
     static readonly (string Id,string Label)[] Navigation=[("home","启动页"),("team","队伍信息"),("map","地图禁选"),("banhun","禁用监管者"),("bansur","禁用求生者"),("pick","选择角色"),("talent","天赋特质"),("smartbp","智慧 BP"),("front","前台管理"),("score","比分"),("data","赛后数据"),("settings","设置")];
     AwA.FluentUI.NavigationViewItem[]? navItems;
     protected override Node Build(){
-       _=revision.Value;var width=viewportW.Value;var height=viewportH.Value;
-       Node content=Box(page.Value=="home"?"content home-content":("content "+(page.Value=="map"?"map-content ":page.Value=="settings"?"settings-content ":"")+(!pageAnimations.Value?"":"page-in")),PageContent());
-       var children=new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content)};
-       if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,Closed=_=>notice.Value=""});
-       if(modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=modalOpen.Value,IsOpenChanged=open=>modalOpen.Value=open,Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
+       _=revision.Value;var isModalOpen=modalOpen.Value;var pageId=page.Value;var usePageAnimation=pageAnimations.Value;var width=viewportW.Value;var height=viewportH.Value;
+       Div? content=ClassicStartupRequested?null:Box(pageId=="home"?"content home-content":("content "+(pageId=="map"?"map-content ":pageId=="settings"?"settings-content ":"")+(usePageAnimation?"page-in":"")),PageContent());if(content is not null)content.Key="backend-page:"+pageId;
+       var children=ClassicStartupRequested?new List<Node>{TitleBar(),BuildClassicPrimaryShell()}:new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content!)};
+       if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(ClassicStartupRequested?1:2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,IsOpenChanged=open=>{if(!open)notice.Value="";}});
+       if(ShouldRenderPrimaryModal&&modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=isModalOpen,IsOpenChanged=open=>modalOpen.Value=open,Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
        children.Add(BuildTourSpotlight());
        return Styled(dark.Value?"app app-dark":"app",$"width:{width}px;height:{height}px;",children.ToArray());
     }
@@ -134,7 +150,7 @@ public sealed partial class MainView : Component
        IsPaneToggleVisible=false,ShowCaptionButtons=true,Background="transparent",
        Content=new Div{Style="flex:1;"},RightHeader=TitleToolbar(),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
     };
-    Node TitleToolbar()=>Styled("row","flex-wrap:nowrap;gap:0;",new AwA.FluentUI.Button{Children=[new Text(dark.Value?"☾":"☀"){Style="font-size:18px;"}],AriaLabel="切换主题",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>ToggleTheme()},new AwA.FluentUI.Button{Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=16}],AriaLabel="窗口置顶",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()});
+    Node TitleToolbar()=>Styled("row","flex-wrap:nowrap;gap:0;",new AwA.FluentUI.Button{Children=[new Text(dark.Value?"☾":"☀"){Style="font-size:18px;"}],AriaLabel="切换主题",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>ToggleTheme()},new AwA.FluentUI.Button{Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=16}],AriaLabel="窗口置顶",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()});
     sealed class ConfirmedWindowActions(MainView owner):AwA.FluentUI.IWindowActions{
        public bool IsMaximized=>owner.HostWindow?.IsMaximized??false;
        public bool IsActive=>owner.HostWindow?.Host?.Window.IsActive??true;
@@ -142,7 +158,7 @@ public sealed partial class MainView : Component
        public bool BeginDragResize(WindowResizeEdge edge)=>owner.HostWindow?.BeginDragResize(edge)??false;
        public bool ToggleMaximize()=>owner.HostWindow?.ToggleMaximize()??false;
        public bool Minimize()=>owner.HostWindow?.Minimize()??false;
-       public void Close()=>owner.Confirm("退出","是否确认退出？",()=>owner.HostWindow?.Close());
+       public void Close()=>owner.RequestPrimaryExit();
     }
     Node NavigationPane(Node content){
       navItems??=Navigation.Select(e=>new AwA.FluentUI.NavigationViewItem(e.Label,IconGlyph(e.Id)){Tag=e.Id}).ToArray();
@@ -156,9 +172,9 @@ public sealed partial class MainView : Component
       };
     }
     Node GlobalStrip(){
-      var summary=Box("card summary",Row(Tx("当前求生者队伍："),Tx(game.SurTeam.Name)),
+      var summary=Box("card summary",Row(Tx("当前求生者队伍："),RawText(game.SurTeam.Name)),
         Styled("row","justify-content:center;height:31px;",Btn("⇅ 交换阵营",()=>{game.Swap();Refresh();})),
-        Row(Tx("当前监管者队伍："),Tx(game.HunTeam.Name)));
+        Row(Tx("当前监管者队伍："),RawText(game.HunTeam.Name)));
       var timerInputNode=new AwA.FluentUI.ComboBox("30","45","60","90","120","150","180"){Style="width:100px;max-width:100px;flex-shrink:0;height:36px;",IsEditable=true,IsTextSearchEnabled=false,Text=timerInput.Value,MaxDropDownHeight=150,PlaceholderText="倒计时秒数"};
       timerInputNode.TextChanged=value=>{timerInputNode.Text=value;timerInput.Value=value;};timerInputNode.SelectionChanged=value=>{string text=value?.ToString()??timerInput.Peek();timerInputNode.Text=text;timerInput.Value=text;};
       var countdown=Box("card timer",Tx("倒计时"),Styled("row","flex-wrap:nowrap;gap:10px;margin-top:12px;",timerInputNode,Btn("▷ 开始",StartTimer),Btn("□ 停止",StopTimer),new Text("预览："){Style="min-width:50px;white-space:nowrap;"},new Text(shared.RemainingSeconds){Style="min-width:24px;white-space:nowrap;"}));
@@ -186,10 +202,10 @@ public sealed partial class MainView : Component
     void NewRound(){shared.NewGame();Refresh();}
     bool CanAdvanceRound()=>(int)game.GameProgress<(isBo3.Value?7:11);
     void AdvanceRound(){NewRound();if(CanAdvanceRound()){game.GameProgress=(GameProgress)((int)game.GameProgress+1);Refresh();}}
-    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(skipNextConfirm.Value){AdvanceRound();return;}bool suppress=false;ShowModal(()=>Box("column",Tx("开始下一局","heading"),Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),
-        new AwA.FluentUI.CheckBox{Content="下次不再询问",IsChecked=suppress,IsCheckedChanged=v=>suppress=v==true},
-        Row(new AwA.FluentUI.Button("是",_=>{CloseModal();if(suppress){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();}){IsEnabled=CanAdvanceRound(),IsAccent=true},
-           Btn("仅重置",()=>{CloseModal();if(suppress){skipNextConfirm.Value=true;PersistSettings();}NewRound();}),Btn("点错了",CloseModal))));}
+    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(skipNextConfirm.Value){AdvanceRound();return;}var suppress=new State<bool>(false);ShowModal(()=>Box("column",Tx("开始下一局","heading"),Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),
+        new AwA.FluentUI.CheckBox{Content="下次不再询问",IsChecked=suppress.Value,IsCheckedChanged=v=>suppress.Value=v==true},
+        Row(new AwA.FluentUI.Button("是",_=>{CloseModal();if(suppress.Peek()){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();}){IsEnabled=CanAdvanceRound(),IsAccent=true},
+           Btn("仅重置",()=>{CloseModal();if(suppress.Peek()){skipNextConfirm.Value=true;PersistSettings();}NewRound();}),Btn("点错了",CloseModal))));}
     void StartTimer(){if(!int.TryParse(timerInput.Value,out var sec)||sec<1||sec>3600){Report("倒计时需为1–3600秒。");return;}shared.TimerStart(sec);}
     void StopTimer()=>shared.TimerStop();
     async Task RunGuidance(int delta){try{string? result=delta==0?await guidance.StartGuidance():delta<0?await guidance.PrevStepAsync():await guidance.NextStepAsync();if(!string.IsNullOrEmpty(result))Report(result);Refresh();}catch(Exception ex){Report(ex.Message);}}

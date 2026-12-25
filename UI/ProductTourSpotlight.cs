@@ -15,8 +15,9 @@ public sealed partial class MainView
     readonly State<TourSpotlightGeometry> tourGeometry=new(default(TourSpotlightGeometry));
     readonly HashSet<string> tourSignals=new(StringComparer.Ordinal);
     int tourSpotlightGeneration;
-    string tourPracticeName="",tourPracticeSearch="",tourPracticeCharacter="";
-    readonly string[] tourPracticePicks=new string[4];
+    string tourPracticeName="",tourPracticeSearch="";
+    readonly State<string> tourPracticeCharacter=new("");
+    readonly State<string>[] tourPracticePicks=Enumerable.Range(0,4).Select(_=>new State<string>("")).ToArray();
     bool tourScrollRequested;
     readonly record struct TourSpotlightGeometry(float X,float Y,float W,float H,bool Found);
     static TourSpotlightGeometry ClipSpotlight(Rect bounds,Rect clip,float vx,float vy)
@@ -188,7 +189,7 @@ public sealed partial class MainView
                 case "GameProgressSelected.Bo1FirstHalf":
                     stack.Add(new F.ComboBox(TourLabel("自由对局","Free match","自由試合"),TourLabel("BO1 上半场","BO1 first half","BO1 前半"),TourLabel("BO1 下半场","BO1 second half","BO1 後半")){
                         SelectedIndex=sandbox.Shared.CurrentGame.GameProgress==GameProgress.Game1FirstHalf?1:sandbox.Shared.CurrentGame.GameProgress==GameProgress.Game1SecondHalf?2:0,
-                        SelectedIndexChanged=i=>{if(i>=0)sandbox.Shared.CurrentGame.GameProgress=i==1?GameProgress.Game1FirstHalf:i==2?GameProgress.Game1SecondHalf:GameProgress.Free;if(i==1)NotifyTourSignal(signal);}
+                        SelectedIndexChanged=i=>{if(i>=0)sandbox.Shared.CurrentGame.GameProgress=i==1?GameProgress.Game1FirstHalf:i==2?GameProgress.Game1SecondHalf:GameProgress.Free;if(i>=0){tourRevision.Value++;if(i==1)NotifyTourSignal(signal);}}
                     });
                     break;
                 case "CharacterSelector.SearchCommitted":
@@ -200,9 +201,9 @@ public sealed partial class MainView
                     break;
                 case "CharacterSelector.SelectionConfirmed":
                     var names=sandbox.Shared.SurCharaDict.Values.Select(c=>c.Name).Distinct().ToArray();
-                    stack.Add(new F.ComboBox(names){SelectedIndex=Array.IndexOf(names,tourPracticeCharacter),SelectedIndexChanged=i=>{if(i>=0&&i<names.Length)tourPracticeCharacter=names[i];}});
+                    stack.Add(new F.ComboBox(names){SelectedIndex=Array.IndexOf(names,tourPracticeCharacter.Value),SelectedIndexChanged=i=>{if(i>=0&&i<names.Length)tourPracticeCharacter.Value=names[i];}});
                     stack.Add(Commit(TourLabel("确认角色","Confirm character","キャラクター確定"),async()=>{
-                        var c=sandbox.Shared.SurCharaDict.Values.FirstOrDefault(c=>c.Name==tourPracticeCharacter);if(c is null)return false;
+                        var c=sandbox.Shared.SurCharaDict.Values.FirstOrDefault(c=>c.Name==tourPracticeCharacter.Peek());if(c is null)return false;
                         await sandbox.Selection.BanCharacterAsync(Camp.Sur,0,c,false);return true;
                     }));
                     break;
@@ -211,11 +212,12 @@ public sealed partial class MainView
                     for(int i=0;i<4;i++)
                     {
                         int slot=i;
-                        stack.Add(new F.ComboBox(candidates){SelectedIndex=Array.IndexOf(candidates,tourPracticePicks[slot]),SelectedIndexChanged=id=>{if(id>=0&&id<candidates.Length)tourPracticePicks[slot]=candidates[id];}});
+                        stack.Add(new F.ComboBox(candidates){SelectedIndex=Array.IndexOf(candidates,tourPracticePicks[slot].Value),SelectedIndexChanged=id=>{if(id>=0&&id<candidates.Length)tourPracticePicks[slot].Value=candidates[id];}});
                     }
                     stack.Add(Commit(TourLabel("确认四个角色","Confirm all four characters","4 人のキャラを確定"),async()=>{
-                        if(tourPracticePicks.Any(string.IsNullOrWhiteSpace)||tourPracticePicks.Distinct().Count()!=4)return false;
-                        var picks=tourPracticePicks.Select(name=>sandbox.Shared.SurCharaDict.Values.FirstOrDefault(c=>c.Name==name)).ToArray();
+                        var selected=tourPracticePicks.Select(p=>p.Peek()).ToArray();
+                        if(selected.Any(string.IsNullOrWhiteSpace)||selected.Distinct().Count()!=4)return false;
+                        var picks=selected.Select(name=>sandbox.Shared.SurCharaDict.Values.FirstOrDefault(c=>c.Name==name)).ToArray();
                         if(picks.Any(c=>c is null))return false;
                         for(int i=0;i<picks.Length;i++)await sandbox.Selection.SelectSurvivorAsync(i,picks[i]!,false,true);
                         return true;

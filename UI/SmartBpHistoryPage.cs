@@ -8,7 +8,8 @@ namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
     BpHistoricalFrameReview? bpHistory;
-    BpCatchUpReview? bpCatchUp;
+    readonly State<BpCatchUpReview?> bpCatchUpState=new((BpCatchUpReview?)null);
+    BpCatchUpReview? bpCatchUp{get=>bpCatchUpState.Value;set=>bpCatchUpState.Value=value;}
     readonly OcrTextDraft ocrSamplingMilliseconds=new("1500"),ocrHistoryStepLimit=new("8");
     int OcrSamplingInterval()=>int.TryParse(ocrSamplingMilliseconds.Value,out var ms)?Math.Clamp(ms,500,5000):1500;
     int OcrHistorySteps()=>int.TryParse(ocrHistoryStepLimit.Value,out var steps)?Math.Clamp(steps,0,20):8;
@@ -35,7 +36,7 @@ public sealed partial class MainView
         ocrReviewBusy=true;
         try{
           var snapshot=guidance.GetRuntimeSnapshot();
-          if(!snapshot.IsStarted){ocrHistoryStatus.Value="未启动对局引导，历史帧仅供人工回看。";return;}
+          if(!snapshot.IsStarted){bpCatchUp=null;ocrHistoryStatus.Value="未启动对局引导，历史帧仅供人工回看。";return;}
           var workflow=snapshot.Workflow.Where(s=>MapOcrWorkflow(s.Action)!=null)
              .Select(s=>new BpWorkflowStep(s.StepIndex,MapOcrWorkflow(s.Action)!.Value,s.Action==CoreAction.PickHun?new[]{0}:s.Indexes)).ToArray();
           var review=bpHistory.Review(workflow,snapshot.CurrentStepIndex,sequence,IsPendingOcrSlot,OcrHistorySteps());
@@ -53,22 +54,22 @@ public sealed partial class MainView
              var result=await guidance.MoveToStepAsync(target,false);
              if(!string.IsNullOrWhiteSpace(result))ocrHistoryStatus.Value=result;
           }
-          Refresh();
         }finally{ocrReviewBusy=false;}
     }
     async Task RerunArchivedFrame(BpHistoricalFrame frame)
     {
       if(ocrBusy.Value||forceSyncBusy.Value||frame.Raw is not {} pixels){Report("该历史帧像素已释放，或正在识别。");return;}
       string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);
-      ocrBusy.Value=true;
-      try{var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);return await new SmartBpNativeService(engine,layout:layout).RecognizeBpAsync(pixels);});
-         Root?.Host?.Dispatcher?.Post(()=>ShowModal(()=>Box("column",Tx($"历史帧 #{frame.Sequence} · 重新真实识别","heading"),
+      var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
+      try{var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);return await new SmartBpNativeService(engine,layout:layout).RecognizeBpAsync(pixels,token:cancellation.Token);},cancellation.Token);
+         Root?.Host?.Dispatcher?.Post(()=>{if(!ReferenceEquals(bpCancellation,cancellation)||cancellation.IsCancellationRequested||page.Peek()!="smartbp")return;ShowModal(()=>Box("column",Tx($"历史帧 #{frame.Sequence} · 重新真实识别","heading"),
             Tx("使用当前区域配置重新识别旧帧，仅对比；不修改当前对局。","subtitle"),
             Tx($"原阶段 {frame.Evidence.Phase} → 再识别阶段 {evidence.Phase}"),
             new Image{Source=ImageSource.FromBytes(OcrFramePreview.Encode(pixels)),Style="width:550px;height:290px;object-fit:contain;"},
-            Box("column",evidence.Regions.Select(k=>(Node)Card(BpRegionLabel(k.Key),Tx(evidence.Text[k.Key].FullText))).ToArray()),Btn("返回历史回看",()=>ReviewArchivedFrame(frame)))));
-      }catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report(ex.Message));}
-      finally{Root?.Host?.Dispatcher?.Post(()=>ocrBusy.Value=false);}
+            Box("column",evidence.Regions.Select(k=>(Node)Card(BpRegionLabel(k.Key),Tx(evidence.Text[k.Key].FullText))).ToArray()),Btn("返回历史回看",()=>ReviewArchivedFrame(frame))));});
+      }catch(OperationCanceledException){}
+      catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>{if(ReferenceEquals(bpCancellation,cancellation))Report(ex.Message);});}
+      finally{Root?.Host?.Dispatcher?.Post(()=>{if(ReferenceEquals(bpCancellation,cancellation)){bpCancellation=null;ocrBusy.Value=false;}cancellation.Dispose();});}
     }
     void ReviewArchivedFrame(BpHistoricalFrame frame)
     {
@@ -103,7 +104,7 @@ public sealed partial class MainView
     }
     Node SmartBpHistoryCard()
     {
-        var frames=bpHistory?.Snapshot()??[];
+        _=smartBpHistoryRevision.Value;var frames=bpHistory?.Snapshot()??[];
         var review=bpCatchUp;
         var nodes=new List<Node>{
           Tx(ocrHistoryStatus.Value,"subtitle"),
@@ -114,7 +115,7 @@ public sealed partial class MainView
         };
         if(review is {} result&&result.Candidates.Count>0)nodes.Add(Box("column",result.Candidates.Select(c=>(Node)Row(Tx($"{BpRegionLabel(c.Operation.Region)} · #{c.Operation.Index+1} · {c.Operation.Character}"),
             Btn("人工核对后补填",()=>Confirm("历史补帧核对",$"历史序号 {c.FirstFrame}–{c.LastFrame}。确认此角色且该槽仍未提交？",()=>{
-                if(!IsOcrSourceCurrent()||!IsPendingOcrSlot(c.Operation.Region,c.Operation.Index)){Report("对局或槽位已变化，拒绝旧帧覆盖");return;}
+                if(!ReferenceEquals(result,bpCatchUp)||!IsOcrSourceCurrent()||!IsPendingOcrSlot(c.Operation.Region,c.Operation.Index)){Report("对局或槽位已变化，拒绝旧帧覆盖");return;}
                 bool previous=ocrAutoApply.Value;ocrAutoApply.Value=true;
                 _=ApplyHistoricalConfirmed(c.Operation,previous);
             })))).ToArray()));

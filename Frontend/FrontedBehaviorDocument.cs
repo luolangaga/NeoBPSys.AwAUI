@@ -5,6 +5,7 @@ namespace NeoBPSys.AwAUI.Frontend;
 public sealed class FrontedBehaviorDocument
 {
  JsonObject data;readonly Stack<string> undo=new(),redo=new();
+ public event Action? Changed;
  public FrontedBehaviorDocument(string? path,string window){
   data=path is not null&&File.Exists(path)?JsonNode.Parse(File.ReadAllText(path))?.AsObject()??throw new InvalidDataException("Missing behavior source"):
    new JsonObject{["Version"]=1,["WindowType"]=window,["CanvasName"]="BaseCanvas",["ControlBehaviorSets"]=new JsonArray()};
@@ -12,9 +13,9 @@ public sealed class FrontedBehaviorDocument
  }
  JsonArray Sets=>data["ControlBehaviorSets"]!.AsArray();
  public JsonObject Snapshot()=>data.DeepClone().AsObject();
- public void Apply(Action<JsonObject> change){var old=data.ToJsonString();try{change(data);Validate();}catch{data=JsonNode.Parse(old)!.AsObject();throw;}undo.Push(old);redo.Clear();}
- public void Undo(){if(undo.TryPop(out var old)){redo.Push(data.ToJsonString());data=JsonNode.Parse(old)!.AsObject();}}
- public void Redo(){if(redo.TryPop(out var next)){undo.Push(data.ToJsonString());data=JsonNode.Parse(next)!.AsObject();}}
+ public void Apply(Action<JsonObject> change){var old=data.ToJsonString();try{change(data);Validate();}catch{data=JsonNode.Parse(old)!.AsObject();throw;}undo.Push(old);redo.Clear();Changed?.Invoke();}
+ public void Undo(){if(undo.TryPop(out var old)){redo.Push(data.ToJsonString());data=JsonNode.Parse(old)!.AsObject();Changed?.Invoke();}}
+ public void Redo(){if(redo.TryPop(out var next)){undo.Push(data.ToJsonString());data=JsonNode.Parse(next)!.AsObject();Changed?.Invoke();}}
  public void SetEnabled(int set,int behavior,bool enabled)=>Apply(d=>Sets[set]!.AsObject()["Behaviors"]!.AsArray()[behavior]!.AsObject()["Enabled"]=enabled);
  public void SetNodeProperty(int set,int behavior,string graph,int node,string prop,JsonNode? value)=>Apply(d=>{
   var obj=Sets[set]!["Behaviors"]![behavior]![graph]!["Nodes"]![node]!.AsObject();if(obj["Properties"] is not JsonObject props)obj["Properties"]=props=new JsonObject();props[prop]=value?.DeepClone();
@@ -75,3 +76,4 @@ public sealed class FrontedBehaviorDocument
  });
 
 }
+

@@ -12,7 +12,8 @@ public sealed partial class MainView
     readonly State<bool> forceSyncBusy=new(false);
     readonly State<string> forceSyncMessage=new("强制同步必须先预览并确认，不会在后台覆盖已提交的比赛。");
     CancellationTokenSource? forceSyncCancel;
-    ForceUndo? forceUndo;
+    readonly State<ForceUndo?> forceUndoState=new((ForceUndo?)null);
+    ForceUndo? forceUndo{get=>forceUndoState.Value;set=>forceUndoState.Value=value;}
     sealed record ForceBackup(CoreGame Game,BpSyncHost Host,CoreCharacter?[] SurBans,CoreCharacter?[] HunBans,CoreCharacter?[] SurPicks,CoreCharacter? HunPick,CoreCharacter?[] SurTeamRecordSur,CoreCharacter?[] SurTeamRecordHun,CoreCharacter?[] HunTeamRecordSur,CoreCharacter?[] HunTeamRecordHun,string Records);
     sealed record ForceUndo(ForceBackup Before,BpSyncHost After,string AfterRecords);
     static BpSyncAction SyncAction(CoreAction a)=>a switch
@@ -161,7 +162,7 @@ public sealed partial class MainView
       try{var result=await guidance.StartGuidance(false);if(!string.IsNullOrEmpty(result))Report(result);Refresh();}
       catch(Exception ex){Report(ex.Message);}
     }
-    Node SmartBpForceSyncCard()=>Card("强制同步 / 全量校准",Tx(forceSyncMessage.Value,"subtitle"),
+    Node SmartBpForceSyncCard(){var busy=forceSyncBusy.Value;var canUndo=forceUndo is not null;return Card("强制同步 / 全量校准",TourTarget(Tx(forceSyncMessage.Value,"subtitle"),"SmartBpForceStatus"),
       Row(!guidance.GetRuntimeSnapshot().IsStarted?Btn("启动引导",()=>Confirm("启动当前对局引导","将按当前赛制初始化引导及禁用数量，再由你重新预览强制同步；不会切换比赛轮次。",()=>_ = StartForceGuidance())):Tx("引导已启动","subtitle")),
-      Row(Btn("生成强制同步预览",OpenForceSyncPreview,"btn btn-primary"),Btn("取消正在同步",()=>forceSyncCancel?.Cancel()),Btn("撤销整批同步",()=>Confirm("撤销本批同步","仅在比赛状态尚未发生其他变化时恢复同步前的BP与引导状态。",()=>_ = UndoForceSync()))));
+      Row(TourTarget(Btn(busy?"正在同步…":"生成强制同步预览",OpenForceSyncPreview,"btn btn-primary"),"SmartBpForcePreviewButton"),TourTarget(Btn("取消正在同步",()=>forceSyncCancel?.Cancel()),"SmartBpForceCancelButton"),Btn("撤销整批同步",()=>Confirm("撤销本批同步","仅在比赛状态尚未发生其他变化时恢复同步前的BP与引导状态。",()=>_ = UndoForceSync()))),Tx(canUndo?"可撤销已确认批次":"暂无可撤销批次","subtitle"));}
 }
