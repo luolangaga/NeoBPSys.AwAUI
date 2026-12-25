@@ -27,6 +27,7 @@ public sealed partial class MainView
     string webMode="";
     JsonObject? webLastValues,webLastAuthority;
     bool webQueued;
+    Func<Task>? webBootstrapCommitBarrier; // used only by the explicitly isolated layout reload acceptance fixture
     Node WebStreamingCard()
     {
         _=webUiRevision.Value;
@@ -138,6 +139,7 @@ public sealed partial class MainView
                 var roots=package is null?new[]{AssetRoot}:new[]{AssetRoot,package.Root};
                 var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
                 await SendWebBootstrapAsync(stream,boot);
+                if(NeoApplication.CaptureTest&&webBootstrapCommitBarrier is {} proofGate){webBootstrapCommitBarrier=null;await proofGate();}
                 if(webStream!=stream)return;
                 webLayouts.Clear();webLayouts.AddRange(nextLayouts);webBehaviors.Clear();webBehaviors.AddRange(nextBehaviors);
                 webSequence=0;webLastValues=null;webLastAuthority=null;webMode=mode;webUiRevision.Value++;
