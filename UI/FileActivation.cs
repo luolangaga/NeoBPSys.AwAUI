@@ -19,11 +19,11 @@ public sealed partial class MainView
       if(!string.IsNullOrWhiteSpace(InitialPackageFile))ConfirmBpuiActivation(InitialPackageFile);
     }
     void ConfirmBpuiActivation(string path){
-      if(modalOpen.Value||bpuiImportBusy){if(pendingBpuiActivations.Count<16)pendingBpuiActivations.Enqueue(path);return;}
+      if(modalOpen.Value||primaryExitDialogOpen.Value||primaryExitConfirmed||bpuiImportBusy){if(pendingBpuiActivations.Count<16)pendingBpuiActivations.Enqueue(path);return;}
       Confirm("导入前台布局包","从选定路径导入 .bpui？原文件不会修改："+Path.GetFileName(path),()=>_ = ImportActivatedPackage(path));
     }
     bool bpuiImportBusy;
-    void ProcessPendingBpuiActivation(){if(modalOpen.Value||bpuiImportBusy||pendingBpuiActivations.Count==0)return;ConfirmBpuiActivation(pendingBpuiActivations.Dequeue());}
+    void ProcessPendingBpuiActivation(){if(modalOpen.Value||primaryExitDialogOpen.Value||primaryExitConfirmed||bpuiImportBusy||pendingBpuiActivations.Count==0)return;ConfirmBpuiActivation(pendingBpuiActivations.Dequeue());}
     void DisposeBpuiActivation(){pendingBpuiActivations.Clear();if(bpuiRelay is {} relay){bpuiRelay=null;_ = relay.DisposeAsync();}}
     async Task ImportActivatedPackage(string path){bpuiImportBusy=true;
       try{if(!Path.GetExtension(path).Equals(".bpui",StringComparison.OrdinalIgnoreCase)||!File.Exists(path))throw new InvalidDataException("找不到合法 .bpui 文件。");
