@@ -1,0 +1,74 @@
+[
+  {
+    "Page": "home",
+    "Handle": 2168440,
+    "ReadyMs": 488,
+    "Responding": true
+  },
+  {
+    "Page": "team",
+    "Handle": 34216206,
+    "ReadyMs": 443,
+    "Responding": true
+  },
+  {
+    "Page": "talent",
+    "Handle": 34281742,
+    "ReadyMs": 333,
+    "Responding": true
+  },
+  {
+    "Page": "score",
+    "Handle": 34347278,
+    "ReadyMs": 336,
+    "Responding": true
+  },
+  {
+    "Page": "map",
+    "Handle": 13704552,
+    "ReadyMs": 439,
+    "Responding": true
+  },
+  {
+    "Page": "pick",
+    "Handle": 13770088,
+    "ReadyMs": 459,
+    "Responding": true
+  },
+  {
+    "Page": "data",
+    "Handle": 13835624,
+    "ReadyMs": 442,
+    "Responding": true
+  },
+  {
+    "Page": "front",
+    "Handle": 2758264,
+    "ReadyMs": 438,
+    "Responding": true
+  },
+  {
+    "Page": "smartbp",
+    "Handle": 2823800,
+    "ReadyMs": 351,
+    "Responding": true
+  },
+  {
+    "Page": "settings",
+    "Handle": 2889336,
+    "ReadyMs": 332,
+    "Responding": true
+  },
+  {
+    "Page": "banhun",
+    "Handle": 2954872,
+    "ReadyMs": 357,
+    "Responding": true
+  },
+  {
+    "Page": "bansur",
+    "Handle": 3020408,
+    "ReadyMs": 444,
+    "Responding": true
+  }
+]
