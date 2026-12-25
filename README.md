@@ -227,11 +227,11 @@ NeoBPSys.AwAUI/
 
 **构建矩阵与产物**：
 - `windows-latest` → `win-x64`（`NeoBPSys.AwAUI-win-x64.zip`）：自动执行 RapidOCR SHA-256 负载校验脚本、编译 WGC 捕获宿主，并在打包前于干净云端环境运行 `--self-test` 冒烟测试，通过后上传产物。
-- `macos-26` → `osx-arm64`（`NeoBPSys.AwAUI-osx-arm64.tar.gz`）
+- `macos-15` → `osx-arm64`（`NeoBPSys.AwAUI-osx-arm64.tar.gz`）
 - `macos-15-intel` → `osx-x64`（`NeoBPSys.AwAUI-osx-x64.tar.gz`）
 - `ubuntu-latest` → `linux-x64`（`NeoBPSys.AwAUI-linux-x64.tar.gz`）
 
-四个平台全部编译成功后，`release` 任务会自动汇总并创建/更新对应标签的 **GitHub Release**（不使用 workflow artifacts 作为最终交付，而是直接发布 Release 附件）。
+四个平台全部编译成功后，`release` 任务会自动汇总并创建/更新对应标签的 **GitHub Release**（不使用 workflow artifacts 作为最终交付，而是直接发布 Release 附件）。手动触发时还支持通过 `platforms` 参数仅重跑指定平台（例如 `osx-arm64`），仅重新上传对应平台的 Release 附件，不影响其他平台已发布的产物。
 
 ---
 
