@@ -110,7 +110,12 @@ public sealed partial class MainView : Component
          if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;
          if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;
        }
-       if(!modalOpen.Value&&point.Y<35&&point.X<viewportW.Value-188)return WindowHitTestKind.Caption;
+       if(!modalOpen.Value&&point.Y<35)
+       {
+          if(TitleToolbarHit(point)||point.X>=viewportW.Value-108)return WindowHitTestKind.Client;
+          if(titleToolbarRef.Current is null&&point.X>=viewportW.Value-212)return WindowHitTestKind.Client;
+          return WindowHitTestKind.Caption;
+       }
        return WindowHitTestKind.Client;
     }
     static Text Tx(string t,string? cls=null)=>new(AppLocale.Text(t)){Class=cls};
@@ -150,7 +155,13 @@ public sealed partial class MainView : Component
        IsPaneToggleVisible=false,ShowCaptionButtons=true,Background="transparent",
        Content=new Div{Style="flex:1;"},RightHeader=TitleToolbar(),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
     };
-    Node TitleToolbar()=>Styled("row","flex-wrap:nowrap;gap:0;",new AwA.FluentUI.Button{Children=[new Text(dark.Value?"☾":"☀"){Style="font-size:18px;"}],AriaLabel="切换主题",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>ToggleTheme()},new AwA.FluentUI.Button{Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=16}],AriaLabel="窗口置顶",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()});
+    Node TitleToolbar()=>new Div
+    {
+      Id="TitleChromeActions",Ref=titleToolbarRef,
+      Style="height:35px;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:0;z-index:1;",
+      Children=[titleThemeSwitch??=new TitleThemeSwitch(this),
+        new AwA.FluentUI.Button{Id="TitlePinButton",Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=12}],AriaLabel="窗口置顶",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()}]
+    };
     sealed class ConfirmedWindowActions(MainView owner):AwA.FluentUI.IWindowActions{
        public bool IsMaximized=>owner.HostWindow?.IsMaximized??false;
        public bool IsActive=>owner.HostWindow?.Host?.Window.IsActive??true;
@@ -247,6 +258,7 @@ public sealed partial class MainView : Component
       try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllBytesAsync(temp,originalBytes);try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
     }
 }
+
 
 
 
