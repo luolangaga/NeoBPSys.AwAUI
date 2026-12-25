@@ -105,9 +105,7 @@ public sealed partial class MainView
    "FrontedDesignerWindow"=>nativeDesignerWindow?.Host?.Root,
    "BehaviorPanelView"=>isolatedTourBehaviorWindow?.Host?.Root,
    "FrontedBehaviorAnimationEditorWindow"=>isolatedTourAnimationWindow?.Host?.Root,
-   "RegionEditorWindow"=>isolatedTourRegionWindow?.Host?.Root??Root,
-   // Region editor is an actual inline migration instead of the original modal; use
-   // the real current root, not a synthetic rectangular target.
+   "RegionEditorWindow"=>isolatedTourRegionWindow?.Host?.Root,
    _=>Root
   };
  }
@@ -141,7 +139,7 @@ public sealed partial class MainView
     if(step.TargetKind!="Navigation"){
      var route=step.Target is "MapBanOperationBorder" or "MapSelectorPanel"?"map":owner=="MainWindow"?null:TourPage(owner,step.Target);
      if(owner=="FrontedLayoutPackagesView")GoFrontTab(1,false);else if(owner is "FrontedWindowsView" or "FrontManagePage")GoFrontTab(0,false);
-     if(owner=="RegionEditorWindow"){showOcrRegions.Value=true;route="smartbp";}
+     if(owner=="RegionEditorWindow"){route="smartbp";if(page.Peek()!=route)Go(route,false);_ = OpenOcrRegionEditorAsync();}
      if(route is not null&&page.Peek()!=route)Go(route,false);
     }
     return !((owner is "FrontedDesignerWindow" or "BehaviorPanelView" or "FrontedBehaviorAnimationEditorWindow")&&nativeDesignerWindow is null);
