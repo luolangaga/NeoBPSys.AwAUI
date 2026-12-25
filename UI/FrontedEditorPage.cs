@@ -35,37 +35,45 @@ public sealed partial class MainView
   if(File.Exists(index)){var archive=Path.Combine(Path.GetDirectoryName(index)!,"history");Directory.CreateDirectory(archive);File.Copy(index,Path.Combine(archive,scope+"-"+Guid.NewGuid().ToString("N")+".txt"));WriteOwnSettingsAtomic(index,canonical);}
   editedFrontLayouts[scope]=canonical;
  }
- FrontedPackageWorkspace GetWritableWorkspace(string packageRootAtOpen,out bool created){
+ FrontedPackageWorkspace GetWritableWorkspace(string packageRootAtOpen,out bool created,out List<string> migratedScopes){
+  migratedScopes=[];
   if(!string.Equals(packageRootAtOpen,packageDir.Value,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("当前活动布局包已切换，请重新打开要编辑的窗口。");
   created=string.IsNullOrEmpty(packageRootAtOpen);
   if(!created){ValidateWritablePackageRoot(packageRootAtOpen);return new(packageRootAtOpen);}
   var workspace=FrontedPackageWorkspace.CreateDefault(InstalledPackageStore,ResourceRoot,"本地自定义布局");
   // Migrate all legacy builtin overrides into the new editable package; preserve the old source files and indexes.
   foreach(var entry in workspace.Package.Windows){
-   if(ReadOverride(entry.Window) is {} source)workspace.SaveWindowLayout(entry.Window,FrontedLayout.Load(source));
+   if(ReadOverride(entry.Window) is {} source){workspace.SaveWindowLayout(entry.Window,FrontedLayout.Load(source));migratedScopes.Add(OverrideScope(entry.Window,null));}
    var behaviorIndex=OverrideIndex(OverrideScope(entry.Window+".behaviors",null));
-   if(File.Exists(behaviorIndex)&&EditedBehaviorPath(entry.Window) is {} behavior)workspace.SaveWindowBehavior(entry.Window,behavior);
+   if(File.Exists(behaviorIndex)){string behavior=File.ReadAllText(behaviorIndex).Trim();if(File.Exists(behavior)){workspace.SaveWindowBehavior(entry.Window,behavior);migratedScopes.Add(OverrideScope(entry.Window+".behaviors",null));}}
   }
   return workspace;
  }
- void FinishPackageSave(FrontedPackageWorkspace workspace,bool created,string key){
-  if(created){Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),workspace.Root);packageDir.Value=workspace.Root;}
+ void FinishPackageSave(FrontedPackageWorkspace workspace,bool created,string key,IReadOnlyList<string> migratedScopes){
+  if(created){
+   Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),workspace.Root);packageDir.Value=workspace.Root;
+   // Only archive pointers successfully migrated into the new editable scheme. Source JSON remains unmodified.
+   foreach(string scope in migratedScopes.Distinct(StringComparer.Ordinal)){
+    string index=OverrideIndex(scope);if(File.Exists(index)){var history=Path.Combine(Path.GetDirectoryName(index)!,"history");Directory.CreateDirectory(history);File.Move(index,Path.Combine(history,scope+"-"+Guid.NewGuid().ToString("N")+".txt"));}
+    editedFrontLayouts.Remove(scope);
+   }
+  }
   InvalidateWebLayout();
   if(created){foreach(var windowKey in frontWindows.Keys.ToArray())RefreshSavedFrontLayout(windowKey);}else RefreshSavedFrontLayout(key);
   Refresh();Report(created?"已创建并激活可编辑布局方案。":"已保存布局并刷新前台窗口。");
  }
  string CommitCurrentLayout(string key,string packageRootAtOpen,FrontedLayout edited){
-  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created);
+  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created,out var migratedScopes);
   bool builtin=WindowTypes.Any(w=>w.Key==key);
   var path=workspace.SaveWindowLayout(key,edited,builtin);
   PointLegacyOverrideAtCanonical(key,workspace.Package.PackageId,path);
-  FinishPackageSave(workspace,created,key);return path;
+  FinishPackageSave(workspace,created,key,migratedScopes);return path;
  }
  string CommitCurrentBehavior(string key,string packageRootAtOpen,string sourcePath){
-  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created);
+  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created,out var migratedScopes);
   var path=workspace.SaveWindowBehavior(key,sourcePath);
   PointLegacyOverrideAtCanonical(key+".behaviors",workspace.Package.PackageId,path);
-  FinishPackageSave(workspace,created,key);return path;
+  FinishPackageSave(workspace,created,key,migratedScopes);return path;
  }
  string EditedLayoutPath(string key)=>ReadOverride(key)??LayoutFile(key);
  FrontedLayout LoadEditedLayout(string key,FrontedPackage? package=null)=>package is null?FrontedLayout.Load(EditedLayoutPath(key),isBo3.Value):ReadOverride(key,package.PackageId) is {} path?FrontedLayout.Load(path,isBo3.Value):package.OpenLayout(key,isBo3.Value);
