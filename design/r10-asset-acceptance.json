@@ -1,0 +1,37 @@
+[
+  {
+    "Path": "Resources",
+    "R9": 373,
+    "R10": 373,
+    "Changed": 0,
+    "ChangedNames": ""
+  },
+  {
+    "Path": "Assets",
+    "R9": 71,
+    "R10": 71,
+    "Changed": 0,
+    "ChangedNames": ""
+  },
+  {
+    "Path": "Locales",
+    "R9": 36,
+    "R10": 36,
+    "Changed": 0,
+    "ChangedNames": ""
+  },
+  {
+    "Path": "WebRenderer",
+    "R9": 30,
+    "R10": 30,
+    "Changed": 0,
+    "ChangedNames": ""
+  },
+  {
+    "Path": "Tools",
+    "R9": 3,
+    "R10": 3,
+    "Changed": 0,
+    "ChangedNames": ""
+  }
+]
