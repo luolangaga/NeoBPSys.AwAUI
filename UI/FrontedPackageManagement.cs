@@ -22,7 +22,15 @@ public sealed partial class MainView
   }return result.OrderBy(p=>p.Name,StringComparer.CurrentCulture).ToArray();
  }
  void ActivateInstalledPackage(string path){
-  try{if(!string.IsNullOrEmpty(path))_=FrontedPackage.LoadDirectory(path);foreach(var key in frontWindows.Keys.ToArray())DestroyFront(key);packageDir.Value=path;PersistFrontPackage();InvalidateWebLayout();Refresh();Report(path.Length==0?"已使用内置默认布局":"已切换前台布局包");}catch(Exception e){Report(e.Message);}
+  try{
+   if(!string.IsNullOrEmpty(path))_=FrontedPackage.LoadDirectory(path);
+   string previous=packageDir.Value;if(string.Equals(previous,path,StringComparison.OrdinalIgnoreCase)){Refresh();return;}
+   packageDir.Value=path;try{PersistFrontPackage();}catch{packageDir.Value=previous;throw;}
+   InvalidateWebLayout();
+   // Original registry retains existing built-ins; custom IDs are scoped to the old package.
+   foreach(var key in frontWindows.Keys.ToArray()){if(WindowTypes.Any(item=>item.Key==key))RefreshSavedFrontLayout(key);else DestroyFront(key);}
+   Refresh();Report(path.Length==0?"已恢复系统默认布局":"已切换前台布局包");
+  }catch(Exception e){Report(e.Message);}
  }
  FrontedPackageWorkspace EnsureEditablePackage(){
   if(!string.IsNullOrWhiteSpace(packageDir.Value))return new(packageDir.Value);
