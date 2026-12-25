@@ -72,7 +72,7 @@ public sealed partial class MainView
         return Box("column",[Tx("扩展","heading"),Tx("内置静态扩展可独立开启或关闭；停用时关闭相关窗口和服务，保留设置。","subtitle"),
             ..items.Select(item=>(Node)Card(item.Title,
                 Row(new F.FontIcon{Glyph=item.Glyph,Size=24},Tx(item.Description,"subtitle"),new Div{Style="flex:1;"},
-                    new F.ToggleSwitch{IsOn=item.Enabled.Value,IsEnabled=!busy,IsOnChanged=v=>_=SetExtension(item,v)},
-                    new F.Button("打开",_=>selectedExtension.Value=item.Id){IsEnabled=item.Enabled.Value&&!busy}))).ToArray()]);
+                    new F.ToggleSwitch{Id="ExtensionToggle-"+item.Id,IsOn=item.Enabled.Value,IsEnabled=!busy,IsOnChanged=v=>_=SetExtension(item,v)},
+                    new F.Button("打开",_=>selectedExtension.Value=item.Id){Id="ExtensionOpen-"+item.Id,IsEnabled=item.Enabled.Value&&!busy}))).ToArray()]);
     }
 }

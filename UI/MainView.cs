@@ -93,7 +93,7 @@ public sealed partial class MainView : Component
     protected override void OnMount(){
        if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
        if(HostWindow is {} win){win.NonClientHitTest=TitleHitTest;win.ClosingRequested+=OnPrimaryClosingRequested;}
-       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();
+       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof();
     }
     protected override void OnUnmount(){
        bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
