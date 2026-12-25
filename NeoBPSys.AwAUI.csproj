@@ -5,7 +5,7 @@
     <AwAUIUseMarkup>false</AwAUIUseMarkup><RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishAot>true</PublishAot><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ServerGarbageCollection>false</ServerGarbageCollection><InvariantGlobalization>false</InvariantGlobalization>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><RestoreAdditionalProjectSources>$(MSBuildProjectDirectory)/vendor/local-feed</RestoreAdditionalProjectSources>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems><EnableDefaultNoneItems>false</EnableDefaultNoneItems><RestoreAdditionalProjectSources>$(MSBuildProjectDirectory)/vendor/local-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;UI/**/*.cs;Announcements/**/*.cs;Plugins/WebRenderer/WebBridge.cs"/>
