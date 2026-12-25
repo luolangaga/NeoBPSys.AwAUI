@@ -23,13 +23,14 @@ public sealed class SmartBpNativeService
 {
     private readonly ILocalOcr _engine;
     private readonly SmartBpOcrRegionParser _parser;
+    private readonly ISmartBpOcrTextResolver _resolver;
     private readonly SmartBpRecognitionLayoutProfile _layout;
     readonly Dictionary<SmartBpRecognitionRegion,(int W,int H,string Hash,OcrTextBlockResult Evidence)> regionCache=[];
     public int RegionCacheHits {get;private set;}
     public SmartBpNativeService(ILocalOcr engine,ISmartBpOcrTextResolver? resolver=null,SmartBpRecognitionLayoutProfile? layout=null)
     {
        _engine=engine??throw new ArgumentNullException(nameof(engine));
-       _parser=new(resolver??SmartBpOcrTextResolver.FromEmbeddedCatalog());
+       _resolver=resolver??SmartBpOcrTextResolver.FromEmbeddedCatalog();_parser=new(_resolver);
        _layout=layout??ReadDefaultLayout();
     }
     public static SmartBpRecognitionLayoutProfile ReadDefaultLayout()
@@ -86,6 +87,38 @@ public sealed class SmartBpNativeService
         int count=region==SmartBpRecognitionRegion.RightTop?4:region==SmartBpRecognitionRegion.LeftTop?2:0;
         if(count>0)
         {
+          // When the original ROI is demonstrably a flat text-only surface, retain whole
+          // geometric glyph runs instead of splitting names at arbitrary equal-column boundaries.
+          var runs=BpFlatLabelSegments.Find(local,count,out bool invert);
+          if(runs.Count>0){
+              var complete=new List<OcrTextLine>();
+              var camp=region==SmartBpRecognitionRegion.RightTop?Camp.Sur:Camp.Hun;
+              foreach(var run in runs){
+                 var crop=local.Crop(run);
+                 if(invert)crop=crop.Invert();
+                 async Task AddVariant(OcrFrame input,int scale,int psm)
+                 {
+                    var recognized=await _engine.RecognizeAsync(input,psm,false,token).ConfigureAwait(false);
+                    // A segmented physical label must read as a single line; do not create a name
+                    // from disconnected OCR pixels or merge separate text fragments.
+                    if(recognized.Lines.Count!=1)return;
+                    var line=recognized.Lines[0];
+                    int x=run.X+line.BoundingBox.X/scale,y=run.Y+line.BoundingBox.Y/scale;
+                    int w=Math.Max(1,line.BoundingBox.Width/scale),h=Math.Max(1,line.BoundingBox.Height/scale);
+                    complete.Add(line with{BoundingBox=new(x,y,w,h),CenterX=run.X+line.CenterX/scale,CenterY=run.Y+line.CenterY/scale});
+                 }
+                 int start=complete.Count;
+                 await AddVariant(crop,1,7);
+                 bool Strong()=>complete.Skip(start).Any(l=>l.Confidence>=.80&&_resolver.ResolveCharacterFromLine(l.Text,camp,-1,l.Provider).IsAutoApplySafe);
+                 if(!Strong())await AddVariant(crop.ScaleNearest(2),2,7);
+                 if(!Strong())await AddVariant(crop.Threshold(150).ScaleNearest(2),2,13);
+              }
+              if(complete.Count>0){
+                  result=new(complete,string.Join("\n",complete.Select(x=>x.Text)),result.Provider);
+                  regionCache[region]=(local.Width,local.Height,fingerprint,result);text[region]=result;continue;
+              }
+          }
+
           var evidence=new List<OcrTextLine>(result.Lines.Where(l=>l.BoundingBox.Width<r.Width/count));
           // A long merged text line can still expose correct word-level native bounding boxes.
           if(result.Lines.Any(l=>l.BoundingBox.Width>=r.Width/count))

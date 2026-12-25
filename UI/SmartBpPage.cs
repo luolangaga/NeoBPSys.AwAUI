@@ -2,6 +2,7 @@ using AwAUI;
 using AwAUI.UI;
 using AwAUI.Platform;
 using NeoBPSys.AwAUI.Ocr;
+using neo_bpsys_wpf.Core.Services;
 using CoreCamp=neo_bpsys_wpf.Core.Enums.Camp;
 using CoreCommit=neo_bpsys_wpf.Core.Models.BpSlotCommitState;
 using CoreProgress=neo_bpsys_wpf.Core.Enums.GameProgress;
@@ -45,7 +46,7 @@ public sealed partial class MainView
         if(region is SmartBpRecognitionRegion.LeftTop or SmartBpRecognitionRegion.RightTop)
         {
             var states=camp==CoreCamp.Sur?game.BpSlotCommitState.SurvivorBans:game.BpSlotCommitState.HunterBans;
-            if(index<0||index>=bans.Count||index>=states.Length||bans[index]!=null||states[index]!=CoreCommit.Pending||HasCharacter(bans,character))return;
+            if(index<0||index>=bans.Count||index>=states.Length||!PortableSmartBpSlotPolicy.CanApplyPending(bans[index],states[index])||HasCharacter(bans,character))return;
             await selection.BanCharacterAsync(camp,index,character,false);
             if(!ReferenceEquals(game,currentGame)||!ReferenceEquals(bans[index],character))return;
             Refresh();ocrUndo.Push(()=>{if(ReferenceEquals(game,currentGame)&&ReferenceEquals(bans[index],character)&&states[index]==CoreCommit.CommittedCharacter){bans[index]=null;states[index]=CoreCommit.Pending;Refresh();}});
@@ -55,7 +56,7 @@ public sealed partial class MainView
         if(camp==CoreCamp.Sur)
         {
             if(index<0||index>=game.SurPlayerList.Count||game.BpSlotCommitState.SurvivorPicks[index]!=CoreCommit.Pending||game.SurPlayerList.Any(p=>p.Character?.ImageFileName==character.ImageFileName))return;
-            var player=game.SurPlayerList[index];if(player.Character!=null)return;
+            var player=game.SurPlayerList[index];if(!PortableSmartBpSlotPolicy.CanApplyPending(player.Character,game.BpSlotCommitState.SurvivorPicks[index]))return;
             var states=game.BpSlotCommitState.SurvivorPicks;
             var records=game.SurTeam.GlobalBannedSurRecordList;int recordIndex=(int)game.GameProgress/2*4+index;
             bool recorded=recordGlobal.Value&&(int)game.GameProgress>=0&&(int)game.GameProgress<(int)CoreProgress.Game4FirstHalf&&recordIndex<records.Count;
@@ -66,7 +67,7 @@ public sealed partial class MainView
         }
         else
         {
-            if(game.HunPlayer.Character!=null||game.BpSlotCommitState.HunterPick!=CoreCommit.Pending)return;
+            if(!PortableSmartBpSlotPolicy.CanApplyPending(game.HunPlayer.Character,game.BpSlotCommitState.HunterPick))return;
             var player=game.HunPlayer;var state=game.BpSlotCommitState;
             var records=game.HunTeam.GlobalBannedHunRecordList;int recordIndex=(int)game.GameProgress/2;
             bool recorded=recordGlobal.Value&&(int)game.GameProgress>=0&&(int)game.GameProgress<(int)CoreProgress.Game4FirstHalf&&recordIndex<records.Count;

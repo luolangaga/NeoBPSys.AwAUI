@@ -1,6 +1,7 @@
 using AwAUI;
 using AwAUI.UI;
 using NeoBPSys.AwAUI.Ocr;
+using neo_bpsys_wpf.Core.Services;
 using CoreCamp=neo_bpsys_wpf.Core.Enums.Camp;
 using CoreCommit=neo_bpsys_wpf.Core.Models.BpSlotCommitState;
 using CoreCharacter=neo_bpsys_wpf.Core.Models.Character;
@@ -27,10 +28,10 @@ public sealed partial class MainView
     BpSyncHost CaptureForceHost()
     {
        var g=game;var state=g.BpSlotCommitState;var gs=guidance.GetRuntimeSnapshot();var slots=new List<BpSyncSlot>();
-       for(int i=0;i<g.CurrentSurBannedList.Count;i++)slots.Add(new(SmartBpRecognitionRegion.RightTop,i,g.CurrentSurBannedList[i]?.ImageFileName,SyncState(state.SurvivorBans[i])));
-       for(int i=0;i<g.CurrentHunBannedList.Count;i++)slots.Add(new(SmartBpRecognitionRegion.LeftTop,i,g.CurrentHunBannedList[i]?.ImageFileName,SyncState(state.HunterBans[i])));
-       for(int i=0;i<g.SurPlayerList.Count;i++)slots.Add(new(SmartBpRecognitionRegion.LeftBottom,i,g.SurPlayerList[i].Character?.ImageFileName,SyncState(state.SurvivorPicks[i]),g.SurPlayerList[i].Member.Name));
-       slots.Add(new(SmartBpRecognitionRegion.RightBottom,0,g.HunPlayer.Character?.ImageFileName,SyncState(state.HunterPick),g.HunPlayer.Member.Name));
+       for(int i=0;i<PortableSmartBpSlotPolicy.AuthoritativeCount(g.CurrentSurBannedList.Count,state.SurvivorBans.Length);i++)slots.Add(new(SmartBpRecognitionRegion.RightTop,i,PortableSmartBpSlotPolicy.CanonicalSlotImage(g.CurrentSurBannedList[i]),SyncState(state.SurvivorBans[i])));
+       for(int i=0;i<PortableSmartBpSlotPolicy.AuthoritativeCount(g.CurrentHunBannedList.Count,state.HunterBans.Length);i++)slots.Add(new(SmartBpRecognitionRegion.LeftTop,i,PortableSmartBpSlotPolicy.CanonicalSlotImage(g.CurrentHunBannedList[i]),SyncState(state.HunterBans[i])));
+       for(int i=0;i<PortableSmartBpSlotPolicy.AuthoritativeCount(g.SurPlayerList.Count,state.SurvivorPicks.Length);i++)slots.Add(new(SmartBpRecognitionRegion.LeftBottom,i,PortableSmartBpSlotPolicy.CanonicalSlotImage(g.SurPlayerList[i].Character),SyncState(state.SurvivorPicks[i]),g.SurPlayerList[i].Member.Name));
+       slots.Add(new(SmartBpRecognitionRegion.RightBottom,0,PortableSmartBpSlotPolicy.CanonicalSlotImage(g.HunPlayer.Character),SyncState(state.HunterPick),g.HunPlayer.Member.Name));
        string teamIdentity=$"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(g.SurTeam)}:{g.SurTeam.Name}|{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(g.HunTeam)}:{g.HunTeam.Name}|"+
           string.Join(",",g.SurPlayerList.Select(p=>System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p.Member)))+":"+System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(g.HunPlayer.Member);
        return new(g.Guid,(int)g.GameProgress,teamIdentity,gs.CurrentStepIndex,gs.IsStarted,gs.Workflow.Select(w=>new BpSyncWorkflowStep(w.StepIndex,SyncAction(w.Action),w.Indexes.ToArray())).ToArray(),slots);
