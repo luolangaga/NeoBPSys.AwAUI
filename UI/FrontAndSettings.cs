@@ -47,12 +47,14 @@ public sealed partial class MainView
         string[] labels=["前台窗口","布局包","Web 推流"];for(int i=0;i<labels.Length;i++)frontTabs[i].Content=AppLocale.Text(labels[i]);
         frontTabPages??=[new(this,0),new(this,1),new(this,2)];
         frontTabFrame??=new AwA.FluentUI.Frame(frontTabPages[Math.Clamp(frontManageTab.Value,0,2)]){IsNavigationStackEnabled=false};
-        return Box("front-tab-host",TourTarget(new AwA.FluentUI.NavigationView{
+        var frontNav=new AwA.FluentUI.NavigationView{
             MenuItems=extensionWebRenderer.Value?frontTabs:frontTabs.Take(2).ToArray(),PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Top,IsPaneOpen=false,
             IsPaneToggleButtonVisible=false,IsBackButtonVisible=false,IsSettingsVisible=false,
             SelectedItem=frontTabs[Math.Clamp(frontManageTab.Value,0,2)],SelectionChanged=item=>{if(item.Tag is int target){GoFrontTab(target);if(target==0)RequestOriginalTourSequence("Page.FrontManage.Windows","front");else if(target==1)RequestOriginalTourSequence("FrontedLayoutPackagesView","front");}},
-            Content=frontTabFrame,Style="width:100%;flex:1;min-height:0;min-width:0;"
-        },"FrontManageTabs"));
+            Content=frontTabFrame,Style="width:100%;flex:1 1 0;min-height:0;min-width:0;"
+        };
+        var host=new Div{Id="FrontManageTabs",Class="front-tab-host",Style="display:flex;flex-direction:column;flex:1 1 0;min-height:0;width:100%;overflow:hidden;",Children=[frontNav]};
+        return host;
     }
     void GoFrontTab(int target,bool animate=true){
         if(target<0||target>2||(target==2&&!extensionWebRenderer.Peek())||target==frontManageTab.Peek())return;

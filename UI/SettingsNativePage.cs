@@ -21,11 +21,13 @@ public sealed partial class MainView {
  }
  static string SLocale(string key,string fallback)=>AppLocale.Key(key,fallback);
  Node SLink(string label,string url)=>new F.HyperlinkButton(label,url){OnNavigate=uri=>_=Platform.Launcher.LaunchUriAsync(uri)};
+ string AuthorDetailsText()=>locale.Value switch{"en-US"=>"Author: 哈基毅","ja-JP"=>"作者：哈基毅",_=>"软件作者：哈基毅"};
  Node SettingsAboutCard(){
-  var header=Styled("column","min-height:82px;justify-content:center;gap:6px;",Tx("neo-bpsys-wpf · AwAUI"),Tx(SLocale("Settings.AuthorDetails","软件作者：零风PLFJY"),"subtitle"));
+  var header=Styled("column","min-height:82px;justify-content:center;gap:6px;",Tx("neo-bpsys-wpf · AwAUI"),Tx(AuthorDetailsText(),"subtitle"));
   return SExpander("SettingsAbout",header,settingsAboutOpen,Styled("column","gap:12px;",
    Styled("row","justify-content:space-between;gap:10px;",Tx("neo-bpsys-wpf GPL-3.0","subtitle"),Tx("Powered by .NET 10 Native AOT & AwA.FluentUI","subtitle")),
    Styled("row","justify-content:space-between;",Tx("项目仓库："),SLink("https://github.com/PLFJY/neo-bpsys-wpf","https://github.com/PLFJY/neo-bpsys-wpf/")),
+   Tx(locale.Value switch{"en-US"=>"Original author (Zero PLFJY) contact: QQ 3424127335 · Group 175741665","ja-JP"=>"原作者（零風PLFJY）連絡先：QQ 3424127335 · グループ 175741665",_=>"原作者联系方式：QQ 3424127335 · 软件反馈群 175741665"},"subtitle"),
    new Text("应用更新"){Style="font-size:16px;font-weight:600;align-self:flex-start;"},
    Row(Tx("更新源："),Tx("迁移版安全更新源（尚未配置时不显示可用发行）","subtitle"),Tx("下载预览版？"),SToggle("SettingsPrerelease",settings.IsFindPreRelease,v=>{settings.IsFindPreRelease=v;PersistSettings();Refresh();})),
    Row(TourTarget(Btn("检查更新",OpenMigrationUpdateCheck),"SettingsCheckUpdate")),
@@ -33,9 +35,21 @@ public sealed partial class MainView {
    Row(SLink("第五人格BWIKI","https://wiki.biligame.com/dwrg/"),SLink("Fandom Identity V Wiki","https://identityv.fandom.com/wiki/Identity_V_Wiki"))),
    Pic(Path.Combine(AssetRoot,"icon.png"),50,50),tools:Tx("AwAUI · Native AOT","subtitle"));
  }
- Node SettingsContributor(string file,string name,string work)=>Row(Pic(Path.Combine(AssetRoot,"Contributors",file),50,50),Styled("column","gap:4px;",Tx(name),Tx(work,"subtitle")));
- Node SettingsContributors()=>SExpander("SettingsContributors",SLocale("Settings.ContributorList","贡献者名单"),settingsContributorsOpen,
-  Box("column",SettingsContributor("plfjy.png","零风PLFJY","软件主要作者"),SettingsContributor("zack.jpg","Zack","测试 · 对局引导 · 多语言 · 使用文档"),SettingsContributor("tianqi.jpg","天启","插件系统"),SettingsContributor("zhangzhilv.jpg","张之律","提供了2025秋季赛规则软件 1.3 版本的UI"),SettingsContributor("tp.jpg","tp","提供了 2.0 版本的默认 UI")),new F.SymbolIcon(F.Symbol.Favorite){Size=20});
+ Node SettingsContributor(string file,string name,string work,string? avatarPath=null)=>Styled("row","flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:14px;width:100%;padding:5px 0;",Styled("contributor-avatar","width:50px;height:50px;border-radius:10px;overflow:hidden;flex-shrink:0;",Pic(avatarPath??Path.Combine(AssetRoot,"Contributors",file),50,50)),Styled("column","gap:4px;align-items:flex-start;justify-content:center;flex:1 1 0;min-width:0;",Tx(name),Tx(work,"subtitle")));
+ Node SettingsContributors(){
+  string brandAvatar=Path.Combine(AppContext.BaseDirectory,"Brand","AuthorAvatar.png");
+  if(!File.Exists(brandAvatar))brandAvatar=Path.Combine(AppContext.BaseDirectory,"Brand","NeoBP.png");
+  string mainAuthorRole=locale.Value switch{"en-US"=>"Author · AwAUI native migration & maintenance","ja-JP"=>"作者 · AwAUI 移植とメンテナンス",_=>"软件作者 · AwAUI 原生移植与维护"};
+  string originalAuthorRole=locale.Value switch{"en-US"=>"Original author · Lead WPF developer","ja-JP"=>"原作者 · 元ソフト主要開発者",_=>"原作者 · 软件主要作者"};
+  return SExpander("SettingsContributors",SLocale("Settings.ContributorList","贡献者名单"),settingsContributorsOpen,
+   Box("column",
+    SettingsContributor("", "哈基毅", mainAuthorRole, brandAvatar),
+    SettingsContributor("plfjy.png","零风PLFJY",originalAuthorRole),
+    SettingsContributor("zack.jpg","Zack","测试 · 对局引导 · 多语言 · 使用文档"),
+    SettingsContributor("tianqi.jpg","天启","插件系统"),
+    SettingsContributor("zhangzhilv.jpg","张之律","提供了2025秋季赛规则软件 1.3 版本的UI"),
+    SettingsContributor("tp.jpg","tp","提供了 2.0 版本的默认 UI")),new F.SymbolIcon(F.Symbol.Favorite){Size=20});
+ }
  Node SettingsSponsor()=>SExpander("SettingsSponsor",SLocale("Settings.Sponsor","赞助渠道"),settingsSponsorOpen,Styled("row","align-items:flex-start;gap:18px;",Styled("column","flex:1;min-width:0;gap:10px;",Tx("neo-bpsys-wpf 是完全开源、免费的软件。"),Tx("感谢大家支持原作者持续维护和开发。以下为原项目作者公开的赞助渠道，完全自愿。"),SLink("原项目说明","https://github.com/PLFJY/neo-bpsys-wpf/")),Pic(Path.Combine(AssetRoot,"donate_QR_code.png"),175,350)),new F.FontIcon{Glyph="\uEB51",Size=20});
  async Task RestartSettingsTourAsync(bool resetAll){
   try{
@@ -81,17 +95,59 @@ public sealed partial class MainView {
   Box("card",Row(Tx("日志等级"),SCombo("SettingsLogLevel",Enum.GetNames<AppLogLevel>(),Array.IndexOf(Enum.GetValues<AppLogLevel>(),settings.LogLevel),i=>{settings.LogLevel=Enum.GetValues<AppLogLevel>()[i];PersistSettings();},220)),
    Row(Btn("手动回收内存",()=>{GC.Collect();GC.WaitForPendingFinalizers();Report("已执行内存回收。");}),Btn("打开临时提示",()=>Report("SnackBar 测试提示")),Btn("打开日志目录",()=>_=OpenOwnDirectory(AppConstants.LogPath)))));
  Node SettingsNavigationHost(Node content){
-  var header=new F.Button{Id="SettingsPaneToggle",AriaLabel="Toggle navigation",IsSubtle=true,Style="height:44px;flex-shrink:0;justify-content:flex-start;padding:0 12px;",Children=[new Text("\uE700"){Style="font-family:Segoe Fluent Icons;font-size:16px;"}],OnClick=_=>pane.Value=!pane.Peek()};
-  var menu=Styled("neo-navigable-scroll","flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#777 transparent;display:flex;flex-direction:column;gap:2px;",Navigation.Where(e=>e.Id!="front"&&e.Id!="settings").Select(e=>SettingsFooterItem(e.Id)).ToArray());
-  var footer=Styled("","flex-shrink:0;display:flex;flex-direction:column;gap:2px;",SettingsFooterItem("front"),SettingsFooterItem("settings"));
-  var side=Styled("","width:"+(pane.Value?200:48)+"px;min-width:0;min-height:0;flex-shrink:0;display:flex;flex-direction:column;padding:0 4px 4px;gap:2px;transition:width 200ms cubic-bezier(.2,.8,.2,1);border-right:1px solid #8882;",header,menu,footer);
-  return Styled("neo-backend-nav-host","display:flex;flex-direction:row;flex:1;min-height:0;min-width:0;",side,Styled("","width:"+Math.Max(1,viewportW.Value-(pane.Value?200:48))+"px;flex-shrink:0;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;transition:width 200ms cubic-bezier(.2,.8,.2,1);",content));
+  navItems??=Navigation.Select(e=>new F.NavigationViewItem(e.Label,IconGlyph(e.Id)){Tag=e.Id}).ToArray();
+  for(int i=0;i<navItems.Length;i++)navItems[i].Content=AppLocale.Text(Navigation[i].Label);
+  var primary=navItems.Where(e=>e.Tag as string is not ("front" or "settings")).ToArray();
+  var footer=navItems.Where(e=>e.Tag as string is "front" or "settings").ToArray();
+  var selected=navItems.FirstOrDefault(e=>Equals(e.Tag,page.Value));
+  var navigation=new F.NavigationView{
+   MenuItems=primary,FooterMenuItems=footer,PaneTitle="",PaneDisplayMode=F.NavigationViewPaneDisplayMode.Left,
+   OpenPaneLength=200,CompactPaneLength=48,IsPaneOpen=pane.Value,IsPaneOpenChanged=open=>{if(pane.Peek()!=open)pane.Value=open;},
+   IsPaneToggleButtonVisible=false,IsBackButtonVisible=false,IsSettingsVisible=false,
+   SelectedItem=selected,
+   ItemInvoked=item=>{if(item.Tag is string key&&!string.IsNullOrWhiteSpace(key)){Go(key);NotifyTourNavigation(key);}},
+   Content=content,Style="flex:1 1 0;width:100%;min-width:0;min-height:0;"
+  };
+  return new Div{Id="BackendNavigationHost",Class="backend-nav-view",Style="position:relative;display:flex;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;",Children=[navigation,AnimatedPaneToggle()]};
  }
- Node SettingsFooterItem(string key){
-  var entry=Navigation.First(e=>e.Id==key);bool active=page.Value==key;
-  Node marker=new Div{Style="position:absolute;left:0;top:12px;width:3px;height:18px;border-radius:2px;background-color:#4ca9f4;pointer-events:none;opacity:"+(active?"1":"0")+";transform:scaleY("+(active?"1":"0.35")+");transition:opacity 160ms ease,transform 200ms cubic-bezier(.2,.8,.2,1);"};
-  Node icon=new Text(IconGlyph(key)){Style="font-family:Segoe Fluent Icons;font-size:16px;"};
-  return new F.Button{Id=key=="settings"?"SettingsPinnedFooter":key=="front"?"FrontPinnedFooter":"BackendNav-"+key,AriaLabel=AppLocale.Text(entry.Label),Class="fl-nav-row nav-item "+(active?"nav-item-active":""),IsSubtle=true,Style="position:relative;height:42px;min-height:42px;flex-shrink:0;justify-content:flex-start;padding:0 12px;gap:16px;",Children=pane.Value?[marker,icon,new Text(AppLocale.Text(entry.Label))]:[marker,icon],OnClick=_=>{if(page.Peek()!=key)Go(key);NotifyTourNavigation(key);}};
+ Node AnimatedPaneToggle(){
+  var icon=new F.AnimatedIcon(F.AnimatedVisualSource.AnimatedGlobalNavigationButtonVisualSource){Size=20,Class="backend-pane-toggle-glyph"};
+  var button=new global::AwAUI.UI.Button{
+   Id="SettingsPaneToggle",AriaLabel="Toggle navigation",Class="backend-pane-toggle",
+   Style="position:absolute;left:6px;top:4px;width:40px;height:40px;z-index:20;display:flex;align-items:center;justify-content:center;padding:0;margin:0;border:0;border-radius:4px;background:transparent;",
+   OnClick=_=>{pane.Value=!pane.Peek();},Children=[icon],
+   OnPointerEnter=e=>SetPaneIconState(e.CurrentTarget,"PointerOver"),
+   OnPointerLeave=e=>SetPaneIconState(e.CurrentTarget,"Normal"),
+   OnPointerDown=e=>{if((int)e.Button==1)SetPaneIconState(e.CurrentTarget,"Pressed");},
+   OnPointerUp=e=>SetPaneIconState(e.CurrentTarget,(int)e.PointerType==0?"PointerOver":"Normal"),
+   OnPointerCancel=e=>SetPaneIconState(e.CurrentTarget,"Normal"),
+   OnKeyDown=e=>{if(e.Key is " " or "Enter")SetPaneIconState(e.CurrentTarget,"Pressed");},
+   OnKeyUp=e=>{if(e.Key is " " or "Enter")SetPaneIconState(e.CurrentTarget,"Normal");},
+   OnBlur=e=>SetPaneIconState(e.CurrentTarget,"Normal")
+  };
+  return button;
+ }
+ void SetPaneIconState(Element? button,string state){
+  if(button?.FirstChild?.Owner is not F.AnimatedIcon icon||icon.CurrentState==state)return;
+  if(Root?.Host is {} host&&(host.Window.GetFeature<IReducedMotionPreference>()?.PrefersReducedMotion==true||host.Pipeline.StyleEngine.Environment.Media.PrefersReducedMotion))return;
+  icon.SetState(state);
+ }
+ void StampBackendNavigationIds(UIRoot root){
+  if(FindTourElement(root.RootElement,e=>e.Id=="BackendNavigationHost") is not {} host)return;
+  void Stamp(Element element){
+   foreach(var child in element.Children){
+    if(child.HasClass("fl-nav-row")&&child.GetAttribute("aria-label") is string label){
+     foreach(var entry in Navigation){
+      if(AppLocale.Text(entry.Label)!=label)continue;
+      string id=entry.Id=="front"?"FrontPinnedFooter":entry.Id=="settings"?"SettingsPinnedFooter":"BackendNav-"+entry.Id;
+      if(child.GetAttribute("id")!=id)child.SetAttributeOverride("id",id);
+      break;
+     }
+    }
+    Stamp(child);
+   }
+  }
+  Stamp(host);
  }
 }
 

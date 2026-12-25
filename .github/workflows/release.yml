@@ -1,0 +1,151 @@
+name: Cross-platform AOT Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (for example v0.1.0-hajiyi)'
+        required: true
+        default: 'v0.1.0-hajiyi'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Publish ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            platform: windows
+          - os: macos-14
+            rid: osx-arm64
+            platform: macos
+          - os: macos-13
+            rid: osx-x64
+            platform: macos
+          - os: ubuntu-latest
+            rid: linux-x64
+            platform: linux
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Linux native AOT dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev libicu-dev libfontconfig1-dev pkg-config libx11-dev libxext-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libgl1-mesa-dev
+
+      - name: Build Windows OCR native runtimes (RapidOCR + WGC host)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./Ocr/RapidProbe/Build-RapidRuntime.ps1
+          dotnet publish ./Ocr/WgcHost/NeoBPSys.WgcHost.csproj -c Release -r win-x64 -p:PublishAot=true -o ./Ocr/Runtime/wgc
+
+      - name: Publish WebRenderer sidecar for ${{ matrix.rid }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = 'Plugins/WebRenderer/artifacts/publish'
+          if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          dotnet publish ./Plugins/WebRenderer/NeoBPSys.WebStream.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:DebugType=none -o $out
+          if ($LASTEXITCODE -ne 0) { throw 'WebRenderer publish failed.' }
+
+      - name: Publish NeoBPSys.AwAUI Native AOT for ${{ matrix.rid }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = 'artifacts/app'
+          if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+          dotnet publish ./NeoBPSys.AwAUI.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:TrimmerSingleWarn=false -p:DebugType=none -o $out
+          if ($LASTEXITCODE -ne 0) { throw 'Main Native AOT publish failed.' }
+          Get-ChildItem -LiteralPath $out -Recurse -Filter *.pdb -File | Remove-Item -Force
+
+      - name: Smoke test Windows native binary
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./artifacts/app/NeoBPSys.AwAUI.exe --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Smoke test failed with exit code $LASTEXITCODE" }
+
+      - name: Package release archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rid = '${{ matrix.rid }}'
+          $app = Join-Path (Get-Location) 'artifacts/app'
+          if ('${{ matrix.platform }}' -eq 'windows') {
+            $archive = Join-Path (Get-Location) "artifacts/NeoBPSys.AwAUI-$rid.zip"
+            Compress-Archive -Path (Join-Path $app '*') -DestinationPath $archive -CompressionLevel Optimal
+          } else {
+            chmod +x (Join-Path $app 'NeoBPSys.AwAUI')
+            $webHost = Join-Path $app 'WebRenderer/NeoBPSys.WebStream'
+            if (Test-Path -LiteralPath $webHost) { chmod +x $webHost }
+            $archive = Join-Path (Get-Location) "artifacts/NeoBPSys.AwAUI-$rid.tar.gz"
+            tar -czf $archive -C $app .
+          }
+          if (!(Test-Path -LiteralPath $archive)) { throw 'Archive was not created.' }
+          Get-Item -LiteralPath $archive | Select-Object Name, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.rid }}
+          path: |
+            artifacts/NeoBPSys.AwAUI-*.zip
+            artifacts/NeoBPSys.AwAUI-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    if: github.event_name == 'push' || inputs.tag_name != ''
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Create release and upload packages
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || inputs.tag_name }}
+          name: NeoBPSys.AwAUI ${{ github.event_name == 'push' && github.ref_name || inputs.tag_name }}
+          generate_release_notes: true
+          append_body: true
+          body: |
+            ### 多平台 Native AOT 产物
+
+            - `NeoBPSys.AwAUI-win-x64.zip` — Windows x64（含 WGC 与 RapidOCR 本地模型运行时；已在干净环境通过 `--self-test` 冒烟测试）
+            - `NeoBPSys.AwAUI-osx-arm64.tar.gz` — macOS Apple Silicon（M 系列芯片）
+            - `NeoBPSys.AwAUI-osx-x64.tar.gz` — macOS Intel（x64 芯片）
+            - `NeoBPSys.AwAUI-linux-x64.tar.gz` — Linux x64（解压后请先执行 `chmod +x NeoBPSys.AwAUI` 再运行）
+
+            > 说明：CI 未配置 Apple Developer / 微软代码签名证书，macOS 首次运行如被 Gatekeeper 拦截，可在终端执行 `xattr -dr com.apple.quarantine ./NeoBPSys.AwAUI`。OCR 的 WGC / RapidOCR 子进程为 Windows 平台能力，macOS / Linux 包不包含 Windows OCR 子进程。
+          files: |
+            release-assets/NeoBPSys.AwAUI-*.zip
+            release-assets/NeoBPSys.AwAUI-*.tar.gz

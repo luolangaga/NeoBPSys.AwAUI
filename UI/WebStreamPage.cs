@@ -47,11 +47,12 @@ public sealed partial class MainView
     static string EncodeWebWindow(string id)=>Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(id)).TrimEnd('=').Replace('+','-').Replace('/','_');
     string WebHostPath()
     {
+        var exeName=OperatingSystem.IsWindows()?"NeoBPSys.WebStream.exe":"NeoBPSys.WebStream";
         foreach(var folder in new[]{Path.Combine(AppContext.BaseDirectory,"WebRenderer"),Path.Combine(AppContext.BaseDirectory,"Plugins","WebRenderer"),AppContext.BaseDirectory})
-            if(File.Exists(Path.Combine(folder,"NeoBPSys.WebStream.exe")))return Path.Combine(folder,"NeoBPSys.WebStream.exe");
+            if(File.Exists(Path.Combine(folder,exeName)))return Path.Combine(folder,exeName);
         for(var d=new DirectoryInfo(AppContext.BaseDirectory);d is not null;d=d.Parent)
         {
-            var candidate=Path.Combine(d.FullName,"Plugins","WebRenderer","artifacts","publish","NeoBPSys.WebStream.exe");
+            var candidate=Path.Combine(d.FullName,"Plugins","WebRenderer","artifacts","publish",exeName);
             if(File.Exists(candidate))return candidate;
         }
         throw new FileNotFoundException("WebRenderer 尚未打包");

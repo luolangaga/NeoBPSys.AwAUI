@@ -141,6 +141,9 @@ public sealed partial class MainView
      if(owner=="FrontedLayoutPackagesView")GoFrontTab(1,false);else if(owner is "FrontedWindowsView" or "FrontManagePage")GoFrontTab(0,false);
      if(owner=="RegionEditorWindow"){route="smartbp";if(page.Peek()!=route)Go(route,false);_ = OpenOcrRegionEditorAsync();}
      if(route is not null&&page.Peek()!=route)Go(route,false);
+     if((step.WaitFor.Contains("GameGuidanceStarted",StringComparer.Ordinal)||step.Target=="StartGameGuidanceButton")&&tourSandbox is { } sb){
+      if(sb.Shared.CurrentGame.GameProgress==GameProgress.Free){sb.Shared.CurrentGame.GameProgress=GameProgress.Game1FirstHalf;isBo3.Value=false;Refresh();}
+     }
     }
     return !((owner is "FrontedDesignerWindow" or "BehaviorPanelView" or "FrontedBehaviorAnimationEditorWindow")&&nativeDesignerWindow is null);
    },ct);

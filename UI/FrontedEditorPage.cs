@@ -94,9 +94,10 @@ public sealed partial class MainView
   protected override void OnMount(){if(HostWindow is {} w){w.NonClientHitTest=HitTest;w.Closing+=CanClose;}if(owner is {} o&&Root is {} r)r.LayoutCompleted+=o.OriginalStepMeasure;}
   protected override void OnUnmount(){if(HostWindow is {} w){w.NonClientHitTest=null;w.Closing-=CanClose;}if(owner is {} o&&Root is {} r)r.LayoutCompleted-=o.OriginalStepMeasure;}
   bool CanClose(){if(forceClose||current is null||!current.HasPendingEdits)return true;current.RequestClose(()=>{forceClose=true;HostWindow?.Close();});return false;}
-  WindowHitTestKind HitTest(Point point){if(HostWindow is not {} window||Root?.Host is not {} host)return WindowHitTestKind.Client;var size=host.Window.ClientSize;if(!window.IsMaximized){bool l=point.X<6,r=point.X>=size.Width-6,t=point.Y<6,b=point.Y>=size.Height-6;if(t)return l?WindowHitTestKind.ResizeNorthWest:r?WindowHitTestKind.ResizeNorthEast:WindowHitTestKind.ResizeNorth;if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;}return point.Y<35&&point.X<size.Width-112?WindowHitTestKind.Caption:WindowHitTestKind.Client;}
+  WindowHitTestKind HitTest(Point point){if(HostWindow is not {} window||Root?.Host is not {} host)return WindowHitTestKind.Client;var size=host.Window.ClientSize;if(!window.IsMaximized){bool l=point.X<6,r=point.X>=size.Width-6,t=point.Y<6,b=point.Y>=size.Height-6;if(t)return l?WindowHitTestKind.ResizeNorthWest:r?WindowHitTestKind.ResizeNorthEast:WindowHitTestKind.ResizeNorth;if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;}return point.Y<35&&point.X<size.Width-120?WindowHitTestKind.Caption:WindowHitTestKind.Client;}
+  internal UIRoot? ProofRoot=>Root;
 
-  protected override Node Build(){_=revision.Value;return new Div{Style="width:100%;height:100%;display:flex;flex-direction:column;",Children=current is {} editor?[editor,owner?.BuildOriginalTourStep(Root)??new Fragment([])]:[]};}
+  protected override Node Build(){_=revision.Value;return new Div{Style="width:100%;height:100%;min-height:0;display:flex;flex-direction:column;",Children=current is {} editor?[editor,owner?.BuildOriginalTourStep(Root)??new Fragment([])]:[]};}
  }
  Window? nativeDesignerWindow;
  NativeFrontedEditor? nativeDesigner;
@@ -105,7 +106,7 @@ public sealed partial class MainView
  {
   try{
    if(nativeDesignerWindow is {} existing&&nativeDesigner is {} current){existing.Show();current.RequestWindowSwitch(key,force:!string.Equals(nativeDesignerScope,packageDir.Value,StringComparison.Ordinal));return;}
-   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-3800,-2500):null});var host=new DesignerContentHost(this);window.Content=host;
+   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true,Decorations=WindowDecorations.ExtendClientArea,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-3800,-2500):null});var host=new DesignerContentHost(this);window.Content=host;
    void LoadEditor(string nextKey){
     FrontedPackage? pkg=null;FrontedResourceResolver resources;
     if(!OriginalTourActive&&!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);

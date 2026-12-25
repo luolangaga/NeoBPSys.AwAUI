@@ -92,7 +92,8 @@ public sealed class WebStreamClient : IAsyncDisposable
     {
         if(_process is not null)throw new InvalidOperationException("Already started.");
         var full=Path.GetFullPath(knownHostExecutable);
-        if(!File.Exists(full)||Path.GetFileName(full)!="NeoBPSys.WebStream.exe")throw new FileNotFoundException("Known WebRenderer executable not found.",full);
+        var expectedName=OperatingSystem.IsWindows()?"NeoBPSys.WebStream.exe":"NeoBPSys.WebStream";
+        if(!File.Exists(full)||!string.Equals(Path.GetFileName(full),expectedName,StringComparison.Ordinal))throw new FileNotFoundException("Known WebRenderer executable not found.",full);
         var pipeName="NeoBPSys-Web-"+Guid.NewGuid().ToString("N");
         _pipe=new NamedPipeServerStream(pipeName,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
         _cancel=CancellationTokenSource.CreateLinkedTokenSource(ct);_cancel.CancelAfter(TimeSpan.FromSeconds(15));

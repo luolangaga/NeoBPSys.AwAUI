@@ -122,6 +122,14 @@ public sealed partial class MainView
         var viewport=root.RootElement.GetBoundingClientRect();
         var actual=ResolveOriginalTourTarget(root,step);
         var g=actual is null||!actual.IsAttached?default:ClipSpotlight(actual.GetBoundingClientRect(),actual.GetClippingRect(),viewport.Width,viewport.Height);
+        if(g.Found&&step.Target is "HomeTeamNameConfirmButton" or "AwayTeamNameConfirmButton"){
+            string inId=step.Target.Replace("ConfirmButton","Input");
+            var inEl=FindTourElement(root.RootElement,e=>e.Id==inId);
+            if(inEl is not null&&inEl.IsAttached&&inEl.GetBoundingClientRect() is var ib){
+                var ig=ClipSpotlight(ib,inEl.GetClippingRect(),viewport.Width,viewport.Height);
+                if(ig.Found){float x=Math.Min(g.X,ig.X),y=Math.Min(g.Y,ig.Y),r2=Math.Max(g.X+g.W,ig.X+ig.W),b2=Math.Max(g.Y+g.H,ig.Y+ig.H);g=new TourSpotlightGeometry(x,y,r2-x,b2-y,true);}
+            }
+        }
         if(g!=tourGeometry.Peek())tourGeometry.Value=g;
         var card=FindTourElement(root.RootElement,e=>e.Id=="OriginalTourStepCard");
         if(card is not null){var h=card.GetBoundingClientRect().Height;if(h>0&&Math.Abs(h-originalCardHeight.Peek())>.75f)originalCardHeight.Value=h;}
@@ -210,7 +218,7 @@ public sealed partial class MainView
             if(!found||step.Kind=="action"){OriginalTourForwardWithoutSpotlight();return;}
             tourSignals.Clear();tourGeometry.Value=default;originalCardHeight.Value=180f;
             tourSpotlightOpen.Value=true;originalStepWaiting.Value=step.WaitFor.Length>0;originalStepError.Value="";
-            Root?.RequestAfterLayout(()=>{originalStepVisible.Value=true;if(OriginalTourTargetRoot(step) is {} root)OriginalStepMeasure(root);});
+            Root?.RequestAfterLayout(()=>{originalStepVisible.Value=true;if(OriginalTourTargetRoot(step) is {} root){OriginalStepMeasure(root);if(step.Interaction!="BlockAll"&&ResolveOriginalTourTarget(root,step) is {} tgt){var ed=tgt as InputElement??FindTourElement(tgt,e=>e is InputElement) as InputElement;ed?.Focus();}}});
             if(step.WaitFor.Length>0)_=OriginalTourWaitTimeoutAsync(generation,index,step.TimeoutMs,token);
         });
     }

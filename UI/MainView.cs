@@ -64,7 +64,7 @@ public sealed partial class MainView : Component
     }
     bool IsBo3()=>isBo3.Value;
     void Refresh(){revision.Value++;frontChanged?.Invoke();}
-    void Report(string text){notice.Value=text;}
+    void Report(string text){notice.Value=text;if(originalTourRunMode&&originalStepWaiting.Peek()){originalStepError.Value=text;tourRevision.Value++;Root?.RequestAfterLayout(()=>{if(Root is {} r)OriginalStepMeasure(r);});}}
     void ApplyTheme(){if(Root is {} root)global::AwAUI.Themes.Fluent.FluentTheme.SetVariant(root,dark.Value?global::AwAUI.Themes.Fluent.FluentThemeVariant.Dark:global::AwAUI.Themes.Fluent.FluentThemeVariant.Light);}
     void ToggleTheme()=>SetSettingsTheme(!dark.Peek());
     readonly State<bool> pinned=new(false);
@@ -88,13 +88,13 @@ public sealed partial class MainView : Component
     void CloseModal(){OnPostGameModalClosed();modalOpen.Value=false;Root?.Host?.Dispatcher?.Post(ProcessPendingBpuiActivation);}
     void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(TourTarget(Btn("取消",CloseModal),"ConfirmCancelButton"),TourTarget(Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"),"ConfirmAcceptButton"))));
     protected override void OnMount(){
-       if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
+       if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;root.LayoutCompleted+=StampBackendNavigationIds;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
        if(HostWindow is {} win){win.NonClientHitTest=TitleHitTest;win.ClosingRequested+=OnPrimaryClosingRequested;}
-       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof();
+       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof(); BeginShellPolishProof(); BeginTeamNameTourProof();
     }
     protected override void OnUnmount(){CancelPostGameRecognition();
        bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); liveScoreService.Dispose(); liveShared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
-       if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;}
+       if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;root.LayoutCompleted-=StampBackendNavigationIds;}
        if(HostWindow is {} win){win.NonClientHitTest=null;win.ClosingRequested-=OnPrimaryClosingRequested;}
        ImageHelper.DispatchToUi=null;
     }
