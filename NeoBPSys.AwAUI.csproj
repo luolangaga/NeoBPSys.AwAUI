@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework><OutputType>WinExe</OutputType>
     <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <AwAUIUseMarkup>false</AwAUIUseMarkup><RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <PublishAot>true</PublishAot><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot><ApplicationIcon>Brand/NeoBP.ico</ApplicationIcon><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ServerGarbageCollection>false</ServerGarbageCollection><InvariantGlobalization>false</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems><EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems><EnableDefaultNoneItems>false</EnableDefaultNoneItems><RestoreAdditionalProjectSources>$(MSBuildProjectDirectory)/vendor/local-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>
@@ -17,6 +17,7 @@
     <ProjectReference Include="Ocr/NeoBPSys.Ocr.csproj" Condition="Exists('Ocr/NeoBPSys.Ocr.csproj')"/> <ProjectReference Include="Frontend/Frontend.csproj" Condition="Exists('Frontend/Frontend.csproj')"/>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Brand/NeoBP.png;Brand/NeoBP.svg;Brand/NeoBP.ico;Brand/README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Assets/**/*" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Resources/**/*" Link="Resources/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Locales/*.resx" Link="Locales/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>

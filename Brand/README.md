@@ -1,0 +1,3 @@
+# Neo BP System new mark
+
+NeoBP.svg is a newly designed geometric ribbon mark for this AwAUI migration. The crimson form recalls the existing upstream red mark while its precise angular form, dark rounded-square surface and cyan forward accent distinguish the new native edition. NeoBP.png and NeoBP.ico are derived reproducibly by generate_logo.py; no external image or icon is added. The existing upstream Assets/icon.png is retained untouched and is used solely as the old edition's identity in first-run migration and original reference materials. The upstream asset and project notices remain intact.

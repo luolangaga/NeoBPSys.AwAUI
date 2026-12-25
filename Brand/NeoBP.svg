@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img">
+<title>Neo BP System — new ribbon mark</title>
+<defs>
+ <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#252a36"/><stop offset="1" stop-color="#101319"/></linearGradient>
+ <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6e72"/><stop offset="1" stop-color="#eb284a"/></linearGradient>
+</defs>
+<rect x="6" y="6" width="116" height="116" rx="28" fill="url(#surface)" stroke="#424958" stroke-width="1.5"/>
+<path d="M38 28 H91 L85 43 H51 L47 56 H65 C84 56 95 67 95 84 C95 101 81 111 63 111 C47 111 34 104 29 90 L42 84 C46 94 53 98 63 98 C73 98 81 93 81 84 C81 75 74 70 62 70 H33 Z" fill="url(#ribbon)"/>
+<path d="M95 28 H105 L100 40 H90 Z" fill="#76d7ff"/>
+</svg>

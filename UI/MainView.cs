@@ -143,7 +143,7 @@ public sealed partial class MainView : Component
        return Styled(dark.Value?"app app-dark":"app",$"width:{width}px;height:{height}px;",children.ToArray());
     }
     Node TitleBar()=>new AwA.FluentUI.FluentTitleBar{
-       Height=35,Title=AppLocale.Text("后台管理"),IconSource=ImageSource.FromFile(Path.Combine(AssetRoot,"icon.png")),
+       Height=35,Title=AppLocale.Text("后台管理"),IconSource=ImageSource.FromFile(BrandIconPath),
        IsPaneToggleVisible=false,ShowCaptionButtons=true,Background="transparent",
        Content=new Div{Style="flex:1;"},RightHeader=TitleToolbar(),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
     };
@@ -244,6 +244,7 @@ public sealed partial class MainView : Component
       try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllBytesAsync(temp,originalBytes);try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
     }
 }
+
 
 
 
