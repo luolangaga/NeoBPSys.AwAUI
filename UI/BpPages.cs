@@ -75,26 +75,47 @@ public sealed partial class MainView
     }
     sealed class SelectorDraft { readonly State<string> text=new(""); public string Text{get=>text.Value;set=>text.Value=value;} public Character? Candidate; public Character? LastCommitted; public string? Error; }
     readonly Dictionary<string,SelectorDraft> selectorDrafts=new(StringComparer.Ordinal);
-    Node SelectorCard(string key,Camp camp,Character? selected,Func<Character,bool> disabled,Action<Character?,bool> commit,bool active=true,bool simple=false)
+    Guid selectorDraftGame;
+    Dictionary<string,Character>? selectorItemsOwner;
+    Character[] selectorSurItems=[],selectorHunItems=[];
+    Character[] SelectorItems(Camp camp)
     {
+      if(!ReferenceEquals(selectorItemsOwner,characters)){selectorItemsOwner=characters;selectorSurItems=shared.SurCharaDict.Values.ToArray();selectorHunItems=shared.HunCharaDict.Values.ToArray();}
+      return camp==Camp.Sur?selectorSurItems:selectorHunItems;
+    }
+    string BpLabel(string key,string fallback)=>AppLocale.Key("Bp."+key,fallback);
+    Node BpToggle(string label,bool value,Action<bool> change)=>new AwA.FluentUI.ToggleSwitch{OnContent=label,OffContent=label,Style="width:auto;min-width:0;",IsOn=value,IsOnChanged=v=>{change(v);Refresh();}};
+    Node BpTitle(string key,string fallback)=>new Text(BpLabel(key,fallback)){Class="title"};
+    // WPF CharacterSelector is a 150×35 editable combo, 10 DIP gap, 100×100 preview, matching top confirm button.
+    Node SelectorCard(string key,Camp camp,Character? selected,Func<Character,bool> disabled,Action<Character?,bool> commit,bool active=true,bool simple=false,bool insidePlayer=false)
+    {
+      if(selectorDraftGame!=game.Guid){selectorDrafts.Clear();selectorDraftGame=game.Guid;}
       string draftKey=game.Guid.ToString("N")+":"+key;
       if(!selectorDrafts.TryGetValue(draftKey,out var draft)){draft=new(){Candidate=selected,LastCommitted=selected,Text=selected?.Name??""};selectorDrafts[draftKey]=draft;}else if(!ReferenceEquals(draft.LastCommitted,selected)){draft.LastCommitted=selected;draft.Candidate=selected;draft.Text=selected?.Name??"";draft.Error=null;}
-      void Commit(){if(string.IsNullOrWhiteSpace(draft.Text)){commit(null,true);draft.Candidate=null;draft.Error=null;Refresh();return;}
+      void Commit(){if(!active)return;if(string.IsNullOrWhiteSpace(draft.Text)){commit(null,true);draft.Candidate=null;draft.Error=null;Refresh();return;}
         var candidate=draft.Candidate?.Name==draft.Text?draft.Candidate:selection.ResolveCharacter(draft.Text,camp);
-        if(candidate==null||disabled(candidate)){draft.Error="未找到可用角色";Refresh();return;}
+        if(candidate==null||disabled(candidate)){draft.Error=BpLabel("CharacterSelectorSearchNoMatch","未找到可用角色");Refresh();return;}
         draft.Candidate=candidate;draft.Text=candidate.Name;draft.Error=null;commit(candidate,false);Refresh();}
-      var items=characters.Values.Where(c=>c.Camp==camp).ToArray(); 
       var combo=new AwA.FluentUI.ComboBox{
-         ItemsSource=items,Style="width:150px;height:35px;",IsEditable=true,IsEnabled=active,MaxDropDownHeight=200,
-         ItemText=obj=>(obj as Character)?.Name,ItemTemplate=obj=>obj is Character c?Row(Pic(c.HeaderImage?.FilePath,26,26),RawText(c.Name)):Tx(""),
-         IsItemEnabled=obj=>obj is Character c&&!disabled(c),
+         Id=key+"Combo",ItemsSource=SelectorItems(camp),Style="width:150px;height:35px;min-width:150px;"+(draft.Error is null?"":"border:1px solid #e6bd30;"),IsEditable=true,IsEnabled=active,MaxDropDownHeight=200,
+         ItemText=obj=>(obj as Character)?.Name,ItemTemplate=obj=>obj is Character c?Styled("row","flex-wrap:nowrap;gap:5px;",Pic(c.HeaderImage?.FilePath,40,40),RawText(c.Name)):Tx(""),
+         IsItemEnabled=obj=>active&&obj is Character c&&!disabled(c),
          ItemFilter=(obj,text)=>obj is Character c&&(c.Name.Contains(text,StringComparison.OrdinalIgnoreCase)||c.FullSpell.Contains(text,StringComparison.OrdinalIgnoreCase)||c.Abbrev.Contains(text,StringComparison.OrdinalIgnoreCase)),
-         Text=draft.Text,PlaceholderText="搜索角色",
+         Text=draft.Text,PlaceholderText="",
          SelectionChanged=obj=>{if(obj is Character c){draft.Candidate=c;draft.Text=c.Name;draft.Error=null;if(simple)Commit();else Refresh();}else if(simple&&string.IsNullOrWhiteSpace(draft.Text)){commit(null,true);Refresh();}}
       };
-      combo.TextChanged=text=>{combo.Text=text;draft.Text=text;draft.Candidate=null;draft.Error=null;};
-      Node body=simple?combo:Row(Box("column",combo,AssetPic(key.StartsWith("pick",StringComparison.Ordinal)?(draft.Candidate??selected)?.HeaderImage:(draft.Candidate??selected)?.HeaderImageSingleColor,100,100,"cover")),new AwA.FluentUI.Button("✓ 确认",_=>Commit()){IsEnabled=active,Style="align-self:flex-start;margin-left:2px;"});
-      return new Div{Key=draftKey,Style="display:flex;flex-direction:column;gap:2px;margin:0 10px 10px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#d3a900;height:13px;"},body]};
+      combo.TextChanged=text=>{
+        if(text.EndsWith(' ')&&text.Trim().Length>0){
+          var candidate=selection.ResolveCharacter(text.Trim(),camp);
+          if(candidate!=null&&!disabled(candidate)){draft.Candidate=candidate;draft.Text=candidate.Name;draft.Error=null;combo.Text=candidate.Name;if(simple)Commit();else Refresh();return;}
+          draft.Error=BpLabel("CharacterSelectorSearchNoMatch","未找到可用角色");draft.Candidate=null;draft.Text=text.TrimEnd();combo.Text=draft.Text;Refresh();return;
+        }
+        combo.Text=text;draft.Text=text;draft.Candidate=null;draft.Error=null;
+      };
+      Node comboHost=new Div{Style="width:150px;height:35px;flex-shrink:0;",Children=[combo],OnKeyDown=e=>{if(!active||e.Key!="Enter"&&e.Key!="Tab")return;if(!string.IsNullOrWhiteSpace(draft.Text)||draft.LastCommitted is not null)Commit();if(e.Key=="Enter")e.PreventDefault();}};
+      var confirm=new AwA.FluentUI.Button{Id=key+"Confirm",IsEnabled=active,Style="height:31px;width:74px;flex-shrink:0;align-self:flex-start;padding:0 8px;",Children=[Styled("row","flex-wrap:nowrap;justify-content:center;gap:8px;",new Text("✓"){Style="font-size:14px;"},new Text(AppLocale.Key("Common.Confirm","确认")))],OnClick=_=>Commit()};
+      Node body=simple?comboHost:Styled("row","flex-wrap:nowrap;gap:10px;align-items:flex-start;height:145px;",Styled("column","gap:10px;width:150px;align-items:center;",comboHost,AssetPic(key.StartsWith("pick",StringComparison.Ordinal)?selected?.HeaderImage:selected?.HeaderImageSingleColor,100,100,"cover")),confirm);
+      return new Div{Key=draftKey,Style=$"display:flex;flex-direction:column;width:{(simple?150:234)}px;flex-shrink:0;gap:2px;margin:0 10px {(insidePlayer?0:10)}px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#e6bd30;height:13px;"},body]};
     }
     Node BanPage(Camp camp)
     {
@@ -104,11 +125,12 @@ public sealed partial class MainView
       var global=camp==Camp.Sur?team.GlobalBannedSurList:team.GlobalBannedHunList;
       var globalEnabled=camp==Camp.Sur?shared.CanGlobalSurBannedList:shared.CanGlobalHunBannedList;
       string prefix=camp.ToString();
-      return Box("wrap",
-        Card("本局禁选",Box("wrap",current.Select((c,i)=>SelectorCard(prefix+"C"+i,camp,c,ch=>HasCharacter(global,ch)||current.Where((_,j)=>i!=j).Any(x=>x?.ImageFileName==ch.ImageFileName),(value,empty)=>BanCommit(camp,i,value,empty),i<currentEnabled.Count&&currentEnabled[i])).ToArray())),
-        Card("全局禁选",Box("wrap",global.Select((c,i)=>SelectorCard(prefix+"G"+i,camp,c,ch=>global.Where((_,j)=>i!=j).Any(x=>x?.ImageFileName==ch.ImageFileName),(value,empty)=>{global[i]=value;Refresh();},i<globalEnabled.Count&&globalEnabled[i])).ToArray())),
-        Card("禁选数量控制",Tx("本局禁选"),Box("wrap",currentEnabled.Select((enabled,i)=>Row(new AwA.FluentUI.ToggleSwitch{IsOn=enabled,OnContent="",OffContent="",IsOnChanged=v=>{currentEnabled[i]=v;Refresh();}},Tx((i+1).ToString()))).ToArray()),
-          Tx("全局禁选"),Box("wrap",globalEnabled.Select((enabled,i)=>Row(new AwA.FluentUI.ToggleSwitch{IsOn=enabled,OnContent="",OffContent="",IsOnChanged=v=>{globalEnabled[i]=v;Refresh();}},Tx((i+1).ToString()))).ToArray())));
+      Div Group(string label,Node[] selectors,int count)=>Styled("card",$"width:{Math.Min(752,20+244*count)}px;max-width:100%;padding:10px;gap:10px;margin:0 10px 10px 0;",new Text(label){Class="title"},Styled("wrap","gap:0;padding-top:4px;",selectors));
+      Node CountToggle(bool enabled,int index,Action<bool> action)=>Styled("row","flex-wrap:nowrap;gap:10px;margin-right:10px;margin-bottom:10px;",BpToggle("",enabled,action),new Text(BpLabel("IndexFormat","第{0}位").Replace("{0}",(index+1).ToString())));
+      return Styled("wrap","align-items:flex-start;gap:0;margin-top:-10px;",
+        Group(BpLabel("CurrentBan","当局禁用"),current.Take(currentEnabled.Count).Select((c,i)=>SelectorCard(prefix+"C"+i,camp,c,ch=>HasCharacter(global,ch)||current.Where((_,j)=>i!=j).Any(x=>x?.ImageFileName==ch.ImageFileName),(value,empty)=>BanCommit(camp,i,value,empty),i<currentEnabled.Count&&currentEnabled[i])).ToArray(),currentEnabled.Count),
+        Group(BpLabel("GlobalBan","全局禁用"),global.Select((c,i)=>SelectorCard(prefix+team.TeamType+"G"+i,camp,c,ch=>global.Where((_,j)=>i!=j).Any(x=>x?.ImageFileName==ch.ImageFileName),(value,empty)=>{global[i]=value;Refresh();},i<globalEnabled.Count&&globalEnabled[i])).ToArray(),global.Count),
+        Styled("card","padding:10px;margin:0 10px 10px 0;gap:10px;",BpTitle("BanNumberControl","Ban位数量控制"),new Text(BpLabel("CurrentBan","当局禁用")),Styled("wrap","gap:0;",currentEnabled.Select((enabled,i)=>CountToggle(enabled,i,v=>currentEnabled[i]=v)).ToArray()),new Text(BpLabel("GlobalBan","全局禁用")),Styled("wrap","gap:0;",globalEnabled.Select((enabled,i)=>CountToggle(enabled,i,v=>globalEnabled[i]=v)).ToArray())));
     }
     async void PickCommit(Camp camp,int index,Character? c,bool empty=false)
     {
@@ -120,25 +142,22 @@ public sealed partial class MainView
       }catch(Exception ex){Report(ex.Message);}
     }
     async Task SwapPicks(int from,int to){
-      try{await selection.SwapSurvivorsAsync(from,to,true);CloseModal();Refresh();}catch(Exception ex){Report(ex.Message);}
+      try{await selection.SwapSurvivorsAsync(from,to,true);Refresh();}catch(Exception ex){Report(ex.Message);}
     }
     Node PickPage()
     {
       bool Unavailable(Camp camp,int index,Character c){if(allowReselect.Value)return false;var current=camp==Camp.Sur?game.CurrentSurBannedList:game.CurrentHunBannedList;var global=camp==Camp.Sur?game.SurTeam.GlobalBannedSurList:game.HunTeam.GlobalBannedHunList;return HasCharacter(current,c)||HasCharacter(global,c)||(camp==Camp.Sur&&game.SurPlayerList.Where((_,i)=>i!=index).Any(p=>p.Character?.ImageFileName==c.ImageFileName));}
-      Node RecordPanel(Team team)=>Box("column",RawText(team.Name,"title"),Tx("全局禁用求生者"),Box("wrap",team.GlobalBannedSurRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RS"+i,Camp.Sur,c,_=>false,(value,empty)=>{team.GlobalBannedSurRecordList[i]=value;Refresh();},true,true)).ToArray()),
-         Tx("全局禁用监管者"),Box("wrap",team.GlobalBannedHunRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RH"+i,Camp.Hun,c,_=>false,(value,empty)=>{team.GlobalBannedHunRecordList[i]=value;Refresh();},true,true)).ToArray()));
-      void ShowSwap(int from)
-      {
-         var targets=Enumerable.Range(0,4).Select(to=>Btn((to+1).ToString(),()=>_ = SwapPicks(from,to))).ToArray();
-         ShowModal(()=>Box("column",Tx("请选择目标位置"),Row(targets)));
-      }
-      Node SurSelector(Player p,int i)=>Box("column",RawText(p.Member.Name),
-         SelectorCard("pickSur"+i,Camp.Sur,p.Character,c=>Unavailable(Camp.Sur,i,c),(value,empty)=>PickCommit(Camp.Sur,i,value,empty)),Btn("交换位置",()=>ShowSwap(i)));
-      return Box("wrap",
-        TourTarget(Card("选择求生者",new AwA.FluentUI.CheckBox{Content="允许角色重选",IsChecked=allowReselect.Value,IsCheckedChanged=v=>allowReselect.Value=v==true},
-          Box("wrap",game.SurPlayerList.Select((p,i)=>SurSelector(p,i)).ToArray())),"SurvivorPickSelectorGroupBorder"),
-        Card("选择监管者",RawText(game.HunPlayer.Member.Name),SelectorCard("pickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty))),
-        TourTarget(Card("全局禁用记录",new AwA.FluentUI.CheckBox{Content="自动记录",IsChecked=recordGlobal.Value,IsCheckedChanged=v=>recordGlobal.Value=v==true},RecordPanel(home),RecordPanel(away)),"GlobalBanRecordPanel"));
+      Node RecordPanel(Team team)=>Styled("column","gap:10px;",new Text(AppLocale.Key("Common."+team.TeamType,team.TeamType==TeamType.HomeTeam?"主队":"客队")+": "+team.Name),
+         new Text(BpLabel("GlobalBanSurvivor","全局禁用求生者")),Styled("wrap","gap:0;",team.GlobalBannedSurRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RS"+i,Camp.Sur,c,_=>false,(value,empty)=>{team.GlobalBannedSurRecordList[i]=value;Refresh();},true,true)).ToArray()),
+         new Text(BpLabel("GlobalBanHunter","全局禁用监管者")),Styled("wrap","gap:0;",team.GlobalBannedHunRecordList.Select((c,i)=>SelectorCard(team.TeamType+"RH"+i,Camp.Hun,c,_=>false,(value,empty)=>{team.GlobalBannedHunRecordList[i]=value;Refresh();},true,true)).ToArray()));
+      Node SurSelector(Player p,int i)=>Styled("column","gap:10px;width:234px;flex-shrink:0;margin:0 10px 10px 0;",
+         new AwA.FluentUI.TextBox{Id="SurvivorName"+i,Text=p.Member.Name,IsReadOnly=true,PlaceholderText=AppLocale.Key("Team.PlayerName","队员姓名"),Style="width:234px;height:35px;"},
+         SelectorCard("pickSur"+i,Camp.Sur,p.Character,c=>Unavailable(Camp.Sur,i,c),(value,empty)=>PickCommit(Camp.Sur,i,value,empty),insidePlayer:true),
+         Styled("row","gap:20px;flex-wrap:nowrap;padding-left:5px;",Enumerable.Range(0,4).Where(to=>to!=i).Select(to=>(Node)new AwA.FluentUI.Button((to+1).ToString(),evt=>{_ = SwapPicks(i,to);}){Id=$"SwapSur{i}To{to}",Style="height:31px;min-width:32px;width:32px;padding:0;"}).ToArray()));
+      return Styled("wrap","gap:0;align-items:flex-start;margin-top:-10px;",
+        TourTarget(Styled("card","width:752px;max-width:100%;padding:10px;gap:10px;margin:0 10px 10px 0;",Styled("row","gap:10px;flex-wrap:nowrap;align-items:center;height:24px;",BpTitle("PickSurvivor","选择求生者"),BpToggle(BpLabel("AllowCharacterReselect","允许角色重选"),allowReselect.Value,v=>allowReselect.Value=v)),Styled("wrap","gap:0;",game.SurPlayerList.Select((p,i)=>SurSelector(p,i)).ToArray())),"SurvivorPickSelectorGroupBorder"),
+        Styled("card","width:264px;max-width:100%;padding:10px;gap:10px;margin:0 10px 10px 0;",BpTitle("PickHunter","选择监管者"),SelectorCard("pickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty))),
+        TourTarget(Styled("card","width:752px;max-width:100%;padding:10px;gap:10px;margin:0 10px 10px 0;",Styled("row","gap:10px;flex-wrap:nowrap;align-items:center;height:24px;",BpTitle("GlobalBanRecord","全局禁用记录"),BpToggle(BpLabel("AutoRecord","自动记录"),recordGlobal.Value,v=>recordGlobal.Value=v)),RecordPanel(home),RecordPanel(away)),"GlobalBanRecordPanel"));
     }
 }
 
