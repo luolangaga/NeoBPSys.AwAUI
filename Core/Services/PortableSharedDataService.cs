@@ -90,41 +90,54 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
         if(args.PropertyName==nameof(Settings.CultureInfo)) ReadCharaListFromFile(Settings.CultureInfo);
     }
 
+    public string ActiveCharacterLanguage { get; private set; }="";
+    public event EventHandler? CharacterCatalogChanged;
+
     public void ReadCharaListFromFile(CultureInfo cultureInfo)
     {
-        var filePaths = new[]
+        var displayLanguage=PortableLanguagePolicy.DisplayLanguage(cultureInfo);
+        var preferred=Path.Combine(_resourceRoot,"data",PortableLanguagePolicy.CharacterCatalogFile(cultureInfo));
+        var fallback=Path.Combine(_resourceRoot,"data","CharacterList.json");
+        var characterFile=File.Exists(preferred)?preferred:File.Exists(fallback)?fallback:null;
+        if(characterFile is null)return;
+        // Do not mutate or replace live catalogs until the complete replacement is validated.
+        var characters=GameJson.ReadCharacters(File.ReadAllText(characterFile));
+        var comparer=StringComparer.Create(PortableLanguagePolicy.EffectiveCulture(cultureInfo),false);
+        var sur=new SortedDictionary<string,Character>(comparer);
+        var hun=new SortedDictionary<string,Character>(comparer);
+        foreach(var entry in characters)
         {
-            Path.Combine(_resourceRoot, "data", $"CharacterList-{cultureInfo.Name}.json"),
-            Path.Combine(_resourceRoot, "data", "CharacterList.json")
-        };
-
-        var charaListFilePath = filePaths.FirstOrDefault(File.Exists);
-        if (charaListFilePath == null)
-            return;
-
-        // 加载角色数据
-        var characterFileContent = File.ReadAllText(charaListFilePath);
-
-        var characters = GameJson.ReadCharacters(characterFileContent);
-
-        if (characters == null)
-            return;
-
-        var comparer = StringComparer.Create(cultureInfo, false);
-
-        if (SurCharaDict.Count > 0) SurCharaDict = new SortedDictionary<string, Character>(comparer);
-        if (HunCharaDict.Count > 0) HunCharaDict = new SortedDictionary<string, Character>(comparer);
-
-        foreach (var i in characters)
-        {
-            var chara = new Character(i.Key, i.Value.Camp, i.Value.ImageFileName, i.Value.Abbrev, i.Value.FullSpell);
-            if (i.Value.Camp == Camp.Sur)
-                SurCharaDict?.Add(i.Key, chara);
-            else
-                HunCharaDict?.Add(i.Key, chara);
+            var data=entry.Value;
+            if(data is null||!Enum.IsDefined(data.Camp)||string.IsNullOrWhiteSpace(data.ImageFileName)||string.IsNullOrWhiteSpace(entry.Key))
+                throw new InvalidDataException("Invalid localized character catalog entry.");
+            var character=new Character(entry.Key,data.Camp,data.ImageFileName,data.Abbrev,data.FullSpell);
+            (data.Camp==Camp.Sur?sur:hun).Add(entry.Key,character);
         }
-
+        if(sur.Count==0||hun.Count==0)throw new InvalidDataException("Localized character catalog is incomplete.");
+        var byId=sur.Values.Concat(hun.Values).GroupBy(c=>(c.Camp,c.ImageFileName)).ToDictionary(g=>g.Key,g=>g.ToArray());
+        Character? Rebind(Character? old)
+        {
+            if(old is null||string.IsNullOrWhiteSpace(old.ImageFileName)||!byId.TryGetValue((old.Camp,old.ImageFileName),out var candidates))return old;
+            return candidates.Length==1?candidates[0]:candidates.FirstOrDefault(c=>c.Name==old.Name)??old;
+        }
+        void RebindList(IList<Character?> list)
+        {
+            for(int i=0;i<list.Count;i++) {var next=Rebind(list[i]);if(!ReferenceEquals(next,list[i]))list[i]=next;}
+        }
+        // Publish canonical new dictionaries before changing slots in case an observer immediately resolves a character.
+        SurCharaDict=sur;HunCharaDict=hun;
+        ActiveCharacterLanguage=characterFile==fallback?"zh-CN":displayLanguage;
+        foreach(var player in CurrentGame.SurPlayerList){var next=Rebind(player.Character);if(!ReferenceEquals(next,player.Character))player.Character=next;}
+        var hunter=CurrentGame.HunPlayer;var hunterNext=Rebind(hunter.Character);if(!ReferenceEquals(hunterNext,hunter.Character))hunter.Character=hunterNext;
+        RebindList(CurrentGame.CurrentSurBannedList);RebindList(CurrentGame.CurrentHunBannedList);
+        foreach(var team in new[]{HomeTeam,AwayTeam})
+        {
+            RebindList(team.GlobalBannedSurList);RebindList(team.GlobalBannedHunList);
+            RebindList(team.GlobalBannedSurRecordList);RebindList(team.GlobalBannedHunRecordList);
+        }
+        // This is a display-language change only: no commit-state resets, no BP transitions, no gameplay recording.
         WeakReferenceMessenger.Default.Send(new CharacterDictChangedMessage(this));
+        CharacterCatalogChanged?.Invoke(this,EventArgs.Empty);
     }
 
     #endregion
@@ -825,30 +838,26 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
             using var jsonDoc = JsonDocument.ParseValue(ref reader);
             var root = jsonDoc.RootElement;
 
-            if (root.TryGetProperty("Camp", out var campProp) &&
-                root.TryGetProperty("Name", out var nameProp))
+            if(root.TryGetProperty("Camp",out var campProp)&&root.TryGetProperty("Name",out var nameProp))
             {
-                var camp = ReadCamp(campProp);
-                var name = nameProp.GetString();
-
-                if (!string.IsNullOrEmpty(name))
+                var camp=ReadCamp(campProp);var name=nameProp.GetString();
+                var dict=camp==Camp.Sur?_surDict:_hunDict;
+                string? id=root.TryGetProperty("ImageFileName",out var imageProp)?imageProp.GetString():null;
+                // The resource ID is stable across zh/en/ja. Never substitute a same-named different ID.
+                if(!string.IsNullOrWhiteSpace(id))
                 {
-                    if (camp == Camp.Sur && _surDict.TryGetValue(name, out var surCharacter))
-                    {
-                        return surCharacter;
-                    }
-
-                    if (camp == Camp.Hun && _hunDict.TryGetValue(name, out var hunCharacter))
-                    {
-                        return hunCharacter;
-                    }
+                    var matches=dict.Values.Where(c=>string.Equals(c.ImageFileName,id,StringComparison.Ordinal)).ToArray();
+                    if(matches.Length==1)return matches[0];
+                    var exact=matches.FirstOrDefault(c=>string.Equals(c.Name,name,StringComparison.Ordinal));
+                    if(exact is not null)return exact;
                 }
+                else if(!string.IsNullOrWhiteSpace(name)&&dict.TryGetValue(name,out var fromName))return fromName;
             }
 
             // Fallback: manually construct
             var nameFallback = root.GetProperty("Name").GetString() ?? string.Empty;
             var campFallback = ReadCamp(root.GetProperty("Camp"));
-            var imageFileName = root.GetProperty("ImageFileName").GetString() ?? string.Empty;
+            var imageFileName = root.TryGetProperty("ImageFileName",out var idProp)?idProp.GetString()??string.Empty:string.Empty;
 
             string? abbrev = null;
             if (root.TryGetProperty("Abbrev", out var abbrevProp))
@@ -871,7 +880,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
         }
 
         private static Camp ReadCamp(JsonElement element) =>
-            element.ValueKind == JsonValueKind.String && Enum.TryParse<Camp>(element.GetString(), true, out var camp)
+            element.ValueKind == JsonValueKind.String && Enum.TryParse<Camp>(element.GetString(), true, out var camp) && Enum.IsDefined(camp)
             ? camp : element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number) && Enum.IsDefined((Camp)number)
             ? (Camp)number : throw new JsonException("Invalid camp.");
     }

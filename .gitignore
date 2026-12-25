@@ -30,3 +30,6 @@ design/ReviewR5Screenshots/
 design/FontRegistrationProof/
 design/LegacyPackageFrontendProof/
 design/WorkspacePackageProof/
+# Independent-frozen source/build/test copies; do not re-embed or commit the cloned fixture trees.
+design/build-checkpoints/
+Tests/ModuleUiProof/

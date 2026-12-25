@@ -467,6 +467,39 @@ Run("BO3 overtime archive records explicit mode across BO5 alias and retains leg
         shared.IsBo3Mode=false;shared.ImportGameAsync(file).GetAwaiter().GetResult();Assert.False(shared.IsBo3Mode);
     }finally{Directory.Delete(root,true);}
 });
+Run("Live language change rebinds all selected character slots and deferred records by stable resource identity",()=>{
+    var settings=new Settings{Language=LanguageKey.zh_Hans};using var shared=new PortableSharedDataService(settings,Path.Combine(AppContext.BaseDirectory,"fixtures"));
+    var select=new PortableCharacterSelectionService(shared);var game=shared.CurrentGame;game.GameProgress=GameProgress.Game2FirstHalf;
+    var s=select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Sur).Character!;var h=shared.HunCharaDict.Values.First(c=>!string.IsNullOrWhiteSpace(c.ImageFileName));
+    select.SelectSurvivorAsync(0,s,false,true).GetAwaiter().GetResult();select.SelectHunterAsync(h,false,true).GetAwaiter().GetResult();select.BanCharacterAsync(Camp.Sur,0,s,false).GetAwaiter().GetResult();select.BanCharacterAsync(Camp.Hun,0,h,false).GetAwaiter().GetResult();
+    shared.AwayTeam.GlobalBannedSurList[1]=s;shared.HomeTeam.GlobalBannedHunList[1]=h;shared.AwayTeam.GlobalBannedSurRecordList[1]=s;shared.HomeTeam.GlobalBannedHunRecordList[1]=h;
+    var commit=game.BpSlotCommitState;var characterName=s.Name;var guid=game.Guid;shared.HomeTeam.Name="\u786e\u8ba4";game.SurPlayerList[0].Data.DecodingProgress="123";
+    int events=0;shared.CharacterCatalogChanged+=(_,_)=>events++;
+    void Verify(string expected){Assert.Equal(expected,shared.ActiveCharacterLanguage);var sc=shared.SurCharaDict.Values.Single(c=>c.ImageFileName==s.ImageFileName);var hc=shared.HunCharaDict.Values.Single(c=>c.ImageFileName==h.ImageFileName);
+        Assert.True(ReferenceEquals(sc,game.SurPlayerList[0].Character));Assert.True(ReferenceEquals(hc,game.HunPlayer.Character));Assert.True(ReferenceEquals(sc,game.CurrentSurBannedList[0]));Assert.True(ReferenceEquals(hc,game.CurrentHunBannedList[0]));
+        Assert.True(ReferenceEquals(sc,shared.AwayTeam.GlobalBannedSurList[1]));Assert.True(ReferenceEquals(hc,shared.HomeTeam.GlobalBannedHunList[1]));Assert.True(ReferenceEquals(sc,shared.AwayTeam.GlobalBannedSurRecordList[1]));Assert.True(ReferenceEquals(hc,shared.HomeTeam.GlobalBannedHunRecordList[1]));
+        Assert.True(ReferenceEquals(commit,game.BpSlotCommitState));Assert.Equal(guid,game.Guid);Assert.Equal("123",game.SurPlayerList[0].Data.DecodingProgress);Assert.Equal("\u786e\u8ba4",shared.HomeTeam.Name);}
+    settings.Language=LanguageKey.en_US;Verify("en-US");Assert.Equal("Perfumer",game.SurPlayerList[0].Character!.Name);
+    settings.Language=LanguageKey.ja_JP;Verify("ja-JP");Assert.True(game.SurPlayerList[0].Character!.Name!="Perfumer");
+    settings.Language=LanguageKey.zh_Hans;Verify("zh-CN");Assert.Equal(characterName,game.SurPlayerList[0].Character!.Name);
+    shared.ReadCharaListFromFile(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));Verify("en-US");shared.ReadCharaListFromFile(System.Globalization.CultureInfo.GetCultureInfo("ja"));Verify("ja-JP");
+    Assert.Equal(5,events);Assert.Equal("en-US",PortableLanguagePolicy.DisplayLanguage(System.Globalization.CultureInfo.GetCultureInfo("fr-FR")));Assert.Equal("EssayText",PortableLanguagePolicy.ProductTourFontResourceKey(System.Globalization.CultureInfo.GetCultureInfo("en-GB")));
+});
+Run("Cross-language historical import resolves by stable resource ID instead of archived localized label",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-localearchive-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var settings=new Settings{Language=LanguageKey.zh_Hans};using var shared=new PortableSharedDataService(settings,Path.Combine(AppContext.BaseDirectory,"fixtures"));
+        var select=new PortableCharacterSelectionService(shared);var s=select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Sur).Character!;
+        shared.CurrentGame.GameProgress=GameProgress.Game1FirstHalf;select.SelectSurvivorAsync(0,s,false,true).GetAwaiter().GetResult();
+        var file=Path.Combine(root,"game.json");File.WriteAllText(file,GameJson.WriteGame(shared.CurrentGame));
+        settings.Language=LanguageKey.en_US;shared.ImportGameAsync(file).GetAwaiter().GetResult();var english=shared.SurCharaDict.Values.Single(c=>c.ImageFileName==s.ImageFileName);
+        Assert.Equal("Perfumer",english.Name);Assert.True(ReferenceEquals(english,shared.CurrentGame.SurPlayerList[0].Character));Assert.True(ReferenceEquals(english,shared.HomeTeam.GlobalBannedSurRecordList[0]));
+        Assert.Equal(BpSlotCommitState.CommittedCharacter,shared.CurrentGame.BpSlotCommitState.SurvivorPicks[0]);
+        var newSettings=new Settings{Language=LanguageKey.ja_JP};shared.AttachSettings(newSettings);Assert.Equal("ja-JP",shared.ActiveCharacterLanguage);Assert.True(ReferenceEquals(shared.SurCharaDict.Values.Single(c=>c.ImageFileName==s.ImageFileName),shared.CurrentGame.SurPlayerList[0].Character));
+        // Old settings changes must no longer rebuild live catalogs.
+        settings.Language=LanguageKey.zh_Hans;Assert.Equal("ja-JP",shared.ActiveCharacterLanguage);
+    }finally{Directory.Delete(root,true);}
+});
 Console.WriteLine($"CORE_RESULT {pass} PASS / {fail} FAIL");
 return fail == 0 ? 0 : 1;
 
