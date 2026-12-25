@@ -53,8 +53,10 @@ public sealed class MotionWorkspace {
   return new(layout.ToJsonString(JsonOptions),behavior.ToJsonString(JsonOptions),anchor,graph.BehaviorId,assigned,parameters,preset,trigger.EventType);
  }
  public static string Delete(string behaviorJson,Guid anchor,Guid id){var doc=Parse(behaviorJson);var set=Sets(doc).FirstOrDefault(s=>GuidOf(s?["BehaviorGuid"])==anchor) as JsonObject??throw new InvalidOperationException("Anchor missing");var list=set["Behaviors"]!.AsArray();var item=list.FirstOrDefault(s=>GuidOf(s?["BehaviorId"])==id)??throw new InvalidOperationException("Behavior missing");list.Remove(item);return doc.ToJsonString(JsonOptions);}
+ public static TriggerDescriptor? ReadTrigger(string behaviorJson,Guid anchor,Guid id){var set=Sets(Parse(behaviorJson)).FirstOrDefault(s=>GuidOf(s?["BehaviorGuid"])==anchor);var item=(set?["Behaviors"] as JsonArray)?.FirstOrDefault(b=>GuidOf(b?["BehaviorId"])==id);if(item is null)return null;var name=item["Kind"]?.ToString() switch{"Transition"=>"TransitionTrigger","Loop"=>"StartTrigger",_=>"Trigger"};return item[name]?.Deserialize(MotionJson.Default.TriggerDescriptor);}
  public static IReadOnlyList<(Guid Id,string Name,string Kind)> Existing(string behaviorJson,Guid anchor){var set=Sets(Parse(behaviorJson)).FirstOrDefault(s=>GuidOf(s?["BehaviorGuid"])==anchor);return set?["Behaviors"] is JsonArray list?list.Select(b=>(GuidOf(b?["BehaviorId"]),b?["Name"]?.ToString()??"",b?["Kind"]?.ToString()??"")).ToArray():[];}
 }
+
 
 
 
