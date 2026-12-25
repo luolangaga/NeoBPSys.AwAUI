@@ -33,3 +33,7 @@ design/WorkspacePackageProof/
 # Independent-frozen source/build/test copies; do not re-embed or commit the cloned fixture trees.
 design/build-checkpoints/
 Tests/ModuleUiProof/
+design/FrontManageR10-*/
+design/R9FinalEntryProof/
+Tests/FrameBackendProof/
+
