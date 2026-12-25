@@ -7,8 +7,9 @@ using System.Globalization;
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
- FrontedScoreCell? ResolveFrontedScore(string teamType,string cellId)
+ FrontedScoreCell? ResolveFrontedScore(string teamType,string cellId,Game? preview=null)
  {
+  var game=preview??this.game;
   if(!Enum.TryParse<TeamType>(teamType,out var team))return null;
   if(!cellId.StartsWith("Game",StringComparison.Ordinal))return null;
   int end=4;while(end<cellId.Length&&char.IsAsciiDigit(cellId[end]))end++;
@@ -32,13 +33,14 @@ public sealed partial class MainView
   string? side=recorded.SurTeamTypeWhenRecorded==team?"Sur":recorded.HunTeamTypeWhenRecorded==team?"Hun":null;
   return new(text,side);
  }
- IReadOnlyList<FrontedImage> ResolveFrontedTalent(string kind,int playerIndex)
+ IReadOnlyList<FrontedImage> ResolveFrontedTalent(string kind,int playerIndex,Game? preview=null)
  {
+  var game=preview??this.game;
   Player? player=kind=="SurvivorTalent"?(playerIndex>=0&&playerIndex<game.SurPlayerList.Count?game.SurPlayerList[playerIndex]:null):game.HunPlayer;
   if(player is null)return [];
   var result=new List<FrontedImage>();
   void Append(AssetImage? image){if(image is not null)result.Add(new(image.FilePath,image.Grayscale,image.OverlayPath));}
-  if(kind=="HunterTrait"){if(MatchTraitVisible)Append(ImageHelper.GetTraitImageSource(player.Trait.TraitName,false));return result;}
+  if(kind=="HunterTrait"){if(preview is not null||MatchTraitVisible)Append(ImageHelper.GetTraitImageSource(player.Trait.TraitName,false));return result;}
   var t=player.Talent;bool sur=kind=="SurvivorTalent";
   var list=sur?new (string,bool)[]{(nameof(t.BorrowedTime),t.BorrowedTime),(nameof(t.TideTurner),t.TideTurner),(nameof(t.FlywheelEffect),t.FlywheelEffect),(nameof(t.KneeJerkReflex),t.KneeJerkReflex)}:
    new (string,bool)[]{(nameof(t.TrumpCard),t.TrumpCard),(nameof(t.Detention),t.Detention),(nameof(t.ConfinedSpace),t.ConfinedSpace),(nameof(t.Insolence),t.Insolence)};

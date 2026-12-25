@@ -163,35 +163,35 @@ public sealed partial class MainView
     void RestoreFrontPackage(){if(NeoApplication.CaptureTest)return;try{var file=Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt");if(!File.Exists(file))return;var value=File.ReadAllText(file);if(Directory.Exists(value)&&Path.GetFullPath(value).StartsWith(Path.Combine(AppConstants.AppDataPath,"FrontedPackages")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)){_ = FrontedPackage.LoadDirectory(value);packageDir.Value=value;}}catch(Exception ex){Report(ex.Message);}}
     void LoadSettings(){if(NeoApplication.CaptureTest)return;try{var path=Path.Combine(AppConstants.AppDataPath,"Settings.json");if(!File.Exists(path))return;settings=GameJson.ReadSettings(File.ReadAllText(path));recordGlobal.Value=settings.IsRecordGlobalBan;allowReselect.Value=settings.IsAllowCharacterReselect;pageAnimations.Value=settings.IsPageTransitionAnimationEnabled;skipNextConfirm.Value=settings.IsNextGameConfirmationSuppressed;customSaveDir.Value=settings.GameStateSaveDirectory??"";locale.Value=settings.Language switch {LanguageKey.en_US=>"en-US",LanguageKey.ja_JP=>"ja-JP",_=>"zh-CN"};}catch(Exception ex){Report("读取设置失败："+ex.Message);}}
     void PersistSettings(){if(NeoApplication.CaptureTest)return;try{settings.IsRecordGlobalBan=recordGlobal.Value;settings.IsAllowCharacterReselect=allowReselect.Value;settings.IsNextGameConfirmationSuppressed=skipNextConfirm.Value;settings.IsPageTransitionAnimationEnabled=pageAnimations.Value;settings.GameStateSaveDirectory=customSaveDir.Value;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"Settings.json"),GameJson.WriteSettings(settings));}catch(Exception ex){Report(ex.Message);}}
-    sealed class FrontBindings(MainView owner):IFrontedBindingSource
+    sealed class FrontBindings(MainView owner,DesignerPreviewState? preview=null):IFrontedBindingSource
     {
-      public event Action? Changed {add=>owner.frontChanged+=value;remove=>owner.frontChanged-=value;}
+      public event Action? Changed {add{if(preview is null)owner.frontChanged+=value;}remove{if(preview is null)owner.frontChanged-=value;}}
       static FrontedImage? Image(AssetImage? i)=>i is null?null:new(i.FilePath,i.Grayscale,i.OverlayPath);
-      public object? ResolveNative(string path)=>owner.characterTransitions.TryGetPresentation(path,out var player,out var tail)&&player is not null?PlayerValue(player,tail):ResolveAuthoritative(path);
+      public object? ResolveNative(string path)=>preview is null&&owner.characterTransitions.TryGetPresentation(path,out var player,out var tail)&&player is not null?PlayerValue(player,tail):ResolveAuthoritative(path);
       public object? Resolve(string path)=>ResolveAuthoritative(path);
       public object? ResolveAuthoritative(string path)
       {
-        var g=owner.game;
-        if(path=="RemainingSeconds")return owner.shared.RemainingSeconds;
-        if(path=="CountDownRemainingSeconds")return owner.shared.CountDownRemainingSeconds; if(path=="CountDownTotalSeconds")return owner.shared.CountDownTotalSeconds; if(path=="CurrentGame.BannedMap")return g.BannedMap;
+        var g=preview?.Game??owner.game;
+        if(path=="RemainingSeconds")return preview is not null?"30":owner.shared.RemainingSeconds;
+        if(path=="CountDownRemainingSeconds")return preview is not null?30:owner.shared.CountDownRemainingSeconds; if(path=="CountDownTotalSeconds")return preview is not null?30:owner.shared.CountDownTotalSeconds; if(path=="CurrentGame.BannedMap")return g.BannedMap;
         if(path=="CurrentGame.GameProgress")return g.GameProgress;
         if(path=="CurrentGame.PickedMap")return g.PickedMap;
         if(path=="CurrentGame.PickedMapImage")return Image(g.PickedMapImage);
         if(path=="CurrentGame.PickedMapImageLarge")return Image(g.PickedMapImageLarge);
         if(path=="CurrentGame.BannedMapImage")return Image(g.BannedMapImage);
         if(path.StartsWith("CurrentGame.MatchScore."))return Score(path["CurrentGame.MatchScore.".Length..]);
-        if(path.StartsWith("HomeTeam."))return TeamValue(owner.home,path[9..]);
-        if(path.StartsWith("AwayTeam."))return TeamValue(owner.away,path[9..]);
+        if(path.StartsWith("HomeTeam."))return TeamValue(preview?.Home??owner.home,path[9..]);
+        if(path.StartsWith("AwayTeam."))return TeamValue(preview?.Away??owner.away,path[9..]);
         if(path.StartsWith("CurrentGame.SurTeam."))return TeamValue(g.SurTeam,path["CurrentGame.SurTeam.".Length..]);
         if(path.StartsWith("CurrentGame.HunTeam."))return TeamValue(g.HunTeam,path["CurrentGame.HunTeam.".Length..]);
         if(path.StartsWith("CurrentGame.HunPlayer."))return PlayerValue(g.HunPlayer,path["CurrentGame.HunPlayer.".Length..]);
         if(Index(path,"CurrentGame.SurPlayerList",out int player,out var tail)&&player<g.SurPlayerList.Count)return PlayerValue(g.SurPlayerList[player],tail);
         if(Index(path,"CurrentGame.CurrentSurBannedList",out int sur,out tail)&&sur<g.CurrentSurBannedList.Count)return CharacterValue(g.CurrentSurBannedList[sur],tail);
         if(Index(path,"CurrentGame.CurrentHunBannedList",out int hun,out tail)&&hun<g.CurrentHunBannedList.Count)return CharacterValue(g.CurrentHunBannedList[hun],tail);
-        if(Index(path,"CanCurrentSurBannedList",out sur,out _))return sur<owner.shared.CanCurrentSurBannedList.Count&&owner.shared.CanCurrentSurBannedList[sur];
-        if(Index(path,"CanCurrentHunBannedList",out hun,out _))return hun<owner.shared.CanCurrentHunBannedList.Count&&owner.shared.CanCurrentHunBannedList[hun];
-        if(Index(path,"CanGlobalSurBannedList",out sur,out _))return sur<owner.shared.CanGlobalSurBannedList.Count&&owner.shared.CanGlobalSurBannedList[sur];
-        if(Index(path,"CanGlobalHunBannedList",out hun,out _))return hun<owner.shared.CanGlobalHunBannedList.Count&&owner.shared.CanGlobalHunBannedList[hun];
+        if(Index(path,"CanCurrentSurBannedList",out sur,out _))return preview is not null||sur<owner.shared.CanCurrentSurBannedList.Count&&owner.shared.CanCurrentSurBannedList[sur];
+        if(Index(path,"CanCurrentHunBannedList",out hun,out _))return preview is not null||hun<owner.shared.CanCurrentHunBannedList.Count&&owner.shared.CanCurrentHunBannedList[hun];
+        if(Index(path,"CanGlobalSurBannedList",out sur,out _))return preview is not null||sur<owner.shared.CanGlobalSurBannedList.Count&&owner.shared.CanGlobalSurBannedList[sur];
+        if(Index(path,"CanGlobalHunBannedList",out hun,out _))return preview is not null||hun<owner.shared.CanGlobalHunBannedList.Count&&owner.shared.CanGlobalHunBannedList[hun];
         return null;
       }
       static bool Index(string path,string prefix,out int index,out string tail)
@@ -203,7 +203,7 @@ public sealed partial class MainView
         if(Index(tail,"GlobalBannedSurList",out int i,out var rest)&&i<team.GlobalBannedSurList.Count)return CharacterValue(team.GlobalBannedSurList[i],rest);
         if(Index(tail,"GlobalBannedHunList",out i,out rest)&&i<team.GlobalBannedHunList.Count)return CharacterValue(team.GlobalBannedHunList[i],rest);
         return null;}
-      object? Score(string key){var s=owner.game.MatchScore;return key switch{
+      object? Score(string key){var s=(preview?.Game??owner.game).MatchScore;return key switch{
         "HalfByProgress"=>s.HalfByProgress,
         "HomeMajorWin"=>s.HomeMajorWin,
         "HomeMajorTie"=>s.HomeMajorTie,
@@ -258,11 +258,11 @@ public sealed partial class MainView
         "CurrentHunTeamMinorScoreText"=>s.CurrentHunTeamMinorScoreText,"CurrentSurTeamMinorScoreText"=>s.CurrentSurTeamMinorScoreText,
         "CurrentHunTeamTotalMinorScore"=>s.CurrentHunTeamTotalMinorScore,"CurrentSurTeamTotalMinorScore"=>s.CurrentSurTeamTotalMinorScore,_=>null};}
       public string GetLocalizedText(string key,string fallback)=>AppLocale.Key(key,fallback);
-      public string GetGameProgressText(JsonElement config)=>owner.ProgressName(owner.game.GameProgress);
-      public string GetMapNameText(JsonElement config)=>owner.game.PickedMap is {} m?MapNames[(int)m]:"";
-      public FrontedScoreCell? ResolveScore(string teamType,string cellId)=>owner.ResolveFrontedScore(teamType,cellId);
-      public IReadOnlyList<FrontedImage> ResolveTalent(string kind,int playerIndex)=>owner.ResolveFrontedTalent(kind,playerIndex);
-      public FrontedMapDisplay? ResolveMap(string key){if(!owner.game.MapV2Dictionary.TryGetValue(key,out var map))return null;return new(map.MapName is {} m?MapNames[(int)m]:key,map.OperationTeam?.Name,map.IsCampVisible?map.OperationTeam?.Camp?.ToString():null,Image(map.ImageSource),map.IsVisuallyBanned,map.IsBreathing);}
+      public string GetGameProgressText(JsonElement config)=>owner.ProgressName((preview?.Game??owner.game).GameProgress);
+      public string GetMapNameText(JsonElement config)=>(preview?.Game??owner.game).PickedMap is {} m?MapNames[(int)m]:"";
+      public FrontedScoreCell? ResolveScore(string teamType,string cellId)=>owner.ResolveFrontedScore(teamType,cellId,preview?.Game);
+      public IReadOnlyList<FrontedImage> ResolveTalent(string kind,int playerIndex)=>owner.ResolveFrontedTalent(kind,playerIndex,preview?.Game);
+      public FrontedMapDisplay? ResolveMap(string key){if(!(preview?.Game??owner.game).MapV2Dictionary.TryGetValue(key,out var map))return null;return new(map.MapName is {} m?MapNames[(int)m]:key,map.OperationTeam?.Name,map.IsCampVisible?map.OperationTeam?.Camp?.ToString():null,Image(map.ImageSource),map.IsVisuallyBanned,map.IsBreathing);}
     }
 }
 

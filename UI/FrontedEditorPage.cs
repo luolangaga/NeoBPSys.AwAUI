@@ -26,26 +26,50 @@ public sealed partial class MainView
  }
  string EditedLayoutPath(string key)=>ReadOverride(key)??LayoutFile(key);
  FrontedLayout LoadEditedLayout(string key,FrontedPackage? package=null)=>package is null?FrontedLayout.Load(EditedLayoutPath(key),isBo3.Value):ReadOverride(key,package.PackageId) is {} path?FrontedLayout.Load(path,isBo3.Value):package.OpenLayout(key,isBo3.Value);
+ sealed class DesignerContentHost : Component
+ {
+  readonly State<int> revision=new(0);
+  NativeFrontedEditor? current;
+  public void Set(NativeFrontedEditor editor){current=editor;revision.Value++;}
+  protected override Node Build(){_=revision.Value;return new Div{Style="width:100%;height:100%;display:flex;flex-direction:column;",Children=current is {} editor?[editor]:[]};}
+ }
+ Window? nativeDesignerWindow;
+ NativeFrontedEditor? nativeDesigner;
+ string? nativeDesignerScope;
  void OpenNativeLayoutEditor(string key)
  {
   try{
-   FrontedPackage? pkg=null;FrontedResourceResolver resources;
-   if(!string.IsNullOrWhiteSpace(packageDir.Value)){
-    pkg=EffectivePackageForKey(key,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);
-   }else resources=new(ResourceRoot);
-   var layout=LoadEditedLayout(key,pkg);
-   var window=new Window(new WindowOptions{Title="前台布局设计器 — "+layout.DisplayName(),Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true});
-   window.Content=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,Bindings,key,path=>{
-    SetOverride(key,pkg?.PackageId,path);InvalidateWebLayout();Report("已保存自定义布局："+path+"；重新打开前台窗口应用。");
-   },(path,edited)=>FrontedPackageExport.SaveNew(path,key,edited,pkg,EditedBehaviorPath(key,pkg)),()=>OpenBehaviorEditor(key,pkg));window.Show();
-  }catch(Exception e){Report("设计器启动失败："+e.Message);}
+   if(nativeDesignerWindow is {} existing&&nativeDesigner is {} current){existing.Show();current.RequestWindowSwitch(key,force:!string.Equals(nativeDesignerScope,packageDir.Value,StringComparison.Ordinal));return;}
+   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true});var host=new DesignerContentHost();window.Content=host;
+   void LoadEditor(string nextKey){
+    FrontedPackage? pkg=null;FrontedResourceResolver resources;
+    if(!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);
+    var layout=LoadEditedLayout(nextKey,pkg);
+    var choices=ActiveWindows().Select(entry=>(entry.Key,Title:WindowTypes.Any(w=>w.Key==entry.Key)?AppLocale.Key("Designer.Window."+entry.Key,entry.Title):entry.Title)).ToArray();
+    var editor=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,new FrontBindings(this,new DesignerPreviewState(AssetRoot)),nextKey,path=>{
+     SetOverride(nextKey,pkg?.PackageId,path);InvalidateWebLayout();Report("已保存自定义布局："+path+"。重新打开前台窗口应用。");
+    },(path,edited)=>FrontedPackageExport.SaveNew(path,nextKey,edited,pkg,EditedBehaviorPath(nextKey,pkg)),()=>OpenBehaviorEditor(nextKey,pkg),dark.Value,choices,LoadEditor,()=>dark.Value){Key="native-designer-"+nextKey+"-"+Guid.NewGuid().ToString("N")};
+    nativeDesignerScope=packageDir.Value;nativeDesigner=editor;window.Title="前台布局设计器 · "+layout.DisplayName();host.Set(editor);
+   }
+   LoadEditor(key);nativeDesignerWindow=window;window.Closed+=_=>{if(ReferenceEquals(nativeDesignerWindow,window)){nativeDesignerWindow=null;nativeDesigner=null;nativeDesignerScope=null;}};window.Show();
+  }catch(Exception e){Report("无法打开布局设计器："+e.Message);}
  }
- sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors):Component
+ sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors,bool darkMode=true,IReadOnlyList<(string Key,string Title)>? windowChoices=null,Action<string>? switchWindow=null,Func<bool>? themeProvider=null):Component
  {
   readonly State<int> update=new(0); readonly State<string> selection=new(""),status=new(""),query=new("");
-  readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"));
+  readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..8]+".json"));
   string x="",y="",w="",h="",customProperty="",customValue="",newName="",background="";
   bool initialized;
+  string? savedJson;
+  readonly State<string?> pendingWindow=new((string?)null);
+  bool IsDirty=>savedJson is not null&&!string.Equals(savedJson,document.Layout.Raw.GetRawText(),StringComparison.Ordinal);
+  public void RequestWindowSwitch(string target,bool force=false){if(switchWindow is null||(!force&&target==key))return;if(IsDirty){pendingWindow.Value=target;return;}TrySwitchWindow(target);}
+  void TrySwitchWindow(string target){try{pendingWindow.Value=null;switchWindow?.Invoke(target);}catch(Exception e){status.Value=e.Message;}}
+  Node WindowSelector(){var choices=windowChoices??new[]{(Key:key,Title:document.Layout.DisplayName())};int selected=Math.Max(0,Array.FindIndex(choices.ToArray(),item=>item.Key==key));var combo=new AwA.FluentUI.ComboBox(choices.Select(c=>c.Title).ToArray()){Id="DesignerWindowSelector",SelectedIndex=selected,Style="width:200px;"};combo.SelectedIndexChanged=i=>{combo.SelectedIndex=selected;if(i>=0&&i<choices.Count&&i!=selected)RequestWindowSwitch(choices[i].Key);};return combo;}
+  Node SwitchConfirmation(string target)=>new AwA.FluentUI.ContentDialog{IsOpen=true,IsOpenChanged=open=>{if(!open)pendingWindow.Value=null;},Width=460,IsLightDismissEnabled=false,Content=Column(new Text("尚未保存布局"){Style="font-size:20px;font-weight:600;"},Label("切换窗口前是否保存当前修改？"),Row(
+   new AwA.FluentUI.Button("保存并切换",_=>{try{Save();TrySwitchWindow(target);}catch(Exception e){status.Value=e.Message;}}){Id="DesignerSwitchSave"},
+   new AwA.FluentUI.Button("放弃修改",_=>TrySwitchWindow(target)){Id="DesignerSwitchDiscard"},
+   new AwA.FluentUI.Button("取消",_=>pendingWindow.Value=null){Id="DesignerSwitchCancel"}),Label(status.Value))};
   string windowWidth="",windowHeight="",windowLeft="",windowTop="",windowColor="",canvasWidth="",canvasHeight="";
   readonly State<int> windowStretch=new(1);
   readonly State<bool> windowTransparent=new(true),windowTopmost=new(false),showWindowOptions=new(false);
@@ -64,9 +88,15 @@ public sealed partial class MainView
    new AwA.FluentUI.Button("应用窗口设置",_=>ApplyWindowOptions()){Id="ApplyWindowOptions"},
    Row(FieldBox("画布宽度",canvasWidth,v=>canvasWidth=v,"96px"),FieldBox("画布高度",canvasHeight,v=>canvasHeight=v,"96px")),
    new AwA.FluentUI.Button("应用画布尺寸",_=>ApplyCanvasSize()){Id="ApplyCanvasSize"})};
-  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);if(Root is {} root)root.LayoutCompleted+=MeasureDesignerViewport;}
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);if(Root is {} root){ApplyEditorTheme(IsEditorDark);root.LayoutCompleted+=MeasureDesignerViewport;}}
   protected override void OnUnmount(){if(Root is {} root)root.LayoutCompleted-=MeasureDesignerViewport;}
-  static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#555;"};
+  static Node Label(string text)=>new Text(text){Style="font-size:12px;"};
+  bool IsEditorDark=>themeProvider?.Invoke()??darkMode;
+  bool? lastEditorTheme;
+  void ApplyEditorTheme(bool isDark){if(Root is not {} root||lastEditorTheme==isDark)return;lastEditorTheme=isDark;global::AwAUI.Themes.Fluent.FluentTheme.SetVariant(root,isDark?global::AwAUI.Themes.Fluent.FluentThemeVariant.Dark:global::AwAUI.Themes.Fluent.FluentThemeVariant.Light);}
+  string EditorSurface=>IsEditorDark?"#292929":"#f9f9f9";
+  string EditorText=>IsEditorDark?"#f2f2f2":"#161616";
+  string EditorCard=>IsEditorDark?"#3b3b3b":"#eeeeee";
   static Node Button(string text,Action click)=>new AwA.FluentUI.Button(text,_=>click());
   static Node FieldBox(string label,string value,Action<string> changed,string width="100%",string? id=null){var box=new FrontedInputField{TargetId=id,Value=value,InputStyle="height:29px;width:"+width+";font-size:12px;",Changed=changed};return new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),box]};}
   static Div Column(params Node[] children)=>new(){Style="display:flex;flex-direction:column;gap:7px;",Children=[..children]};
@@ -76,17 +106,20 @@ public sealed partial class MainView
   double Number(string value){if(!value.TrimStart().StartsWith("="))return double.Parse(value,CultureInfo.InvariantCulture);var current=document.Layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);var l=document.Layout;if(!FrontedNumericExpressionEvaluator.TryEvaluate(value,key=>key.ToLowerInvariant() switch{"x" or "left"=>(true,current?.X??0),"y" or "top"=>(true,current?.Y??0),"width"=>(true,current?.Width??40),"height"=>(true,current?.Height??24),"canvas.width"=>(true,l.CanvasWidth),"canvas.height"=>(true,l.CanvasHeight),_=>(false,0)},out var result,out var error))throw new InvalidDataException(error);return result;}
   void Save(){
    var p=Path.GetFullPath(savePath.Value);if(!string.Equals(Path.GetExtension(p),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("请使用 .json 文件。");
-   Directory.CreateDirectory(Path.GetDirectoryName(p)!);document.SaveNew(p);saved(p);status.Value="已保存新文件："+p;
+   Directory.CreateDirectory(Path.GetDirectoryName(p)!);document.SaveNew(p);saved(p);savedJson=document.Layout.Raw.GetRawText();status.Value="已保存新文件："+p;
    // Subsequent edits get a new filename; never overwrite upstream/another edited file.
    savePath.Value=Path.Combine(Path.GetDirectoryName(p)!,Path.GetFileNameWithoutExtension(p)+"-next.json");
   }
 
   protected override Node Build(){
-   _=update.Value;_=selectionTick.Value;var layout=document.Layout;
-   if(!initialized){initialized=true;SyncWindowOptions();selection.Value=layout.Controls.FirstOrDefault()?.Name??"";if(selection.Value.Length>0)selectedNames.Add(selection.Value);var first=layout.Controls.FirstOrDefault();if(first!=null){x=first.X.ToString(CultureInfo.InvariantCulture);y=first.Y.ToString(CultureInfo.InvariantCulture);w=first.Width?.ToString(CultureInfo.InvariantCulture)??"";h=first.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=first.Name+"_Copy";}background=layout.BackgroundImage??"";}
+   _=update.Value;_=selectionTick.Value;var mode=IsEditorDark;if(lastEditorTheme!=mode)Root?.RequestAfterLayout(()=>ApplyEditorTheme(mode));var layout=document.Layout;var pending=pendingWindow.Value;
+   if(!initialized){initialized=true;savedJson=layout.Raw.GetRawText();SyncWindowOptions();selection.Value="";background=layout.BackgroundImage??"";}
    var c=layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);
-   var controls=layout.Controls.Where(c=>string.IsNullOrWhiteSpace(query.Value)||c.Name.Contains(query.Value,StringComparison.OrdinalIgnoreCase)||c.Type.Contains(query.Value,StringComparison.OrdinalIgnoreCase)).Select(c=>new Div{Style="padding:6px;border-radius:4px;background:"+(selectedNames.Contains(c.Name)?"#cfe5ff":"#f5f6f7")+";cursor:pointer;",OnPointerDown=e=>{SetSelection(c.Name,e.Modifiers.HasFlag(KeyModifiers.Control));e.StopPropagation();},Children=[Label(c.Name+" · "+c.Type)]});
-   var left=TourTarget(Column(Label("控件树"),FieldBox("搜索",query.Value,s=>query.Value=s),new Div{Style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;",Children=[..controls],Id="LayerPanelScrollViewer"}),"LayerPanelHostGrid");
+   var controls=layout.Controls.Where(c=>string.IsNullOrWhiteSpace(query.Value)||c.Name.Contains(query.Value,StringComparison.OrdinalIgnoreCase)||c.Type.Contains(query.Value,StringComparison.OrdinalIgnoreCase)).GroupBy(c=>c.ZIndex).OrderByDescending(g=>g.Key).Select(group=>(Node)new Div{Style="padding:6px;background:"+EditorCard+";border-radius:4px;display:flex;flex-direction:column;gap:3px;",Children=[
+    Row(new Text($"层级 {group.Key}"){Style="font-weight:600;font-size:13px;flex:1;"},Label($"{group.Count()} 个控件")),
+    ..group.Select(c=>(Node)new Div{Key=c.Name,Style="padding:7px;border-radius:4px;background:"+(selectedNames.Contains(c.Name)?(IsEditorDark?"#244c65":"#cfe5ff"):(IsEditorDark?"#464646":"#fafafa"))+";cursor:pointer;flex-direction:column;gap:3px;",OnPointerDown=e=>{SetSelection(c.Name,e.Modifiers.HasFlag(KeyModifiers.Control));e.StopPropagation();},Children=[new Text(c.Name){Style="font-weight:600;font-size:14px;"},Row(new Text(c.Type){Style="font-size:12px;flex:1;"},Label("Z "+c.ZIndex))]})
+   ]});
+   var left=TourTarget(new Div{Style="display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow:hidden;",Children=[new Text("控件列表"){Style="font-size:18px;font-weight:600;"},FieldBox("按名称或类型筛选",query.Value,s=>query.Value=s),new Div{Style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;",Children=[..controls],Id="LayerPanelScrollViewer"}]},"LayerPanelHostGrid");
    var scale=EffectiveScale(layout);var paneW=layout.CanvasWidth*scale;var paneH=layout.CanvasHeight*scale;
    var preview=new FrontedCanvas{Key="preview-"+update.Value+"-"+scale,Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=paneW,InitialHeight=paneH,TrackWindowSize=false,DesignerPreviewRefs=previewRefs};
    var items=new List<Node>{Label("属性编辑"),Label(c?.Name??"未选择控件"),Row(FieldBox("X",x,s=>x=s,"90px"),FieldBox("Y",y,s=>y=s,"90px")),Row(FieldBox("宽度",w,s=>w=s,"90px"),FieldBox("高度",h,s=>h=s,"90px")),
@@ -97,10 +130,10 @@ public sealed partial class MainView
     FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
    if(c!=null)items.Insert(2,BindingTools(c));
    var center=BuildAdvancedSurface(layout,preview,paneW,paneH,scale,c);
-   return new Div{Style="padding:14px;gap:9px;background:#edf1f5;display:flex;flex-direction:column;width:100%;height:100%;",Children=[
-    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();SyncWindowOptions();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();SyncWindowOptions();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
-    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:10px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(Row(new AwA.FluentUI.Button("控件属性",_=>showWindowOptions.Value=false){Id="ShowControlProperties"},new AwA.FluentUI.Button("窗口 / 画布",_=>showWindowOptions.Value=true){Id="ShowWindowProperties"}),showWindowOptions.Value?WindowOptionsEditor():Column(items.ToArray()))]}]},
-    Label(status.Value)]};
+   return new Div{Style="padding:10px;gap:6px;background:"+(IsEditorDark?"#202020":"#f3f3f3")+";color:"+EditorText+";display:flex;flex-direction:column;width:100%;height:100%;",Children=[
+    Row(new Text("前台编辑器"){Style="font-size:15px;font-weight:600;"},WindowSelector(),Button("撤销",()=>Attempt(()=>{document.Undo();SyncWindowOptions();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();SyncWindowOptions();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
+    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:"+EditorSurface+";border-radius:4px;width:270px;min-height:0;display:flex;flex-direction:column;padding:10px;",Children=[left]},new Div{Style="background:"+EditorSurface+";border-radius:4px;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:5px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:"+EditorSurface+";border-radius:4px;width:365px;min-height:0;padding:10px;overflow:auto;",Children=[Column(Row(new AwA.FluentUI.Button("控件属性",_=>showWindowOptions.Value=false){Id="ShowControlProperties"},new AwA.FluentUI.Button("窗口 / 画布",_=>showWindowOptions.Value=true){Id="ShowWindowProperties"}),showWindowOptions.Value?WindowOptionsEditor():c is null?Column(new Text("选中控件"){Style="font-size:18px;font-weight:600;"},Label("未选中控件"),new Text("属性"){Style="font-size:16px;font-weight:600;"},new Div{Style="min-height:120px;align-items:center;justify-content:center;",Children=[Label("未选中控件")]}):Column(items.ToArray()))]}]},
+    Label(status.Value),..(pending is {} next?new Node[]{SwitchConfirmation(next)}:Array.Empty<Node>())]};
   }
  }
 }
