@@ -39,7 +39,7 @@ public sealed partial class MainView
             Header=AppLocale.Text(title),Content=content(),IsExpanded=open.Value,IsExpandedChanged=v=>open.Value=v,Padding=10,Style="margin:10px 0 0 0;"};
         Node Column(params Node[] children)=>new F.ScrollViewer(DataStack(children)){VerticalScrollBarVisibility=F.ScrollBarVisibility.Auto,Style="min-height:0;max-height:100%;"};
         var management=DataCard(DataStack(Tx("管理入口","title"),new F.WrapPanel(
-            Btn("前台管理",()=>OpenClassicPage("前台管理",FrontPage)),TourTarget(Btn("设置",()=>OpenClassicPage("设置",SettingsPage)),"ClassicSettingsPage"),Btn("SmartBP",()=>OpenClassicPage("SmartBP",SmartBpPage)),Btn("队员信息",()=>OpenClassicPage("队员信息",TeamPage)),
+            Btn("前台管理",()=>OpenClassicPage("前台管理",FrontPage)),Btn("扩展",()=>OpenClassicPage("扩展",ExtensionsPage)),TourTarget(Btn("设置",()=>OpenClassicPage("设置",SettingsPage)),"ClassicSettingsPage"),Btn("SmartBP",()=>OpenClassicPage("SmartBP",SmartBpPage)),Btn("队员信息",()=>OpenClassicPage("队员信息",TeamPage)),
             TourTarget(Btn(isPrimary?"下次启动现代后台":"切换现代后台",()=>ClassicSwitchToModern(isPrimary)),"ClassicSwitchModern")){Spacing=8,Style="margin-top:10px;"}));
         var center=Column(ClassicBanCards(Camp.Hun),ClassicBanCards(Camp.Sur),ClassicPickCard());
         var left=Column(management,MapPage(),Expand("禁用数量控制",classicBanExpanded,ClassicBanCount));

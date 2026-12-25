@@ -30,7 +30,7 @@ public sealed partial class MainView
     Func<Task>? webBootstrapCommitBarrier; // used only by the explicitly isolated layout reload acceptance fixture
     Node WebStreamingCard()
     {
-        _=webUiRevision.Value;
+        if(!extensionWebRenderer.Value)return Card("Web Renderer", Tx("扩展已关闭"), Btn("管理扩展",()=>Go("extensions"))); _=webUiRevision.Value;
         bool busy=webBusy.Value;
         var active=webStream is {IsRunning:true};
         var controls=new List<Node>{Tx("使用原版网页渲染器，地址仅在本机开放，可作为 OBS 浏览器源。","subtitle"),
@@ -55,7 +55,7 @@ public sealed partial class MainView
     }
     async Task StartWebStream()
     {
-        if(webBusy.Value||webStopping||webStream?.IsRunning==true)return;
+        if(!extensionWebRenderer.Peek()||webBusy.Value||webStopping||webStream?.IsRunning==true)return;
         if(!int.TryParse(webPort.Value,out var port)||port is <1 or >65535){webStatus.Value="端口须为 1–65535";return;}
         webBusy.Value=true;webUiRevision.Value++;
         using var startToken=new CancellationTokenSource();

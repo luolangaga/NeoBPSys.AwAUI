@@ -47,14 +47,14 @@ public sealed partial class MainView
         frontTabPages??=[new(this,0),new(this,1),new(this,2)];
         frontTabFrame??=new AwA.FluentUI.Frame(frontTabPages[Math.Clamp(frontManageTab.Value,0,2)]){IsNavigationStackEnabled=false};
         return Box("front-tab-host",TourTarget(new AwA.FluentUI.NavigationView{
-            MenuItems=frontTabs,PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Top,IsPaneOpen=false,
+            MenuItems=extensionWebRenderer.Value?frontTabs:frontTabs.Take(2).ToArray(),PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Top,IsPaneOpen=false,
             IsPaneToggleButtonVisible=false,IsBackButtonVisible=false,IsSettingsVisible=false,
             SelectedItem=frontTabs[Math.Clamp(frontManageTab.Value,0,2)],SelectionChanged=item=>{if(item.Tag is int target)GoFrontTab(target);},
             Content=frontTabFrame,Style="width:100%;flex:1;min-height:0;min-width:0;"
         },"FrontManageTabs"));
     }
     void GoFrontTab(int target,bool animate=true){
-        if(target<0||target>2||target==frontManageTab.Peek())return;
+        if(target<0||target>2||(target==2&&!extensionWebRenderer.Peek())||target==frontManageTab.Peek())return;
         var old=frontManageTab.Peek();
         if(frontTabFrame is {} frame&&frontTabPages is {} pages)
             frame.Navigate(pages[target],animate&&pageAnimations.Peek()&&!tourSpotlightOpen.Peek()?target>old?AwA.FluentUI.NavigationTransition.SlideLeft:AwA.FluentUI.NavigationTransition.SlideRight:AwA.FluentUI.NavigationTransition.Suppress);

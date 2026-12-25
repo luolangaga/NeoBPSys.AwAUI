@@ -40,6 +40,10 @@ public partial class Settings : ObservableObjectBase
     /// </summary>
     public bool IsClassicMode { get; set; } = false;
     public bool ShowSmartBpAutoFillOnGameData { get; set; } = false;
+    public bool ExtensionWebRendererEnabled { get; set; } = true;
+    public bool ExtensionTeamJsonMakerEnabled { get; set; } = true;
+    public bool ExtensionGameStopwatchEnabled { get; set; } = true;
+    public bool ExtensionMotionStudioEnabled { get; set; } = true;
 
     /// <summary>
     /// 是否将 <c>.bpui</c> 布局包文件关联到本应用。
