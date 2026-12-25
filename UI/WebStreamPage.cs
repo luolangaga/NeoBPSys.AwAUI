@@ -1,0 +1,196 @@
+using AwAUI;
+using AwAUI.UI;
+using AwAUI.Platform;
+using NeoBPSys.AwAUI.Frontend;
+using NeoBPSys.WebStream;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Security.Cryptography;
+using neo_bpsys_wpf.Core;
+
+namespace NeoBPSys.AwAUI;
+public sealed partial class MainView
+{
+    WebStreamClient? webStream;
+    readonly State<string> webStatus=new("未启动"), webPort=new("19527");
+    readonly State<bool> webBusy=new(false);
+    readonly List<(string Id,FrontedLayout Layout)> webLayouts=[];
+    readonly Dictionary<string,(long Stamp,long Length,JsonObject Asset)> webImageCache=new(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim webSend=new(1);
+    long webGeneration,webSequence;
+    string webMode="";
+    JsonObject? webLastValues;
+    bool webQueued;
+    Node WebStreamingCard()=>Card("Web Renderer 网页直播源",Tx("复用原版网页渲染器，启动后将网址用于本机浏览器或 OBS 浏览器源。","subtitle"),
+      Row(Field(webPort.Value,t=>webPort.Value=t,"width:120px;"),Btn(webBusy.Value?"处理中…":"启动",()=>_ = StartWebStream()),Btn("停止",()=>_ = StopWebStream()),Btn("打开网页",()=>{if(webStream?.BrowserAddress is {} url)_=Platform.Launcher.LaunchUriAsync(url);})),
+      Tx(webStatus.Value,"subtitle"),
+      webStream?.BrowserAddress is {} address?Box("column",webLayouts.Select(w=>Row(Tx(w.Layout.DisplayName()),Btn("打开",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri(address,"render/"+EncodeWebWindow(w.Id)))))).ToArray()):Box("column"));
+    static string EncodeWebWindow(string id)=>Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(id)).TrimEnd('=').Replace('+','-').Replace('/','_');
+    string WebHostPath()
+    {
+        foreach(var folder in new[]{Path.Combine(AppContext.BaseDirectory,"WebRenderer"),Path.Combine(AppContext.BaseDirectory,"Plugins","WebRenderer"),AppContext.BaseDirectory})
+            if(File.Exists(Path.Combine(folder,"NeoBPSys.WebStream.exe")))return Path.Combine(folder,"NeoBPSys.WebStream.exe");
+        for(var d=new DirectoryInfo(AppContext.BaseDirectory);d is not null;d=d.Parent)
+        {
+            var candidate=Path.Combine(d.FullName,"Plugins","WebRenderer","artifacts","publish","NeoBPSys.WebStream.exe");
+            if(File.Exists(candidate))return candidate;
+        }
+        throw new FileNotFoundException("WebRenderer 尚未打包");
+    }
+    async Task StartWebStream()
+    {
+        if(webBusy.Value||webStream?.IsRunning==true)return;
+        if(!int.TryParse(webPort.Value,out var port)||port is <1 or >65535){webStatus.Value="端口须为 1–65535";return;}
+        webBusy.Value=true;
+        try
+        {
+            var stream=new WebStreamClient();
+            webStream=stream;
+            await stream.StartAsync(WebHostPath(),port);
+            await PublishWebSnapshot(true);
+            frontChanged+=OnWebFrontChanged;
+            webStatus.Value=stream.BrowserAddress?.ToString()??"已启动";
+            Refresh();
+        }
+        catch(Exception ex){await StopWebStream();webStatus.Value="启动失败："+ex.Message;}
+        finally{webBusy.Value=false;}
+    }
+    async Task StopWebStream()
+    {
+        frontChanged-=OnWebFrontChanged;
+        var stream=webStream;webStream=null;
+        if(stream is not null){await webSend.WaitAsync();try{await stream.DisposeAsync();}finally{webSend.Release();}}
+        webLayouts.Clear();webImageCache.Clear();webLastValues=null;webMode="";
+        webStatus.Value="已停止";
+    }
+    void OnWebFrontChanged()
+    {
+        if(webStream?.IsRunning!=true||webQueued)return;
+        webQueued=true;
+        Root?.Host?.Dispatcher?.Post(async ()=>{webQueued=false;try{await PublishWebSnapshot(false);}catch(Exception ex){webStatus.Value="同步失败："+ex.Message;}});
+    }
+    async Task PublishWebSnapshot(bool force)
+    {
+        var stream=webStream;if(stream?.IsRunning!=true)return;
+        await webSend.WaitAsync();
+        try
+        {
+            if(webStream!=stream)return;
+            string mode=$"{packageDir.Value}|{isBo3.Value}|{locale.Value}";
+            if(force||mode!=webMode)
+            {
+                var package=string.IsNullOrWhiteSpace(packageDir.Value)?null:FrontedPackage.LoadDirectory(packageDir.Value);
+                var resolver=package is null?new FrontedResourceResolver(ResourceRoot):package.CreateResourceResolver(ResourceRoot);
+                var specs=new List<WebSnapshotBuilder.Window>();webLayouts.Clear();
+                var keys=package is null?WindowTypes.Select(w=>w.Key):package.Windows.Select(w=>w.Window);
+                foreach(var key in keys)
+                {
+                    var layout=package is null?FrontedLayout.Load(LayoutFile(key),isBo3.Value):package.OpenLayout(key,isBo3.Value);
+                    webLayouts.Add((key,layout));
+                    var raw=JsonNode.Parse(layout.Raw.GetRawText())!.AsObject();
+                    // Explicit BO3 projection makes the browser match the native effective layout.
+                    if(isBo3.Value&&layout.EffectiveLayout.ValueKind==JsonValueKind.Object)
+                    {
+                        raw["ControlLayout"]=JsonNode.Parse(layout.EffectiveLayout.GetRawText());
+                        raw["CanvasSettings"]!["BackgroundImage"]=layout.BackgroundImage;
+                        raw["CanvasSettings"]!["EnableBoModeStates"]=false;
+                    }
+                    JsonObject? behavior=null;
+                    var behaviorFile=Path.Combine(ResourceRoot,"FrontedBehaviors",key+".behaviors.json");
+                    if(key.IndexOfAny(Path.GetInvalidFileNameChars())<0&&File.Exists(behaviorFile))behavior=JsonNode.Parse(File.ReadAllText(behaviorFile)) as JsonObject;
+                    specs.Add(new(key,layout.DisplayName(locale.Value.Replace('-','_')),raw,behavior));
+                }
+                var roots=package is null?new[]{AssetRoot}:new[]{AssetRoot,package.Root};
+                var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
+                webSequence=0;webLastValues=null;
+                await stream.SendAsync("bootstrap.replace",boot);
+                webMode=mode;
+            }
+            var values=new JsonObject();
+            foreach(var (key,layout) in webLayouts)
+            foreach(var control in layout.Controls)
+            {
+                foreach(var path in FindWebBindings(control.Raw))
+                    if(!values.ContainsKey(path))values[path]=WebValue(Bindings.Resolve(path));
+                var id="control:"+key+":"+control.Name;
+                var raw=control.Raw;
+                switch(control.Type)
+                {
+                    case "LocalizedText": values[id]=ResolvedWebValue("localizedControl",new JsonObject{["ControlId"]=id,["DisplayText"]=FrontedText.Resolve(raw,Bindings)});break;
+                    case "MapNameText": values[id]=ResolvedWebValue("mapName",new JsonObject{["ControlId"]=id,["DisplayText"]=Bindings.GetMapNameText(raw)});break;
+                    case "GameProgressText":
+                        var text=Bindings.GetGameProgressText(raw);int progress=(int)game.GameProgress;bool overtime=progress>=10||(isBo3.Value&&progress>=6);int number=overtime?(isBo3.Value?3:5):progress/2+1;bool first=progress%2==0;bool cjk=locale.Value!="en-US";string gameText=progress<0?text:(cjk?$"第{number}局"+(overtime?"加赛":""):$"Game {number}"+(overtime?" OT":""));string halfText=progress<0?"":cjk?(first?"上半场":"下半场"):(first?"First half":"Second half");
+                        values[id]=ResolvedWebValue("gameProgressDisplay",new JsonObject{["IsValid"]=true,["IsFree"]=(int)game.GameProgress<0,["FullText"]=text,["GameText"]=gameText,["HalfText"]=halfText,["GameNumber"]=number,["IsOvertime"]=overtime,["Half"]=first?"FirstHalf":"SecondHalf",["IsCjkCulture"]=cjk});break;
+                    case "MapV2Display":
+                        var mapKey=raw.Str("MapKey")??"";
+                        if(Bindings.ResolveMap(mapKey) is {} map)
+                            values[id]=ResolvedWebValue("mapV2Display",new JsonObject{["MapKey"]=mapKey,["MapDisplayName"]=map.MapName,["CampDisplayName"]=map.CampName??"",["TeamName"]=map.TeamName??"",["MapImage"]=WebAsset(map.Image),["IsBanned"]=map.IsBanned,["IsPicked"]=map.IsPicking,["IsCampVisible"]=!string.IsNullOrEmpty(map.CampName),["CampKey"]=map.CampName});
+                        break;
+                }
+            }
+            bool full=webLastValues is null;var changed=full?values:new JsonObject();
+            if(!full)foreach(var pair in values)if(!JsonNode.DeepEquals(webLastValues![pair.Key],pair.Value))changed[pair.Key]=pair.Value?.DeepClone();
+            if(full||changed.Count>0)
+            {
+                await stream.SendAsync(full?"runtime.snapshot":"runtime.bindingPatch",new JsonObject{["SchemaVersion"]=2,["Generation"]=webGeneration,["Sequence"]=++webSequence,["LocalizationRevision"]=webGeneration,["Values"]=changed.DeepClone()});
+                webLastValues=values;
+            }
+        }
+        finally{webSend.Release();}
+    }
+    static string? ResolveWebResource(string reference,FrontedResourceResolver resolver)
+    {
+        var plain=reference.Split('#')[0];
+        if(plain.StartsWith("pack://application:,,,/Assets/Fonts/",StringComparison.OrdinalIgnoreCase))
+        {
+            var family=reference.Split('#').Last();
+            var path=Directory.Exists(Path.Combine(AssetRoot,"Fonts"))?Directory.EnumerateFiles(Path.Combine(AssetRoot,"Fonts")).FirstOrDefault(x=>Path.GetFileNameWithoutExtension(x).Replace(" ","").Contains(family.Replace(" ",""),StringComparison.OrdinalIgnoreCase)):null;
+            return path;
+        }
+        return resolver.Resolve(plain);
+    }
+    static IEnumerable<string> FindWebBindings(JsonElement item)
+    {
+        if(item.ValueKind==JsonValueKind.Object)foreach(var p in item.EnumerateObject()){
+            if((p.Name.EndsWith("BindingPath",StringComparison.Ordinal)||p.Name=="Path")&&p.Value.ValueKind==JsonValueKind.String&&p.Value.GetString() is {Length:>0} path)yield return path;
+            else foreach(var nested in FindWebBindings(p.Value))yield return nested;
+        } else if(item.ValueKind==JsonValueKind.Array)foreach(var node in item.EnumerateArray())foreach(var nested in FindWebBindings(node))yield return nested;
+    }
+    static JsonObject ResolvedWebValue(string kind,JsonNode? value)=>new(){["Kind"]=kind,["State"]=value is null?"null":"resolved",["Value"]=value};
+    JsonObject WebValue(object? value)
+    {
+        if(value is FrontedImage image){var asset=WebAsset(image);return asset is null?ResolvedWebValue("null",null):new JsonObject{["Kind"]="asset",["State"]="resolved",["Asset"]=asset};}
+        return value switch{null=>ResolvedWebValue("null",null),string s=>ResolvedWebValue("string",JsonValue.Create(s)),bool b=>ResolvedWebValue("boolean",JsonValue.Create(b)),int i=>ResolvedWebValue("number",JsonValue.Create(i)),long i=>ResolvedWebValue("number",JsonValue.Create(i)),float f when float.IsFinite(f)=>ResolvedWebValue("number",JsonValue.Create(f)),double d when double.IsFinite(d)=>ResolvedWebValue("number",JsonValue.Create(d)),Enum e=>ResolvedWebValue("enum",JsonValue.Create(e.ToString())),_=>ResolvedWebValue("null",null)};
+    }
+    JsonObject? WebAsset(FrontedImage? image)
+    {
+        if(image is null||string.IsNullOrWhiteSpace(image.FilePath))return null;
+        if(image.Grayscale||!string.IsNullOrWhiteSpace(image.OverlayPath))
+        {
+            var item=WebAsset(new FrontedImage(image.FilePath));
+            if(item is null)return null;
+            item["Grayscale"]=image.Grayscale;
+            if(!string.IsNullOrWhiteSpace(image.OverlayPath)&&WebAsset(new FrontedImage(image.OverlayPath)) is {} overlay)
+            {
+                item["OverlayUrl"]=overlay["Url"]?.DeepClone();
+                item["Revision"]=item["Revision"]!.GetValue<string>()+":"+overlay["Revision"]!.GetValue<string>();
+            }
+            return item;
+        }
+        try{
+            var path=Path.GetFullPath(image.FilePath);
+            var roots=new[]{ResourceRoot,AssetRoot,AppConstants.AppDataPath,AppConstants.AppOutputPath,packageDir.Value}.Where(x=>!string.IsNullOrEmpty(x)).Select(x=>Path.TrimEndingDirectorySeparator(Path.GetFullPath(x))+Path.DirectorySeparatorChar);
+            if(!roots.Any(x=>path.StartsWith(x,StringComparison.OrdinalIgnoreCase))||!File.Exists(path))return null;
+            var info=new FileInfo(path);if(info.Length<=0||info.Length>8*1024*1024||(info.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+            for(var dir=info.Directory;dir is not null;dir=dir.Parent)if((dir.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+            long stamp=info.LastWriteTimeUtc.Ticks;
+            if(webImageCache.TryGetValue(path,out var cached)&&cached.Stamp==stamp&&cached.Length==info.Length)return (JsonObject)cached.Asset.DeepClone();
+            string? mime=Path.GetExtension(path).ToLowerInvariant() switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".gif"=>"image/gif",".webp"=>"image/webp",".bmp"=>"image/bmp",_=>null};
+            if(mime is null)return null;
+            var bytes=File.ReadAllBytes(path);var token=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            var asset=new JsonObject{["Kind"]="image",["SourceKind"]="local",["Token"]=token,["Url"]="data:"+mime+";base64,"+Convert.ToBase64String(bytes),["ContentType"]=mime,["Revision"]=token};
+            if(webImageCache.Count>=128)webImageCache.Clear();webImageCache[path]=(stamp,info.Length,asset);
+            return (JsonObject)asset.DeepClone();
+        }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
+    }
+}

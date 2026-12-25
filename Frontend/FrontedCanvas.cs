@@ -1,0 +1,303 @@
+// Native AwAUI rendering counterpart for the GPL V3 frontend layouts.
+using AwAUI;
+using AwAUI.Platform;
+using AwAUI.UI;
+using AwAUI.Text;
+using System.Globalization;
+using System.Text.Json;
+namespace NeoBPSys.AwAUI.Frontend;
+public static class FrontedWindowHost
+{
+ public static Window Open(string layoutPath,string resourceRoot,IFrontedBindingSource bindings,bool isBo3=false)
+  =>Open(FrontedLayout.Load(layoutPath,isBo3),new FrontedResourceResolver(resourceRoot),bindings);
+ public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true)
+ {
+  ArgumentNullException.ThrowIfNull(layout);ArgumentNullException.ThrowIfNull(resources);ArgumentNullException.ThrowIfNull(bindings);
+  // The original front-end is an undecorated capture window when per-pixel transparency is requested.
+  var o=new WindowOptions{ Title=layout.DisplayName(),Size=new Size((float)layout.WindowWidth,(float)layout.WindowHeight),
+   Topmost=layout.Topmost,Resizable=true,CanActivate=activate,ShowInTaskbar=true,ShowActivated=activate,
+   Decorations=layout.AllowsTransparency?WindowDecorations.None:WindowDecorations.ExtendClientArea,
+   TransparentBackground=layout.AllowsTransparency,StartupLocation=WindowStartupLocation.CenterScreen };
+  if(layout.WindowSettings.OptNum("WindowLeft") is double x&&layout.WindowSettings.OptNum("WindowTop") is double y)
+  { o.Position=new Point((float)x,(float)y);o.StartupLocation=WindowStartupLocation.Manual; }
+  var w=new Window(o);
+  w.Content=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight};
+  w.Show();return w;
+ }
+}
+public sealed class FrontedCanvas : Component
+{
+ public required FrontedLayout Layout {get;set;}
+ public required FrontedResourceResolver Resources {get;set;}
+ public required IFrontedBindingSource Bindings {get;set;}
+ public double InitialWidth{get;set;}
+ public double InitialHeight{get;set;}
+ public Action<string>? UnsupportedControl {get;set;}
+ public Action<string>? OnError {get;set;}
+ public bool TrackWindowSize {get;set;}=true;
+ readonly State<int> revision=new(0);
+ readonly State<double> width=new(0),height=new(0);
+ readonly Dictionary<string,ImageSource> imageSources=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> unsupported=new(StringComparer.Ordinal);
+ bool mounted;
+ int queued;
+ protected override void OnMount()
+ {
+  mounted=true;
+  if(TrackWindowSize && Root is {} root)root.LayoutCompleted+=OnLayout;
+  Bindings.Changed+=Changed;
+  RegisterFonts();
+  Changed();
+ }
+ protected override void OnUnmount()
+ {
+  mounted=false;Bindings.Changed-=Changed;
+  if(Root is {} root)root.LayoutCompleted-=OnLayout;
+  imageSources.Clear();tints.Clear();
+ }
+ void OnLayout(UIRoot root)
+ {
+  if(root.Host is not {} host)return;
+  var s=host.Window.ClientSize;if(s.Width<=0||s.Height<=0)return;
+  if(Math.Abs(s.Width-width.Peek())>.05||Math.Abs(s.Height-height.Peek())>.05)
+    Reactive.Batch(()=>{width.Value=s.Width;height.Value=s.Height;});
+ }
+ void Changed()
+ {
+  // All callbacks are posted onto the owning UI loop; burst updates collapse to one rebuild.
+  if(!mounted||Root?.Host?.Dispatcher is not {} dispatcher||Interlocked.Exchange(ref queued,1)!=0)return;
+  try{dispatcher.Post(()=>{Interlocked.Exchange(ref queued,0);if(mounted)revision.Value++;});}catch{Interlocked.Exchange(ref queued,0);}
+ }
+ void RegisterFonts()
+ {
+  if(Root?.TextEngine?.Fonts is not {} fonts)return;
+  // Resource root is the app's original Resources directory; local assets stay in the reference tree.
+  var fontDir=Path.Combine(Path.GetDirectoryName(Resources.ResourceRoot)??Resources.ResourceRoot,"Assets","Fonts");
+  if(!Directory.Exists(fontDir))return;
+  foreach(var f in Directory.EnumerateFiles(fontDir,"*.ttf").Take(64))
+  try{fonts.Register(FontSource.FromFile(f));}catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException){OnError?.Invoke("Font: "+Path.GetFileName(f));}
+ }
+ protected override Node Build()
+ {
+  _=revision.Value;
+  double w=width.Value>0?width.Value:InitialWidth>0?InitialWidth:Layout.WindowWidth;
+  double h=height.Value>0?height.Value:InitialHeight>0?InitialHeight:Layout.WindowHeight;
+  var v=FrontedViewport.Fit(Layout,w,h);
+  var nodes=new List<Node>();
+  if(Resources.Resolve(Layout.BackgroundImage) is string bg)
+   nodes.Add(ImageNode(bg,Layout.CanvasWidth*v.ScaleX,Layout.CanvasHeight*v.ScaleY,"Fill",Pos(v.OriginX,v.OriginY,Layout.CanvasWidth*v.ScaleX,Layout.CanvasHeight*v.ScaleY),"background",false));
+  int ordinal=1;
+  foreach(var c in Layout.Controls.Where(c=>c.Visible))
+  {
+   var node=Control(c,v,ordinal++);
+   if(node!=null)nodes.Add(node);
+  }
+  return new Div{Style=F($"position:relative;width:{w}px;height:{h}px;overflow:hidden;background-color:{FrontedText.Color(Layout.BackgroundColor)};"),Children=[..nodes]};
+ }
+ static string F(FormattableString f)=>f.ToString(CultureInfo.InvariantCulture);
+ static string Pos(double x,double y,double? w,double? h)=>F($"position:absolute;left:{x}px;top:{y}px;")+(w.HasValue?F($"width:{Math.Max(0,w.Value)}px;"):"")+(h.HasValue?F($"height:{Math.Max(0,h.Value)}px;"):"");
+ static string SafeFont(string? font)
+ {
+  if(string.IsNullOrWhiteSpace(font))return "sans-serif";
+  var s=font[(font.LastIndexOf('#')+1)..].Trim();
+  if(s.Length==0||s.Length>150||s.Any(c=>c is '\'' or '"' or ';' or '{' or '}' or '\n' or '\r' or '\\'))return "sans-serif";
+  return "'"+s+"',sans-serif";
+ }
+ static string Alignment(string? alignment)=>alignment switch{"Right"=>"flex-end","Bottom"=>"flex-end","Center"=>"center","Stretch"=>"stretch",_=>"flex-start"};
+ static string TextAlign(string? a)=>a switch{"Right"=>"right","Center"=>"center","Justify"=>"justify",_=>"left"};
+ static string Fit(string? stretch)=>stretch switch{"Uniform"=>"contain","UniformToFill"=>"cover","None"=>"none",_=>"fill"};
+ ImageSource? ImageAt(string path)
+ {
+  if(!File.Exists(path))return null;
+  if(imageSources.TryGetValue(path,out var image))return image;
+  try{image=ImageSource.FromFile(path);if(imageSources.Count>=256)imageSources.Clear();imageSources[path]=image;return image;}
+  catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException){OnError?.Invoke("Image: "+Path.GetFileName(path));return null;}
+ }
+ Node ImageNode(string path,double? w,double? h,string? stretch,string style,string key,bool gray)
+ {
+  if(ImageAt(path) is not {} source)return new Div{Key=key,Style=style};
+  return new Image{Key=key,Source=source,Width=w is >0?(float)w.Value:0,Height=h is >0?(float)h.Value:0,
+    Style=style+"object-fit:"+Fit(stretch)+";"+(gray?"filter:grayscale(100%);":"")};
+ }
+ string ResolveColor(JsonElement r,string key,string? pathKey=null,string fallback="transparent")
+ {
+  var path=pathKey==null?null:r.Str(pathKey);
+  return FrontedText.Color(path!=null?Bindings.Resolve(path) as string??r.Str(key):r.Str(key),fallback);
+ }
+ bool Visibility(JsonElement r,string modeKey,string pathKey,bool defaultVisible)
+ {
+  var mode=r.Str(modeKey);if(mode=="Always")return true;
+  var path=r.Str(pathKey);
+  if(path!=null&&Bindings.Resolve(path) is bool b)
+   return mode=="VisibleWhenFalse"?!b:b;
+  return defaultVisible;
+ }
+ string Effects(JsonElement r,FrontedViewport v)
+ {
+  var scale=Math.Min(v.ScaleX,v.ScaleY);
+  string s="";
+  if(r.Flag("IsGaussianBlurEnabled"))s+=F($"filter:blur({Math.Clamp(r.Num("GaussianBlurRadius"),0,100)*scale}px);");
+  if(r.Flag("IsShadowEnabled")){
+   var dir=r.Num("ShadowDirection",315)*Math.PI/180;var depth=Math.Clamp(r.Num("ShadowDepth",5),0,100)*scale;
+   s+=F($"box-shadow:{Math.Cos(dir)*depth}px {-Math.Sin(dir)*depth}px {Math.Clamp(r.Num("ShadowRadius",5),0,100)*scale}px {FrontedText.Color(r.Str("ShadowColor"),"#000")};");
+  }
+  return s;
+ }
+ Node? Control(FrontedControl c,FrontedViewport v,int z)
+ {
+  var r=c.Raw;var w=c.Width*v.ScaleX;var h=c.Height*v.ScaleY;
+  string placement=Pos(v.X(c.X),v.Y(c.Y),w,h)+F($"z-index:{z};")+Effects(r,v);
+  switch(c.Type)
+  {
+   case "Text":
+   case "LocalizedText":
+   case "MapNameText":
+   case "GameProgressText":
+    return RenderText(c.Name,r,c.Type switch{"GameProgressText"=>Bindings.GetGameProgressText(r),"MapNameText"=>Bindings.GetMapNameText(r),_=>FrontedText.Resolve(r,Bindings)},placement,v);
+   case "Image":
+   case "BorderedImage":
+    return RenderImage(c,placement,v);
+   case "Rectangle":
+   case "Polygon":
+    return RenderShape(c,placement,v);
+   case "BackgroundTintRectangle":
+   case "BackgroundTintPolygon":
+    return RenderTint(c,placement,v);
+   case "GlobalScoreRow":
+    return RenderScoreRow(c,placement,v);
+   case "MapV2Display":
+    return RenderMap(c,placement,v);
+   case "TalentTraitDisplay":
+    return RenderTalent(c,placement,v);
+   default:
+    if(unsupported.Add(c.Type))UnsupportedControl?.Invoke(c.Type);
+    return null;
+  }
+ }
+ Node RenderText(string key,JsonElement r,string text,string placement,FrontedViewport v)
+ {
+  string color=ResolveColor(r,"Color","ColorBindingPath","#fff");
+  string align=TextAlign(r.Str("TextAlignment"));
+  double font=Math.Max(1,r.Num("FontSize",16))*Math.Min(v.ScaleX,v.ScaleY);
+  string weight=r.Str("FontWeight") switch {"Bold"=>"700","SemiBold" or "DemiBold"=>"600","ExtraBold"=>"800","Black"=>"900","Light"=>"300",_=>"400"};
+  string wrapping=r.Str("TextWrapping")=="NoWrap"?"white-space:nowrap;":"white-space:pre-wrap;";
+  var margin=F($"margin:{r.Num("ContentMarginTop")*v.ScaleY}px {r.Num("ContentMarginRight")*v.ScaleX}px {r.Num("ContentMarginBottom")*v.ScaleY}px {r.Num("ContentMarginLeft")*v.ScaleX}px;");
+  return new Div{Key=key,Style=placement+"display:flex;flex-direction:column;justify-content:"+Alignment(r.Str("VerticalAlignment"))+";align-items:stretch;overflow:hidden;background-color:"+ResolveColor(r,"BackgroundColor")+";",
+    Children=[new Text(text){Style=F($"color:{color};font-family:{SafeFont(r.Str("FontFamily"))};font-weight:{weight};font-size:{font}px;text-align:{align};")+wrapping+margin}]};
+ }
+ Node RenderImage(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var r=c.Raw;var path=r.Str("BindingPath");var value=path==null?null:Bindings.Resolve(path);
+  FrontedImage? asset=value switch{FrontedImage a=>a,string s when Path.IsPathRooted(s)=>new FrontedImage(s),string s=>Resources.Resolve(s) is {} p?new FrontedImage(p):null,_=>null};
+  asset??=Resources.Resolve(r.Str("ImagePath")) is {} staticPath?new FrontedImage(staticPath):null;
+  double? w=c.Width*v.ScaleX,h=c.Height*v.ScaleY;
+  string radius=r.OptNum("CornerRadius") is {} rad?F($"border-radius:{Math.Max(0,rad)*Math.Min(v.ScaleX,v.ScaleY)}px;"):"";
+  string clip=c.Type=="BorderedImage"||r.Flag("ClipToBounds")?"overflow:hidden;":"";
+  var children=new List<Node>();
+  if(asset is not null)
+  {
+   children.Add(ImageNode(asset.FilePath,w,h,r.Str("Stretch"),"width:100%;height:100%;","asset",asset.Grayscale));
+   if(asset.OverlayPath is {} overlay)children.Add(ImageNode(overlay,w,h,"Fill","position:absolute;left:0;top:0;width:100%;height:100%;","asset-overlay",false));
+  }
+  if((r.Flag("Lockable")||r.Flag("BanLockAvailable"))&&Visibility(r,"LockVisibleWhen","LockVisibilityBindingPath",false)
+   &&Resources.Resolve(r.Str("LockImagePath")??r.Str("BanLockImagePath")) is {} lockImage)
+   children.Add(ImageNode(lockImage,w,h,r.Str("LockStretch"),"position:absolute;width:100%;height:100%;left:0;top:0;","lock",false));
+  if((r.Flag("PickingBorder")||r.Flag("PickingBorderAvailable"))&&Visibility(r,"PickingBorderVisibleWhen","PickingBorderVisibilityBindingPath",r.Flag("PickingBorder"))&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} border)
+   children.Add(ImageNode(border,w,h,r.Str("PickingBorderStretch"),"position:absolute;width:100%;height:100%;left:0;top:0;","picking",false));
+  return new Div{Key=c.Name,Style=placement+radius+clip,Children=[..children]};
+ }
+ Node RenderShape(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var r=c.Raw;bool tint=c.Type.StartsWith("BackgroundTint",StringComparison.Ordinal);
+  string color=tint?ResolveColor(r,"TintColor","TintBindingPath"):ResolveColor(r,"FillColor",r.Flag("UseFillBinding")?"FillBindingPath":null);
+  string s=placement+F($"border-radius:{Math.Max(0,r.Num("RadiusX"))*v.ScaleX}px;");
+  if(r.Num("FillMode")==1||(!r.OptNum("FillMode").HasValue&&r.Flag("UseGradient")))
+   s+=F($"background:linear-gradient({r.Num("GradientAngle")}deg,{ResolveColor(r,"GradientStartColor",r.Flag("UseGradientStartBinding")?"GradientStartBindingPath":null)},{ResolveColor(r,"GradientEndColor",r.Flag("UseGradientEndBinding")?"GradientEndBindingPath":null)});");
+  else s+="background-color:"+color+";";
+  if(r.Num("StrokeThickness")>0)s+=F($"border:{r.Num("StrokeThickness")*Math.Min(v.ScaleX,v.ScaleY)}px solid {ResolveColor(r,"StrokeColor")};");
+  if(c.Type.EndsWith("Polygon",StringComparison.Ordinal))
+  {
+   var pts=r.Items("Points").Select(p=>F($"{Math.Clamp(p.Num("X"),0,1)*100}% {Math.Clamp(p.Num("Y"),0,1)*100}%")).ToArray();
+   if(pts.Length>=3)s+="clip-path:polygon("+string.Join(",",pts)+");";
+  }
+  return new Div{Key=c.Name,Style=s};
+ }
+ Node RenderTalent(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var r=c.Raw;var kind=r.Str("DisplayKind")??"";int player=(int)r.Num("PlayerIndex",0);double size=Math.Max(1,r.Num("IconSize",32))*Math.Min(v.ScaleX,v.ScaleY);
+  var items=Bindings.ResolveTalent(kind,player);
+  return new Div{Key=c.Name,Style=placement+"display:flex;flex-direction:row;align-items:"+Alignment(r.Str("VerticalAlignment"))+";justify-content:"+Alignment(r.Str("HorizontalAlignment"))+";"+F($"gap:{Math.Max(0,r.Num("IconGap"))*v.ScaleX}px;"),
+   Children=[..items.Select((a,i)=>ImageNode(a.FilePath,size,size,"Uniform","","talent-"+i,a.Grayscale))]};
+ }
+ Node RenderMap(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var r=c.Raw;string key=r.Str("MapKey")??"";var map=Bindings.ResolveMap(key);
+  var items=new List<Node>();
+  foreach(var part in r.Items("InternalParts"))
+  {
+   var pi=(int)part.Num("Part",-1);var w=part.Num("Width")*v.ScaleX;var h=part.Num("Height")*v.ScaleY;
+   var p=Pos(part.Num("X")*v.ScaleX,part.Num("Y")*v.ScaleY,w,h);
+   switch(pi)
+   {
+    case 0: items.Add(MapText("team",map?.TeamName??"",r,"TeamName",p,v));break;
+    case 1:
+     var img=map?.Image?.FilePath??Resources.Resolve("map/"+key+".png");
+     if(img!=null)items.Add(new Div{Key="map-card",Style=p+"border-radius:8px;overflow:hidden;"+F($"border:2px solid {ResolveColor(r,map?.IsBanned==true?"MapBorderBannedColor":"MapBorderNormalColor")};"),Children=[ImageNode(img,w,h,"UniformToFill","width:100%;height:100%;","map-image",map?.IsBanned==true)]});
+     break;
+    case 2:items.Add(MapText("name",map?.MapName??key,r,"MapName",p,v));break;
+    case 3:items.Add(MapText("camp",map?.CampName??"",r,"CampName",p,v));break;
+    case 4:
+     if(map?.IsPicking==true&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} picking)items.Add(ImageNode(picking,w,h,"Fill",p,"map-picking",false));
+     break;
+   }
+  }
+  return new Div{Key=c.Name,Style=placement+"overflow:hidden;",Children=[..items]};
+ }
+ Node MapText(string key,string text,JsonElement r,string prefix,string placement,FrontedViewport v)
+ {
+  double font=r.Num(prefix+"FontSize",16);if(font<=0)font=16;font*=Math.Min(v.ScaleX,v.ScaleY);
+  return new Div{Key=key,Style=placement+"display:flex;align-items:center;justify-content:center;",Children=[new Text(text){Style=F($"font-size:{font}px;font-family:{SafeFont(r.Str(prefix+"FontFamily"))};color:{ResolveColor(r,prefix+"Color")};text-align:center;")}]};
+ }
+ Node RenderScoreRow(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var r=c.Raw;var items=new List<Node>();var team=r.Str("TeamType")??"HomeTeam";
+  foreach(var cell in r.Items("Cells").Where(x=>x.Str("Visibility") is not ("Collapsed" or "Hidden")))
+  {
+   var id=cell.Str("Id")??"";var data=Bindings.ResolveScore(team,id);
+   var cw=cell.Num("Width")*v.ScaleX;var ch=cell.Num("Height")*v.ScaleY;
+   var style=Pos(cell.Num("X")*v.ScaleX,cell.Num("Y")*v.ScaleY,cw,ch);
+   var font=cell.Num("FontSize",r.Num("FontSize",24))*Math.Min(v.ScaleX,v.ScaleY);
+   var color=FrontedText.Color(cell.Str("Color")??r.Str("Color"),"#000");
+   var nodes=new List<Node>();
+   bool showIcon=cell.Get("ShowCampIcon").ValueKind switch{JsonValueKind.True=>true,JsonValueKind.False=>false,_=>r.Flag("ShowCampIcon")};
+   if(showIcon&&data?.Camp is {} camp&&Resources.Resolve("Resources/"+(camp.Equals("Hun",StringComparison.OrdinalIgnoreCase)?"hunIcon":"surIcon")+((cell.Str("CampIconColor")??r.Str("CampIconColor"))=="Black"?"_black":"")+".png") is {} icon)
+     nodes.Add(ImageNode(icon,ch*.65,ch*.65,"Uniform","","camp",false));
+   nodes.Add(new Text(data?.Text??""){Style=F($"font-size:{font}px;font-family:{SafeFont(cell.Str("FontFamily")??r.Str("FontFamily"))};color:{color};font-weight:{((cell.Str("FontWeight")??r.Str("FontWeight"))=="Bold"?700:400)};")});
+   items.Add(new Div{Key=id,Style=style+"display:flex;flex-direction:row;justify-content:center;align-items:center;gap:3px;overflow:hidden;",Children=[..nodes]});
+  }
+  return new Div{Key=c.Name,Style=placement,Children=[..items]};
+ }
+
+ readonly Dictionary<string,(string Token,ImageSource? Source)> tints=new(StringComparer.Ordinal);
+ Node RenderTint(FrontedControl c,string placement,FrontedViewport v)
+ {
+  var raw=c.Raw;var color=Bindings.Resolve(raw.Str("TintBindingPath")??"") as string??raw.Str("TintColor")??"#FFFFFFFF";
+  var bg=Resources.Resolve(Layout.BackgroundImage);
+  if(bg is null)return new Div{Key=c.Name,Style=placement+(raw.Flag("ShowMissingBackgroundPlaceholder")?"background-color:"+FrontedText.Color(color)+";":"")};
+  string token=bg+"|"+color+"|"+raw.GetRawText(); 
+  if(!tints.TryGetValue(c.Name,out var cache)||cache.Token!=token){
+   var previous=cache.Source;tints[c.Name]=(token,previous);
+   var dispatcher=Root?.Host?.Dispatcher;var layout=Layout;
+   if(dispatcher is not null)_=Task.Run(()=>{
+    ImageSource? rendered=null;
+    try{rendered=FrontedTint.Create(bg,layout,c,color);}catch(Exception){ }
+    dispatcher.Post(()=>{if(mounted&&tints.TryGetValue(c.Name,out var active)&&active.Token==token){tints[c.Name]=(token,rendered??previous);revision.Value++;}});
+   });
+   else tints.Remove(c.Name);
+  }
+  var source=tints.GetValueOrDefault(c.Name).Source;
+  return source is null?new Div{Key=c.Name,Style=placement}:new Image{Key=c.Name,Source=source,
+   Width=(float)((c.Width??0)*v.ScaleX),Height=(float)((c.Height??0)*v.ScaleY),Style=placement+"object-fit:fill;"+F($"border-radius:{raw.Num("RadiusX")*v.ScaleX}px;")};
+ }
+
+}

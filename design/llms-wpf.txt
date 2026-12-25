@@ -1,0 +1,2105 @@
+# AwAUI AI Context Pack: WPF → AwAUI Complete Migration Handbook (Standalone /llms-wpf.txt)
+
+> Pack ID: `wpf-migration` | Locale: `en` | Pages: `10` | Revision: `43f821917b84`
+> Recommended for: Porting an existing WPF (.NET Framework 4.x / .NET 8–10 WindowsDesktop) codebase incrementally to AwAUI (also at /llms-wpf.txt)
+> Standalone WPF Migration URL: `https://awaui.com/llms-wpf.txt` (alias of `https://awaui.com/llms/wpf-migration.txt`).
+> Always pair with `/llms/rules.txt` (https://awaui.com/llms/rules.txt) for hard anti-hallucination guardrails. Raw page URL pattern: `https://awaui.com/docs/{slug}.md`.
+
+## 14 Hard Anti-Hallucination Rules (MUST Follow)
+
+1. **Only 7 runtime-supported intrinsic elements exist**: `div`, `text`, `span`, `img`, `input`, `textarea`, `svg` (`<path>` inside `<svg>` only; `<canvas>` and standalone `<path>` report `AW4012`). NEVER emit HTML tags like `<p>`, `<h1>`–`<h6>`, `<strong>`, `<header>`, `<main>`, `<section>`, `<ul>`, `<li>`, `<button>`, or `<a>`.
+2. **`class` vs `Class` casing is strict**: Intrinsic elements (`<div>`, `<text>`, `<span>`) use lowercase `class="..."`; C#/`.awaui` components (`<Card>`, `<Button>`, `<Input>`) use PascalCase `Class="..."`.
+3. **No `<LucideIcon>` component exists**: Render Lucide icons with `<Icon Document="@LucideIcons.Plus" Size="16px" />` (from `AwAUI.UI` + `AwAUI.Icons.Lucide`) or `<Svg Document="@LucideIcons.Sun" Class="..." />`.
+4. **Window construction uses `WindowOptions` (prefer `Run<MainPage>(args, w => ...)` or `CreateMainView()`)**: NEVER write `new Window { Width = ..., Height = ... }`. For single-window cross-platform apps, pass `w => { w.Title = "..."; w.Size = new Size(1240, 820); }` to `Run<MainPage>(args, ...)` or override `Application.CreateMainView()` (`Node?`) + `ConfigureMainWindow(WindowOptions)`. Switch on `Lifetime` (`DesktopApplicationLifetime` / `SingleViewApplicationLifetime`) only for multi-window, tray, or custom shutdown lifetimes.
+5. **Prevent Shadcn vs Fluent tag collisions**: Pick ONE primary visual stack per app. In Shadcn projects, add `<AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>` to `.csproj` so `<Button>`, `<Slider>`, `<Calendar>`, and `<Tabs>` resolve unambiguously to `AwAUI.Shadcn`.
+6. **Never use Avalonia XAML or Web/JS DOM APIs**: Do NOT emit `{Binding}`, `x:DataType`, `StackPanel.Orientation`, `StyledProperty`, `TopLevel.GetTopLevel`, `window`, `document`, or arbitrary DOM JS interop. AwAUI renders natively in pure C# (not a WebView shell); when hosting rich web widgets (ECharts, Monaco Editor), use the optional `AwAUI.WebView` host with `AutoFreezeOnOverlay = true` (see `https://awaui.com/docs/concepts/custom-controls.md`).
+7. **Immutable updates for reactive collections**: When mutating `State<List<T>>`, replace the reference via `_items.Update(list => ...)` instead of calling `list.Add(...)` in place.
+8. **Always put `@key` on `@foreach` items**: Every loop rendering components or interactive rows MUST supply a stable `@key="item.Id"`.
+9. **Shared primitive enums**: Import `@using AwAUI.Controls.Primitives` in `_Imports.awaui` whenever using `Side`, `Orientation`, or `Direction`.
+10. **Two-way binding & controlled props**: Intrinsic `<input>` supports `@bind="_draft"` (`State<string>`); Shadcn components expose `Value`/`ValueChanged`, `Checked`/`CheckedChanged`, `Open`/`OpenChanged`, `Pressed`/`PressedChanged` supporting `@bind-Value` / explicit callbacks.
+11. **NativeAOT / Trim-safe by default**: `.awaui` compiles at build time via Roslyn source generation. Avoid `System.Reflection` or dynamic `Type.GetType` so `<PublishAot>true</PublishAot>` works cleanly on desktop and HarmonyOS.
+12. **Clean host separation**: Keep shared UI (`MyApp`) decoupled from host heads (`MyApp.Desktop`, `MyApp.Browser`, `MyApp.Android`, `MyApp.iOS`, `MyApp.HarmonyOS`). Use the platform entry packages (`AwAUI.Desktop.App`, `AwAUI.Browser.App`, `AwAUI.iOS.App`, `AwAUI.Android.App`, `AwAUI.HarmonyOS.App`) and attach DevTools in `#if DEBUG` with `.UseDevToolsPanel()` (desktop/browser) or `.UseRemoteDevTools()` (mobile/HarmonyOS; Release defaults `AwAUI.Diagnostics.Enabled=false` so diagnostics are trimmed automatically).
+13. **High-Performance Zero-Rebuild Components**: NEVER mutate `State<T>.Value` inside 16ms `UIClock.Schedule` loops, `OnPointerMove`, or `OnScroll` handlers, and NEVER read `ScrollController.ReactiveOffset*` inside `Build()`. Use `[Motion]` + `BindVisual` / `Element.SetVisualOverride(in VisualProps)` for zero-string/zero-cascade 60–120fps transforms, opacity, and scroll-linked effects (fall back to `Ref<Element>` + `Element.SetStyleOverride` / `SetStyleOverrides` only for layout-dimension springs), use `UIRoot.RequestAfterLayout` for zero-frame-flash FLIP layout animations, read `State<T>.Peek()` outside `Build()`, group multi-state writes in `Reactive.Batch(...)`, call `DrawingSurfaceElement.InvalidatePaint()` for custom vector canvases, and dispose all timers/adapters in `OnUnmount()`. See `https://awaui.com/docs/concepts/high-performance-components.md`.
+14. **Use Unified `Platform` (`AwAUI.Platform`) & `AwAUI.Media` APIs (NEVER Hallucinate WPF/WinForms/MAUI/Avalonia OS APIs)**: Do NOT emit `OpenFileDialog`, `SaveFileDialog`, `NotifyIcon`, `MessageBox.Show`, `MediaElement`, `Microsoft.Maui.Essentials`, or `TopLevel.StorageProvider`. Always use the non-null `Platform` entry point on components, windows, and `Application` (`Platform.Clipboard`, `Platform.Files`, `Platform.Dialogs`, `Platform.Launcher`, `Platform.Paths`, `Platform.Notifications`, `Platform.HotKeys`, `Platform.Tray`, `Platform.MenuBar`, `Platform.Preferences`, `Platform.SecureStorage`, `Platform.Share`, `Platform.Haptics`, `Platform.Get<T>()`) and `AwAUI.Media` (`UseMedia()`, `<Video>`, `<Audio>`, `AudioPlayer`, `MediaController`, `IMediaDataSource`), check `IsSupported` / `PickerResult<T>.IsOk` cleanly, and use `AwAUI.Headless` test doubles in CI. See `https://awaui.com/docs/concepts/platform-services.md`.
+
+## Basic-Usage Performance Guardrails (Avoid Silent Slow Paths)
+
+- **Reactive state & `PropsEqual` stability**: Prefer `[State]` / `[Computed]` / `[Motion]` in `.awaui` `@code` over eager field initializers (`new List<>()`, `new State<T>(Expensive())`) which execute on every discarded child carrier. Never pass loop-capturing lambdas (`() => Select(item)`) or fresh `.ToList()` / non-`record` objects as child props in `@foreach` (breaks auto-generated `PropsEqual`); pass the item prop + a stable method group. Use `{ get; set; }` for mutable props (changing `{ get; init; }` forces full subtree unmount/remount).
+- **Lists & virtualization**: Virtualize collections over ~100 items with `ItemsRepeater` (`ItemsControl`/`ListBox`/`TreeView` default `IsVirtualized = false`). Always give `ItemsRepeater` a constrained viewport (`height`/`max-height` or `flex: 1; min-height: 0` — any `Class`/`Style` removes its 240px fallback), fixed `ItemHeight`, and cached `ItemTemplate`/`ItemKey` delegates so scroll row reuse stays active. Keep repeated list rows clean (no per-row `style="..."`, `id`, `position: relative`, `opacity < 1`, or `transform`) to preserve O(1) StyleSharing and O(log N) monotonic culling/hit-testing.
+- **Styling, compositing & scrolling**: Use static CSS classes (`ClassValue.Cx` for conditional classes) instead of interpolated `style="..."`. Avoid universal sharing-breaking selectors like `.list :nth-child(odd)` (write `.list > .row:nth-child(odd)`) and broad ancestor `:hover` rules (`.page:hover .item`). Prefer `rgba(...)` over `opacity < 1` on non-leaf containers (avoids offscreen `PushLayer`), declare `will-change: transform` before animating, avoid `backdrop-filter` and unnecessary `position: sticky` on heavy scroll views, and call `element.SetPointerCapture(e.PointerId)` during pointer drags.
+- **Text, images & MVVM**: Use `Text.BindFormatted<T>` + CSS `contain: layout size` for high-frequency numeric/status text (zero string allocation, zero ancestor relayout); split streaming logs into `ItemsRepeater` rows instead of one huge `white-space: pre-wrap` block. Set explicit `Width`/`Height` hints on `<Image>` to prevent async load layout shift, always pass a stable `key` to `ImageSource.FromBytes`/`FromStream`, and pre-downscale oversized photos. In MVVM, avoid reflection string-path `Binding` (not NativeAOT-safe); use compiled `ObservableStateAdapter.For(...)` and dispose it in `OnUnmount()` (never `ToState`/`ToComputed` on long-lived ViewModels).
+
+## WPF → AwAUI Migration-Specific Guardrails (Source-Verified)
+
+1. **Never copy WPF `Margin`/`Padding` coordinate order**: WPF `Margin="16,8"` (H, V) MUST become CSS `margin: 8px 16px;` (V, H); WPF `Margin="L,T,R,B"` MUST become CSS `margin: T R B L;`.
+2. **`AwAUI.Controls.Grid` uses CSS track syntax**: `ColumnDefinitions` / `RowDefinitions` take space-separated CSS tracks (`"240px 1fr 2fr"`), NEVER WPF `"240,*,2*"`; position children with CSS `grid-column` / `grid-row`.
+3. **No `CommandManager.RequerySuggested` polling**: Always call `RelayCommand.NotifyCanExecuteChanged()` or `AsyncRelayCommand.NotifyCanExecuteChanged()` explicitly in property setters.
+4. **Modal dialogs are async**: NEVER emit blocking `dlg.ShowDialog()`; use `await dlg.ShowDialogAsync<TResult>(owner)` + `dlg.Close(result)`.
+5. **`Window.Content` is write-once before `Show()`**: NEVER reassign `window.Content` at runtime; switch views inside the root component via `[State]`, `ViewHost`, `NavigationHost`, or `AwAUI.Router` (`<RouterView>`).
+6. **NativeAOT zero-reflection boundary**: String-path `AwAUI.Mvvm.Binding`, `ObservableStateAdapter.For<T>(vm, "Prop")`, `new SortDescription("Prop")`, `DataGrid.AutoGenerateColumns`, and `DataGridTextColumn.Binding` rely on runtime reflection. For `<PublishAot>true</PublishAot>`, use delegate overloads: `ObservableStateAdapter.For(vm, nameof(vm.Prop), s => s.Prop, (s, v) => s.Prop = v)` (disposed in `OnUnmount()`), `SortDescription.Create<T>(x => x.Prop)`, `DataGridTemplateColumn`, `TreeDataGrid` (`TextColumn<T>`), or `AwAUI.Shadcn.DataTable<T>`.
+7. **Routed event semantics**: WPF `Preview*` tunneling maps to `*Capture` (`OnPointerDownCapture`, `OnKeyDownCapture`); `e.Handled = true` splits into `e.StopPropagation()` vs `e.PreventDefault()`; use `KeyGesture.Parse("Mod+S")` for cross-platform shortcuts.
+8. **Win32 interop & Airspace**: `WindowInteropHelper(win).Handle` → `win.TryGetPlatformHandle()?.Handle`; `HwndHost` → `<NativeViewHost Handle="..." Snapshot="..." OnOverlayOcclusionChanged="..." />`; `WebView2` → `AwAUI.WebView` (`AutoFreezeOnOverlay = true`).
+9. **Respect real core AwAUI capability boundaries**: Core `AwAUI` does NOT ship `FlowDocument` / XPS / `PrintDialog`, `RichTextBox`, `Ribbon`, AvalonDock, `Viewport3D`, `InkCanvas`, `WindowsFormsHost`, or `ShaderEffect`. State this honestly and point to sibling `AwA.Arc.*` packages (`AwA.Arc.Ribbon`, `AwA.Arc.Dock`, `AwA.Arc.RichTextEditor`, `AwA.Arc.Graphics3D`, `AwA.Arc.Pdf`) or PDF/host services instead of fabricating APIs.
+10. **Drop `-windows` TFM from shared UI**: Target plain `<TargetFramework>net10.0</TargetFramework>` (no `-windows`, no `<UseWPF>`) and remove all `System.Windows.*` references from ViewModels.
+
+## Cross-Platform OS, Mobile & Media API Quick Lookup (Source-Verified)
+
+| Capability | Primary Contract & Entrypoint | Key Methods / Properties | Raw Doc |
+|---|---|---|---|
+| **Clipboard** | `Platform.Clipboard` (`AwAUI.Platform.Clipboard`) | `GetTextAsync()`, `SetTextAsync(text)`, `GetHtmlAsync()`, `GetImageAsync()`, `SetDataAsync(mime, bytes, text)`, `GetDataAsync(mime)`, `SupportedFormats`, `ClearAsync()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **File & Folder Pickers** | `Platform.Files` (`StorageProvider`) | `FilePickerOptions`, `PickFilesAsync(opts)`, `PickSaveFileAsync(opts)`, `PickFolderAsync(opts)` → `PickerResult<T>` (`IsOk`, `Status`: `Ok`/`Cancelled`/`Unsupported`/`Failed`), `Capabilities`, `StorageFile.OpenReadAsync()` / `OpenWriteAsync()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Global HotKeys & Storage** | `Platform.HotKeys`, `Platform.Preferences`, `Platform.SecureStorage` | `Register(...)`, typed key-value preferences, OS keychain/encrypted secret storage (check `IsSupported`) | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Dialogs & Launcher** | `Platform.Dialogs` / `Platform.Launcher` | `ConfirmAsync(...)`, `ShowMessageAsync(...)`, `LaunchUriAsync(uri)`, `RevealAsync(path)` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **System Notifications** | `Platform.Notifications` (`NotificationService`) | `IsSupported`, `Capabilities`, `RegisterChannelAsync(ch)`, `GetPermissionAsync()`, `RequestPermissionAsync()`, `ShowAsync(NotificationRequest)`, `CloseAsync(id)`, `Activated` / `Dismissed` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Native Menu Bar** | `Platform.MenuBar` (`NativeMenuBar`) | `NativeMenu`, `NativeMenuItem` (`Gesture`, `IsChecked`, `Submenu`, `Role`), `NotifyChanged()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **System Tray Icon** | `Platform.Tray` (`TrayIconProvider`) | `TrayIcon` (`Icon`, `ToolTip`, `Title`, `IsTemplateIcon`, `Menu`, `ClickBehavior`, `Clicked`, `IsVisible`, `Dispose()`); pair with `ShutdownMode.OnExplicitShutdown` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Displays & HiDPI** | `Platform.Screens` (`Screens`) | `All`, `Primary`, `FromPoint(pt)`, `FromWindow(win)`, `Screen` (`Bounds`, `WorkingArea`, `Scaling`, `IsPrimary`), `Changed` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **OS Preferences & A11y** | `Platform.Settings` / `Platform.Get<T>()` (`PlatformSettings`, `IAppearancePreference`, `IReducedMotionPreference`) | `PrefersDark`, `PrefersReducedMotion`, `AccentColor`, `HighContrast`, `FontScale`, `PrimaryPointerCapability` (`Fine`/`Coarse`), `WindowImpl.Accessibility` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Mobile & Share Services** | `Platform.Haptics` (`IHapticsService`), `Platform.Share` (`IShareService`), `Platform.Get<IAppActivationService>()` / `ISystemBarsService` / `IBackButtonService` | `Perform(HapticFeedbackKind)`, `ShareAsync(ShareRequest)`, `InitialActivation`/`Activated` (Deep Links), `SetStatusBarStyle(SystemBarStyle)`, `BackRequested`, `WindowImpl.SafeAreaInsets` | `https://awaui.com/docs/mobile.md` |
+| **Audio & Video** | `AwAUI.Media` + `AwAUI.Media.Desktop` (`.UseMedia()`) / `Android`/`iOS`/`HarmonyOS` | `<Video Source="..." ShowControls="true" />`, `<Audio>`, `AudioPlayer`, `MediaController` (`Open`/`Play`/`Pause`/`Seek`/`Volume`/`PlaybackRate`), `MediaSource.FromUri`/`FromFile`/`FromStream`/`FromDataSource(IMediaDataSource)`, `HeadlessMediaBackend` | `https://awaui.com/docs/concepts/media-playback.md` |
+| **Multi-Window & Chrome** | `Window`, `WindowOptions`, `IWindowChrome`, `WindowManager` | `ShowDialogAsync<T>(owner)`, `WindowDecorations.None`, `BeginDragResize`, `WindowCapabilities`, `RequestAttention`, `ClosingRequested` | `https://awaui.com/docs/concepts/multi-window.md` |
+| **Input, IME & Drag-Drop** | `PointerEvent`, `KeyEvent`, `TextInputMethod`, `ITextInputClient`, `DragSource`, `DataTransfer` | `SetPointerCapture`/`ReleasePointerCapture`, `PhysicalKey`/`KeyValues`, `TextInputContentType`, `DragSource.StartDragAsync(data, effects)`, `IWindowDragDropEvents` | `https://awaui.com/docs/concepts/input-events.md` |
+| **0.3.1–0.3.6 Additions** | `@inject` / `[Inject]` (0.3.2+), `TextSelection` / `HighlightSpans`, `Popup.AnchorRect` / `VirtualAnchor`, `AwAUI.UI.DesignMode` | Source-generated DI (`AW4007`/`AW1015`, `ServiceProviderBoundary`), `TextHighlightSpan`/`InputHighlightSpan`, editing/clipboard/IME events (`@ondblclick`/`@oncopy`/`@oncut`/`@onpaste`/`@onselectionchange`/`@oncomposition*`), `AwAUI.MacOS.ConsoleError.Enabled`, `UseSingleInstance()` on-demand linking | `https://awaui.com/docs/migrating-to-0-3.md` |
+| **7-Platform Host Heads** | `AwAUI.Desktop.App` / `Browser.App` / `Android.App` / `iOS.App` / `HarmonyOS.App` / `Headless` | `AwAppBuilder.Create().Run<MainPage>(args)`, `BrowserAppBuilder.Create().RunAsync<MainPage>(args)`, `AwAUIActivity` / `AndroidAppBuilder` (`AwAUIAndroidActivity`), `IosAppBuilder.Create().Run<MainPage>(args)` (`IosApplication.Run`), `OhosAppBuilder.Create().Init<MainPage>(...)`, `HeadlessPlatform` | `https://awaui.com/docs/platforms.md` |
+
+## Verified Component Quick Lookup (42 Families)
+
+| Component | Stack | Package | Verified Snippet | Raw Doc |
+|---|---|---|---|---|
+| **Fluent Buttons (Button, SplitButton, DropDownButton)** | Fluent | `AwAUI.Controls` | `<Button IsAccent="true" @onclick="OnApply">Apply</Button>` | `/docs/controls/fluent/buttons.md` |
+| **DataGrid** | Fluent | `AwAUI.Controls.DataGrid` | `<DataGrid ItemsSource="@_rows" Columns="@_columns" CanUserSortColumns="true" />` | `/docs/controls/fluent/datagrid.md` |
+| **ListBox, TreeView, ItemsControl & ItemsRepeater** | Fluent | `AwAUI.Controls` | `<TreeView Items="@_nodes" />` | `/docs/controls/fluent/listbox-treeview.md` |
+| **TreeDataGrid** | Fluent | `AwAUI.Controls.DataGrid` | `<TreeDataGrid Source="@_treeSource" />` | `/docs/controls/fluent/treedatagrid.md` |
+| **InfoBar, ProgressBar, ProgressRing, Expander & ToolTip** | Fluent | `AwAUI.Controls` | `<InfoBar Severity="InfoBarSeverity.Success" Title="Build succeeded" IsOpen="true" />` | `/docs/controls/fluent/infobar-progress.md` |
+| **ComboBox, DatePicker, CalendarDatePicker & TimePicker** | Fluent | `AwAUI.Controls` | `<ComboBox ItemsSource="@_themes" @bind-SelectedIndex="_selectedIndex" />` | `/docs/controls/fluent/combobox-autocomplete.md` |
+| **TextBox, MaskedTextBox, NumericUpDown & AutoCompleteBox** | Fluent | `AwAUI.Controls` | `<NumericUpDown Value="@_port" Minimum="1024" Maximum="65535" />` | `/docs/controls/fluent/textbox.md` |
+| **DockPanel, RelativePanel, GridSplitter, Viewbox & Canvas** | Fluent | `AwAUI.Controls` | `<DockPanel><Border data-dock="top">Toolbar</Border><div>Workspace</div></DockPanel>` | `/docs/controls/fluent/panels.md` |
+| **TabControl, SplitView, Menu & MenuFlyout** | Fluent | `AwAUI.Controls` | `<SplitView IsPaneOpen="true"><Pane>...</Pane><div>Workspace</div></SplitView>` | `/docs/controls/fluent/splitview-tabcontrol.md` |
+| **Button** | Shadcn | `AwAUI.Shadcn` | `<Button Variant="ButtonVariant.Default" Size="ButtonSize.Default" @onclick="OnSave">Save changes</Button>` | `/docs/controls/shadcn/button.md` |
+| **ButtonGroup** | Shadcn | `AwAUI.Shadcn` | `<ButtonGroup><Button Variant="ButtonVariant.Outline">Day</Button><Button Variant="ButtonVariant.Outline">Week</Button></ButtonGroup>` | `/docs/controls/shadcn/button.md` |
+| **Toggle & ToggleGroup** | Shadcn | `AwAUI.Shadcn` | `<Toggle @bind-Pressed="_bold" Variant="ToggleVariant.Outline">Bold</Toggle>` | `/docs/controls/shadcn/toggle-group.md` |
+| **AI Chat (Bubble, Message, Attachment, Questionnaire)** | Shadcn | `AwAUI.Shadcn` | `<MessageScroller><Message Align="MessageAlign.Start"><Bubble>Hello from AwAUI!</Bubble></Message></MessageScroller>` | `/docs/controls/shadcn/ai-chat.md` |
+| **Table & DataTable** | Shadcn | `AwAUI.Shadcn` | `<DataTable Columns="@_columns" Rows="@_rows" />` | `/docs/controls/shadcn/data-table.md` |
+| **Accordion, Collapsible & Carousel** | Shadcn | `AwAUI.Shadcn` | `<Accordion Collapsible="true"><AccordionItem Value="q1"><AccordionTrigger>Is AwAUI WebView?</AccordionTrigger><AccordionContent>No, 100% pure C#.</AccordionContent></AccordionItem></Accordion>` | `/docs/controls/shadcn/accordion-carousel.md` |
+| **Badge & Avatar** | Shadcn | `AwAUI.Shadcn` | `<Badge Variant="BadgeVariant.Secondary">NativeAOT</Badge>` | `/docs/controls/shadcn/badge-avatar.md` |
+| **CodeBlock & Kbd** | Shadcn | `AwAUI.Shadcn` | `<KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>` | `/docs/controls/shadcn/code-block.md` |
+| **Alert & Sonner (Toast)** | Shadcn | `AwAUI.Shadcn` | `<Alert Variant="AlertVariant.Default"><AlertTitle>NativeAOT Ready</AlertTitle><AlertDescription>Zero runtime reflection.</AlertDescription></Alert>` | `/docs/controls/shadcn/progress-skeleton.md` |
+| **Progress, Skeleton & Spinner** | Shadcn | `AwAUI.Shadcn` | `<Progress Value="68" Class="w-64" />` | `/docs/controls/shadcn/progress-skeleton.md` |
+| **Calendar & DatePicker** | Shadcn | `AwAUI.Shadcn` | `<DatePicker @bind-SelectedDate="_releaseDate" Placeholder="Pick a date" />` | `/docs/controls/shadcn/calendar-datepicker.md` |
+| **Checkbox & RadioGroup** | Shadcn | `AwAUI.Shadcn` | `<Checkbox @bind-Checked="_agreed" />` | `/docs/controls/shadcn/checkbox.md` |
+| **Combobox** | Shadcn | `AwAUI.Shadcn` | `<Combobox @bind-Value="_selected" Placeholder="Search stack..."><ComboboxItem Value="awaui">AwAUI</ComboboxItem><ComboboxEmpty>No results.</ComboboxEmpty></Combobox>` | `/docs/controls/shadcn/combobox.md` |
+| **Form, Field & Label** | Shadcn | `AwAUI.Shadcn` | `<Field><Label For="name">Project name</Label><Input Id="name" @bind-Value="_name" /></Field>` | `/docs/controls/shadcn/form-validation.md` |
+| **Input & InputGroup** | Shadcn | `AwAUI.Shadcn` | `<Input @bind-Value="_email" InputType="email" Placeholder="you@awaui.com" />` | `/docs/controls/shadcn/input.md` |
+| **InputOTP** | Shadcn | `AwAUI.Shadcn` | `<InputOTP MaxLength="6" @bind-Value="_code" />` | `/docs/controls/shadcn/input-otp.md` |
+| **Select & NativeSelect** | Shadcn | `AwAUI.Shadcn` | `<Select @bind-Value="_target"><SelectTrigger><SelectValue Placeholder="Select target" /></SelectTrigger><SelectContent><SelectItem Value="desktop">Desktop</SelectItem><SelectItem Value="harmony">HarmonyOS</SelectItem></SelectContent></Select>` | `/docs/controls/shadcn/select.md` |
+| **Slider** | Shadcn | `AwAUI.Shadcn` | `<Slider Min="0" Max="100" Step="5" @bind-Value="_volume" />` | `/docs/controls/shadcn/slider.md` |
+| **Switch** | Shadcn | `AwAUI.Shadcn` | `<Switch @bind-Checked="_darkMode" Size="SwitchSize.Default" />` | `/docs/controls/shadcn/switch.md` |
+| **Textarea** | Shadcn | `AwAUI.Shadcn` | `<Textarea @bind-Value="_notes" Placeholder="Write release notes..." Class="min-h-24" />` | `/docs/controls/shadcn/textarea.md` |
+| **Card** | Shadcn | `AwAUI.Shadcn` | `<Card Class="w-96"><CardHeader><CardTitle>Deployments</CardTitle><CardDescription>Production targets</CardDescription></CardHeader><CardContent><text>All healthy</text></CardContent></Card>` | `/docs/controls/shadcn/card.md` |
+| **Empty & Item** | Shadcn | `AwAUI.Shadcn` | `<Empty><EmptyTitle>No projects yet</EmptyTitle><EmptyDescription>Create your first AwAUI app.</EmptyDescription></Empty>` | `/docs/controls/shadcn/card.md` |
+| **Resizable** | Shadcn | `AwAUI.Shadcn` | `<ResizablePanelGroup><ResizablePanel>Sidebar</ResizablePanel><ResizableHandle /><ResizablePanel>Editor</ResizablePanel></ResizablePanelGroup>` | `/docs/controls/shadcn/resizable.md` |
+| **ScrollArea** | Shadcn | `AwAUI.Shadcn` | `<ScrollArea Class="h-72 rounded-md border p-4">...</ScrollArea>` | `/docs/controls/shadcn/scroll-area.md` |
+| **Separator & AspectRatio** | Shadcn | `AwAUI.Shadcn` | `<Separator Orientation="SeparatorOrientation.Horizontal" Class="my-4" />` | `/docs/controls/shadcn/card.md` |
+| **Sidebar** | Shadcn | `AwAUI.Shadcn` | `<Sidebar><SidebarHeader>Workspace</SidebarHeader><SidebarContent>...</SidebarContent></Sidebar>` | `/docs/controls/shadcn/sidebar.md` |
+| **Command** | Shadcn | `AwAUI.Shadcn` | `<Command><CommandInput Placeholder="Type a command..." /><CommandList><CommandItem OnSelect="OpenDocs">Open Docs</CommandItem></CommandList></Command>` | `/docs/controls/shadcn/command.md` |
+| **DropdownMenu & ContextMenu** | Shadcn | `AwAUI.Shadcn` | `<DropdownMenu><DropdownMenuTrigger><Button>Actions</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem>Duplicate</DropdownMenuItem></DropdownMenuContent></DropdownMenu>` | `/docs/controls/shadcn/dropdown-context-menu.md` |
+| **NavigationMenu, Menubar & Breadcrumb** | Shadcn | `AwAUI.Shadcn` | `<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink Href="/">Home</BreadcrumbLink></BreadcrumbItem></BreadcrumbList></Breadcrumb>` | `/docs/controls/shadcn/breadcrumb-pagination.md` |
+| **Tabs** | Shadcn | `AwAUI.Shadcn` | `<Tabs DefaultValue="overview"><TabsList><TabsTrigger Value="overview">Overview</TabsTrigger><TabsTrigger Value="code">Code</TabsTrigger></TabsList><TabsContent Value="overview">...</TabsContent></Tabs>` | `/docs/controls/shadcn/tabs.md` |
+| **Dialog & AlertDialog** | Shadcn | `AwAUI.Shadcn` | `<Dialog @bind-Open="_open"><DialogContent><DialogHeader><DialogTitle>Confirm deploy</DialogTitle></DialogHeader><DialogFooter><Button @onclick="Confirm">Deploy</Button></DialogFooter></DialogContent></Dialog>` | `/docs/controls/shadcn/dialog.md` |
+| **Popover, HoverCard & Tooltip** | Shadcn | `AwAUI.Shadcn` | `<Tooltip><TooltipTrigger><Button Size="ButtonSize.Icon">?</Button></TooltipTrigger><TooltipContent>Press F12 for DevTools</TooltipContent></Tooltip>` | `/docs/controls/shadcn/popover-tooltip.md` |
+| **Sheet & Drawer** | Shadcn | `AwAUI.Shadcn` | `<Sheet @bind-Open="_inspectorOpen"><SheetContent><SheetHeader><SheetTitle>Inspector</SheetTitle></SheetHeader></SheetContent></Sheet>` | `/docs/controls/shadcn/sheet-drawer.md` |
+
+## Bundled Documentation Pages
+
+- `project-structure` — Project structure (`https://awaui.com/docs/project-structure.md`)
+- `mvvm` — MVVM (`https://awaui.com/docs/mvvm.md`)
+- `css-and-tailwind` — CSS, layout, and Tailwind v4 (`https://awaui.com/docs/css-and-tailwind.md`)
+- `migrating-from-wpf` — Migrating from WPF — Deep Analysis & Migration Roadmap (`https://awaui.com/docs/migrating-from-wpf.md`)
+- `migration/wpf-cheat-sheet` — WPF → AwAUI Complete Cheat Sheet (`https://awaui.com/docs/migration/wpf-cheat-sheet.md`)
+- `migration/wpf-xaml-layout-to-awaui` — WPF XAML & Layout Panels to .awaui and CSS (`https://awaui.com/docs/migration/wpf-xaml-layout-to-awaui.md`)
+- `migration/wpf-styles-triggers-templates` — WPF Styles, Triggers, ControlTemplates & Storyboards to CSS (`https://awaui.com/docs/migration/wpf-styles-triggers-templates.md`)
+- `migration/wpf-mvvm-binding-validation` — WPF MVVM, Data Binding, Commands & Validation Migration (`https://awaui.com/docs/migration/wpf-mvvm-binding-validation.md`)
+- `migration/wpf-controls-events-graphics` — WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics (`https://awaui.com/docs/migration/wpf-controls-events-graphics.md`)
+- `migration/wpf-windowing-win32-deployment` — WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT (`https://awaui.com/docs/migration/wpf-windowing-win32-deployment.md`)
+
+---
+# Project structure
+Slug: `project-structure` | Section: `start` | Raw: `https://awaui.com/docs/project-structure.md`
+
+# Project structure
+
+AwAUI applications separate **shared application code** from **host heads**. The shared project contains components, state, ViewModels, styles, and application logic. Each host project selects the platform backend, renderer, text engine, and entry point for one target environment.
+
+This separation lets the same `Application` and `.awaui` components run in a desktop window, a browser canvas, or another host without changing the UI code.
+
+## Minimal desktop layout
+
+A minimal desktop application can be a single project:
+
+```text
+MyApp/
+├── MyApp.csproj
+├── Program.cs
+└── MainPage.awaui
+```
+
+| File | Responsibility |
+|---|---|
+| `MyApp.csproj` | References AwAUI packages or projects and enables `.awaui` compilation |
+| `Program.cs` | Composition root: creates platform services, renderer, host, and runs the application |
+| `MainPage.awaui` | Root visual component written in declarative markup |
+
+Use this layout for prototypes, samples, and small desktop tools.
+
+## Multi-host layout
+
+A product application usually uses a shared library plus one host project per target:
+
+```text
+MyApp.slnx
+src/
+├── MyApp/
+│   ├── MyApp.csproj
+│   ├── MyApplication.cs
+│   ├── App.awaui
+│   ├── Components/
+│   ├── ViewModels/
+│   └── Styles/
+├── MyApp.Desktop/
+│   ├── MyApp.Desktop.csproj
+│   └── Program.cs
+└── MyApp.Browser/
+    ├── MyApp.Browser.csproj
+    ├── Program.cs
+    └── wwwroot/
+```
+
+| Project | Responsibility | Should know about |
+|---|---|---|
+| `MyApp` | Shared application and UI | `Application`, components, state, CSS, platform-neutral services |
+| `MyApp.Desktop` | Desktop executable | Windowing backend, GPU/software renderer choice, command-line options, desktop packaging |
+| `MyApp.Browser` | WebAssembly executable | Browser canvas, static assets, WebAssembly packaging, WebGL/canvas selection |
+
+The shared project should not reference a concrete desktop or browser backend. Keep that dependency direction one-way: host heads reference the shared project, never the reverse.
+
+## The composition root
+
+The composition root is the small amount of code that chooses concrete implementations. In AwAUI it normally lives in `Program.cs`.
+
+Desktop projects reference `AwAUI.Desktop.App` and launch with zero-config `AwAppBuilder`:
+
+```csharp
+using AwAUI.Desktop;
+
+return AwAppBuilder.Create().Run<MyApplication>(args);
+// Or for single-window apps without an Application subclass:
+// return AwAppBuilder.Create().Run<MainPage>(args);
+```
+
+Browser and mobile hosts follow the same pattern using their platform entry packages (`AwAUI.Browser.App`, `AwAUI.iOS.App`, `AwAUI.Android.App`, `AwAUI.HarmonyOS.App`), while headless tests or custom embedding hosts can construct `UIHost` directly via `AwApp.CreateHost(...)`.
+
+All forms follow the same rule: application code stays platform-neutral, while the entry point selects platform and rendering implementations.
+
+## The shared `Application` class
+
+A multi-host application normally defines a shared `Application` subclass that overrides `CreateMainView()`:
+
+```csharp
+public sealed class MyApplication : Application
+{
+    protected override Node? CreateMainView() => new App();
+
+    protected override void ConfigureMainWindow(WindowOptions options)
+    {
+        options.Title = "My App";
+        options.Size = new Size(960, 640);
+    }
+}
+```
+
+- Desktop hosts wrap `CreateMainView()` in the main `Window` automatically (applying `ConfigureMainWindow`).
+- Browser, headless, and mobile hosts assign `CreateMainView()` directly to `SingleViewApplicationLifetime.MainView`.
+- Multi-window desktop apps can override `OnFrameworkInitializationCompleted()` for full control over `DesktopApplicationLifetime`.
+
+This keeps the shell component identical across targets.
+
+## Where `.awaui` files live
+
+A `.awaui` file is compiled into a partial C# component class. It can live in the shared project beside other C# files.
+
+Common companion files:
+
+| Pattern | Purpose |
+|---|---|
+| `App.awaui` | Declarative markup, embedded `@code`, and optional embedded styles |
+| `App.awaui.cs` | Partial class code-behind for larger state and logic |
+| `App.awaui.css` | Component-adjacent stylesheet when using the markup build integration |
+| `_Imports.awaui` | Shared directives such as common `@using` imports |
+
+Use `.awaui.cs` when constructor logic, large state graphs, or helper methods make the markup hard to scan. Keep visual structure in `.awaui`.
+
+## Styling layout
+
+A small application can keep styles in the component:
+
+```razor
+<style>
+    .panel {
+        padding: 24px;
+    }
+</style>
+```
+
+A larger application normally separates concerns:
+
+```text
+Styles/
+├── app.css
+├── tokens.css
+└── themes/
+```
+
+Use global styles only for true application-wide primitives such as CSS custom properties, default body-like surface rules, and theme registration. Use scoped styles for component-specific layout.
+
+## Assets and platform files
+
+Keep shared logical assets in the shared project when the engine can load them portably. Put host-specific files in the host project:
+
+| Asset type | Recommended location |
+|---|---|
+| Shared SVG/icons/images | Shared project or shared assets project |
+| Browser `index.html` and static files | Browser host `wwwroot` |
+| Windows/macOS/Linux packaging metadata | Desktop host or packaging project |
+| Android/iOS manifests and entitlements | Mobile host project |
+
+## Dependency rules
+
+Use these rules to keep the structure healthy:
+
+1. Shared UI code does not reference `AwAUI.Win32`, `AwAUI.MacOS`, `AwAUI.X11`, `AwAUI.Wayland`, `AwAUI.Browser`, `AwAUI.Android`, `AwAUI.iOS`, or `AwAUI.HarmonyOS` backends.
+2. Host projects reference the shared project.
+3. Components communicate through state, commands, services, and parameters rather than static platform APIs.
+4. Platform service access goes through abstractions in `AwAUI.Platform` or application-defined interfaces.
+5. Composition root code stays small and explicit.
+
+## Common mistakes
+
+### Putting backend references in the shared project
+
+This makes browser and mobile reuse difficult and can pull the wrong native dependencies into a target.
+
+### Treating `Program.cs` as application logic
+
+`Program.cs` should assemble and run the app. Business logic belongs in services, ViewModels, or components.
+
+### Creating platform-specific branches inside components
+
+Prefer lifetime and service abstraction boundaries. If the browser and desktop truly need different behavior, decide in the host or application initialization path, not randomly throughout visual components.
+
+## Next steps
+
+- Read [Application model](app-model.md) for the runtime lifecycle.
+- Read [.awaui component syntax](awaui-syntax.md) for component files.
+- Read [Reactive state](state.md) for local state, or [MVVM](mvvm.md) for larger ViewModel-driven applications.
+
+---
+# MVVM
+Slug: `mvvm` | Section: `essentials` | Raw: `https://awaui.com/docs/mvvm.md`
+
+# MVVM
+
+`AwAUI.Mvvm` provides classic MVVM building blocks for larger applications and for teams migrating existing Avalonia, WPF, or .NET UI code. It complements the fine-grained `State<T>` model rather than replacing it.
+
+Use MVVM when you need:
+
+- ViewModels with `INotifyPropertyChanged`
+- `ICommand` and async command abstractions
+- Validation and form state
+- Filtered or sorted collection views
+- ViewModel-first composition
+- Dependency injection through `IServiceProvider`
+- Reuse of existing .NET MVVM patterns
+
+For local UI state such as a dialog toggle or draft field, [Reactive state](state.md) is usually simpler.
+
+## `ObservableObject`
+
+`ObservableObject` is the base class for property-change notification:
+
+```csharp
+using AwAUI.Mvvm;
+
+public sealed class ProfileViewModel : ObservableObject
+{
+    string _name = "AwAUI Developer";
+    int _visits;
+
+    public string Name
+    {
+        get => _name;
+        set => SetProperty(ref _name, value);
+    }
+
+    public int Visits
+    {
+        get => _visits;
+        set => SetProperty(ref _visits, value);
+    }
+}
+```
+
+It provides `SetProperty` overloads and explicit `RaisePropertyChanged` methods. Use it for mutable ViewModel properties that the UI observes.
+
+## Commands
+
+`RelayCommand`, `RelayCommand<T>`, and `AsyncRelayCommand` implement command logic without depending on a specific external MVVM package.
+
+```csharp
+public sealed class TodoListViewModel : ObservableObject
+{
+    bool _canSave;
+
+    public RelayCommand SaveCommand { get; }
+    public RelayCommand<TodoItem> DeleteCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
+
+    public TodoListViewModel()
+    {
+        SaveCommand = new RelayCommand(Save, () => _canSave);
+        DeleteCommand = new RelayCommand<TodoItem>(item =>
+        {
+            if (item is not null) Delete(item);
+        });
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+    }
+
+    public bool CanSave
+    {
+        get => _canSave;
+        set
+        {
+            if (SetProperty(ref _canSave, value))
+                SaveCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    void Save() { }
+    void Delete(TodoItem item) { }
+    Task RefreshAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+```
+
+Command guidelines:
+
+- Use `RelayCommand` for synchronous actions.
+- Use `RelayCommand<T>` when the action needs a command parameter.
+- Use `AsyncRelayCommand` for asynchronous work.
+- Call `NotifyCanExecuteChanged()` when a property controlling `CanExecute` changes.
+- Use the default non-concurrent behavior of `AsyncRelayCommand` unless reentrancy is intentional.
+
+## Bridging ViewModels and reactive UI
+
+`ObservableStateAdapter<T>` bridges an `INotifyPropertyChanged` property to AwAUI's reactive dependency graph. Use it when `.awaui` markup should re-render automatically from ViewModel property changes, or when a two-way binding needs to write back to the ViewModel.
+
+This is the key interoperability point: you do not need to rewrite a ViewModel as `State<T>` just to use it in `.awaui`.
+
+## `CollectionView<T>`
+
+`CollectionView<T>` provides reactive filtering and sorting over a source collection without mutating the source list.
+
+Use it for scenarios such as:
+
+- Search filtering
+- Active/completed task filters
+- Sorted catalog rows
+- Views shared by multiple components
+
+Bind directly to the view in markup:
+
+```razor
+@foreach (var item in ItemsView)
+{
+    <TodoRow Item="@item" @key="item.Id" />
+}
+```
+
+Keep the source collection as the owner of data. Treat the view as a projection.
+
+## ViewModel-first composition with `ViewLocator` and `ViewHost`
+
+`ViewLocator` maps ViewModel types to views or factories:
+
+```csharp
+var locator = new ViewLocator(serviceProvider)
+    .Register<HomeViewModel, HomeView>()
+    .Register<SettingsViewModel>(vm => new SettingsView { ViewModel = vm });
+```
+
+`ViewHost` resolves the current ViewModel and renders the matching view:
+
+```razor
+<ViewHost ViewModel="@_currentViewModel.Value" Locator="@_locator" />
+```
+
+The host wraps the resolved view in a data-context scope. If no view matches, it uses the configured fallback or a simple text representation.
+
+Use this pattern when navigation or workspace composition is driven by ViewModel type rather than hard-coded visual tree branches.
+
+## Dependency injection
+
+`ServiceProviderExtensions` works with a standard `IServiceProvider` abstraction rather than forcing a specific container package, and `AwAuiServiceProvider` uses a `FrozenDictionary`-backed lock-free lookup path (0.3.2+).
+
+In AwAUI 0.3.2+, components can inject services directly with zero reflection (NativeAOT-safe):
+
+- **`.awaui` components**: `@inject ILogger<Home> Logger` (supports generics, tuples, arrays, optional `T?`, and `@bind="Store.Prop"` skeleton projection; malformed/duplicate declarations report `AW4007`).
+- **Pure C# components (and `.awaui.cs`)**: `[Inject] protected partial ILogger Logger { get; }` (C# 13+ read-only `partial` property; invalid targets report `AW1015`).
+
+Lookup order is: nearest ancestor `ServiceProviderBoundary` / `ServiceScopeBoundary` → `UIHost` → `Application.Current` → fallback to ancestor `Context.Provide<T>`. `Transient` services stay stable for the lifetime of a mounted component instance.
+
+Keep container registration in the composition root (`UseHosting` / `UseServiceProvider`). Components and views should receive services through `@inject` / `[Inject]`, constructors, parameters, or `ServiceProviderBoundary` rather than static service locators.
+
+## Choosing signals or MVVM
+
+| Scenario | Recommended approach |
+|---|---|
+| Dialog open state, local draft, selected tab | `State<T>` / `Computed<T>` |
+| Small derived value inside one component | `Computed<T>` |
+| Existing `INotifyPropertyChanged` ViewModels | `ObservableObject` plus adapters |
+| Command-driven forms | `RelayCommand` / `AsyncRelayCommand` |
+| Filtered or sorted collections | `CollectionView<T>` |
+| ViewModel-first workspace or navigation | `ViewLocator` + `ViewHost` |
+| Shared application services | `IServiceProvider` registered in the composition root |
+
+Many real applications use both: MVVM for domain/application state and signals for small visual state.
+
+## Common mistakes
+
+### Creating a ViewModel for every visual detail
+
+Do not promote every hover state or local expansion state into a ViewModel. Keep transient UI state near the component.
+
+### Bypassing command `CanExecute`
+
+If a button should be disabled, expose the state through `CanExecute` and refresh it when inputs change. Do not only validate inside the command handler.
+
+### Mutating source collections when intending to update a view
+
+Be explicit about which object owns the data. `CollectionView<T>` projects the source; it is not a replacement for updating the underlying collection correctly.
+
+### Hiding the container inside components
+
+Register and compose services in the composition root. Passing a global static container through the UI makes lifecycle and testing harder.
+
+## Next steps
+
+- Compare with [Reactive state](state.md).
+- Use bindings in [.awaui component syntax](awaui-syntax.md).
+- Study the `ControlCatalog` sample for an end-to-end MVVM example.
+- Inspect running state in [DevTools, IDE tooling, and hot reload](devtools-and-hotreload.md).
+
+---
+# CSS, layout, and Tailwind v4
+Slug: `css-and-tailwind` | Section: `styling` | Raw: `https://awaui.com/docs/css-and-tailwind.md`
+
+# CSS, Layout & Tailwind v4
+
+AwAUI styles every element and control with a **pure C# CSS engine** (`AwAUI.Css`) and **layout engine** (`AwAUI.Layout`), eliminating XAML `Style` / `ControlTheme` / `Setter` boilerplate. On top of this foundation, AwAUI offers two independent UI stacks:
+
+- **Stack A (`AwAUI.Controls` + `AwAUI.Themes.Fluent`)**: Classic desktop controls with Fluent design tokens.
+- **Stack B (`AwAUI.Shadcn` + `AwAUI.Tailwind`)**: New York v4 Shadcn components with Tailwind v4 utility classes.
+
+![AwAUI CSS Cascade & Five Layout Modes: Global/Theme sheets, Scoped component CSS, Tailwind v4 utilities, and Inline styles resolved through @layer specificity and var(--*) tokens into ComputedStyle, feeding Flexbox, CSS Grid, Block, Inline Formatting, and Table layout passes](/diagrams/css-layout-engine.svg)
+
+---
+
+## CSS Engine (`AwAUI.Css`)
+
+`AwAUI.Css` parses standard CSS stylesheets, evaluates selectors and specificity, resolves cascade layers (`@layer`), inherits `Font` / `Text` / `Interaction` properties, and computes `ComputedStyle` values for every node.
+
+### Supported Property Groups
+
+Defined in `src/AwAUI.Css/Properties.json`:
+
+| Group | Inherited | Examples |
+|---|---|---|
+| **Box** | No | `display`, `box-sizing`, `width`, `height`, `min-width`, `max-width`, `margin-*`, `padding-*`, `overflow` |
+| **Position** | No | `position` (`static`, `relative`, `absolute`, `fixed`, `sticky`), `top`, `right`, `bottom`, `left`, `z-index` |
+| **Flex & Grid** | No | `flex-direction`, `flex-wrap`, `justify-content`, `align-items`, `align-content`, `align-self`, `gap`, `grid-template-columns`, `grid-template-rows`, `justify-items`, `justify-self` |
+| **Border** | No | `border-width`, `border-style`, `border-color`, `border-radius` |
+| **Background** | No | `background-color`, `background-image` (gradients), `background-clip`, `background-origin` |
+| **Effects** | No | `opacity`, `box-shadow`, `mix-blend-mode`, `isolation`, `mask-*` |
+| **Transform** | No | `transform`, `transform-origin`, `transform-box`, `backface-visibility`, `transform-style` |
+| **Animation** | No | `transition-*`, `animation-*` |
+| **Behavior** | No | `pointer-events`, `scroll-behavior`, `overscroll-behavior`, `scroll-snap-*`, `scrollbar-width` |
+| **Font** | Yes | `font-family`, `font-size`, `font-weight`, `font-style`, `font-kerning` |
+| **Text** | Yes | `color`, `text-align`, `text-decoration-*`, `text-overflow`, `white-space`, `word-break`, `overflow-wrap`, `text-transform` |
+| **Interaction** | Yes | `cursor`, `user-select` |
+
+CSS custom properties (`--var-name` / `var(--var-name)`), `@media`, `@container`, `@keyframes`, and `@layer` are supported.
+
+---
+
+## Layout Engine (`AwAUI.Layout`)
+
+`AwAUI.Layout` implements dedicated layout passes driven by `display` and `position`:
+
+- **Flexbox** (`display: flex` / `inline-flex`) — `LayoutEngine.Flex.cs`
+- **CSS Grid** (`display: grid` / `inline-grid`) — `LayoutEngine.Grid.cs` (supports `fr`, `auto`, `minmax()`, fixed tracks, gaps, alignment)
+- **Block & Inline** (`display: block`, `inline`, `inline-block`, `flow-root`) — `LayoutEngine.Block.cs` & `LayoutEngine.Inline.cs`
+- **Table** (`display: table`, `table-row`, `table-cell`, etc.) — `LayoutEngine.Table.cs`
+- **Absolute / Fixed / Sticky** (`position: absolute | fixed | sticky`) — `LayoutEngine.Absolute.cs`
+
+### Layout Panels in `AwAUI.Controls`
+
+If you prefer XAML-style panel names, `AwAUI.Controls` provides thin wrappers over CSS layout:
+- `StackPanel`, `WrapPanel`, `Grid` (accepts CSS tracks such as `1fr 2fr`), `UniformGrid`, `RelativePanel`
+- `DockPanel` (reads `data-dock` on children; fills remaining area with the last child by default)
+- `Canvas` (places children with `data-canvas-left`, `data-canvas-top`, `data-canvas-right`, or `data-canvas-bottom`)
+
+---
+
+## Stack A: `AwAUI.Themes.Fluent` + `AwAUI.Controls`
+
+`AwAUI.Controls` renders semantic `aw-*` classes and named `part` attributes. With the 0.3 entry packages (`AwAUI.Desktop.App`, etc.), Fluent theme is enabled by default — no manual theme setup is required:
+
+```csharp
+AwAppBuilder.Create()
+    .Run<MyApplication>(args);
+```
+
+When composing manually without an `.App` entry package (or after calling `AppTheme.Use(AppTheme.None)`), call `host.UseFluentTheme()` inside `.ConfigureHost(...)`.
+
+Switch between Light and Dark variants at runtime:
+
+```csharp
+FluentTheme.SetVariant(root, FluentThemeVariant.Dark);
+```
+
+Fluent exposes CSS tokens such as `--aw-bg`, `--aw-surface`, `--aw-text`, `--aw-text-muted`, `--aw-border`, `--aw-accent`, `--aw-accent-text`, `--aw-font-family`, and `--aw-font-size`. You can override `aw-*` rules in your own `<style>` or external CSS file loaded via `.UseStyleSheetFile("Styles/app.css")`.
+
+---
+
+## Stack B: `AwAUI.Shadcn` + `AwAUI.Tailwind` (v4)
+
+`AwAUI.Shadcn` provides New York v4 components (dialogs, sheets, drawers, forms, command palettes, comboboxes, calendars, date pickers, data tables, carousels, sidebars, toasts via `Sonner` / `Toaster`).
+
+### Registering Shadcn & Tailwind
+
+`AwAUI.Shadcn` registers its pre-generated component CSS when loaded. On desktop/mobile/browser hosts, call `.UseShadcnTheme()` on the app builder (or `ShadcnTheme.Register()` before mounting the root) so the Shadcn stylesheet replaces the default Fluent theme and orders its cascade layers ahead of component stylesheets:
+
+```csharp
+AwAppBuilder.Create()
+    .UseShadcnTheme()
+    .Run<MyApplication>(args);
+```
+
+Toggle window-wide dark mode (including portaled dialogs/popups):
+
+```csharp
+ShadcnTheme.SetDark(root, true);  // Dark mode
+ShadcnTheme.SetDark(root, false); // Light mode
+```
+
+*(Using the `.dark` CSS class on a regular element also scopes the dark palette to that element's subtree, though it does not cross portal boundaries.)*
+
+### Using Tailwind v4 Utility Classes
+
+Pass utility classes directly via `class` (on intrinsic elements) or `Class` (on components):
+
+```razor
+@using AwAUI.Shadcn
+
+<div class="flex flex-col gap-4 p-6 rounded-xl border bg-card text-card-foreground">
+    <AwAUI.Shadcn.Label Id="workspace-label" For="workspace">Workspace name</AwAUI.Shadcn.Label>
+    <AwAUI.Shadcn.Input Id="workspace" @bind-Value="workspaceName" aria-labelledby="workspace-label" />
+    <AwAUI.Shadcn.Button Variant="ButtonVariant.Outline" Class="self-end">Save</AwAUI.Shadcn.Button>
+</div>
+```
+
+`AwAUI.Tailwind` includes a pure C# Tailwind v4 compiler (`TailwindCompiler`) that scans `.awaui` / `.cs` sources or compiles utility classes at runtime (demonstrated in `samples/ShadcnGallery`).
+
+## Build-time CSS minification
+
+When `AwAUI.Markup` compiles and embeds stylesheets into generated C# code during build and publish, **CSS minification is enabled by default** for every build-time style pipeline:
+
+- Component styles (`<style>`, `<style global>`, adjacent `*.awaui.css` / `*.awaui.global.css`, and inline `<svg><style>`)
+- Project-level shared stylesheets (`<AwAUIGlobalStylesheet>`)
+- Tailwind build-time stylesheets (`<AwAUITailwindStylesheet>`)
+
+The minifier strips regular comments (while preserving `/*! ... */` license comments), redundant whitespace and line breaks, and trailing semicolons before `}`, while keeping CSS-significant tokens intact (descendant selectors, `calc()` operator spacing, media/supports queries, strings, unquoted `url(...)`, hex escapes, and custom-property whitespace values such as `--x: ;` and `var(--x, )`).
+
+To disable minification (globally, for `Debug` builds only, or specifically for Tailwind), set MSBuild properties in your `.csproj`:
+
+```xml
+<PropertyGroup>
+  <!-- Disable minification for all build-time emitted CSS (default: true) -->
+  <AwAUICssMinify>false</AwAUICssMinify>
+
+  <!-- Or disable only in Debug builds: -->
+  <!-- <AwAUICssMinify Condition="'$(Configuration)' == 'Debug'">false</AwAUICssMinify> -->
+
+  <!-- Optional Tailwind-only override (inherits AwAUICssMinify when omitted): -->
+  <!-- <AwAUITailwindMinify>false</AwAUITailwindMinify> -->
+</PropertyGroup>
+```
+
+## Cascade priority, invalidation cost, and debugging
+
+Understanding cascade order and invalidation categories eliminates most “why didn't my style apply?” and frame-drop issues:
+
+1. **Cascade precedence (lowest to highest)**: `@layer` declaration order (base theme → component styles → utility layer) < unlayered global CSS < `<style>` component rules < inline `style="..."` overrides.
+2. **Paint-only vs. layout-dirty properties**:
+   - **Paint-only (low cost)**: `color`, `background-color`, `border-color`, `opacity`, `box-shadow`, `transform`.
+   - **Layout-dirty (moderate/high cost)**: `width`, `height`, `padding`, `margin`, `display`, `flex-direction`, `gap`, `font-size`.
+3. **Zero-teardown live theme switching**: Both `FluentTheme.SetVariant(...)` and `ShadcnTheme.SetDark(...)` update root CSS custom properties (`--aw-*` / `--background`) and trigger a targeted style recalculation without destroying components, input focus, or scroll state.
+
+> [!TIP]
+> When a rule is unexpectedly overridden, press **F12** to open the built-in DevTools inspector, pick the element, and inspect matched selectors, `@layer` precedence, and resolved `var(--*)` values live.
+
+> [!NOTE]
+> `AwAUI.Themes.Fluent` and `AwAUI.Shadcn` are designed as two clean, independent stacks. Avoid mixing Fluent and Shadcn theme stylesheets in the same `UIHost` unless you intentionally isolate them.
+
+## Next steps
+
+- Read [`.awaui` component syntax](awaui-syntax.md) for `<style>` and `<style global>`.
+- Read [Project structure](project-structure.md) to organize shared stylesheets.
+- Read [Application model](app-model.md) to see how themes register through host configuration.
+
+---
+# Migrating from WPF — Deep Analysis & Migration Roadmap
+Slug: `migrating-from-wpf` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migrating-from-wpf.md`
+
+# Migrating from WPF to AwAUI: Deep Analysis & Roadmap
+
+This handbook is written for engineering teams maintaining production **WPF** applications (both legacy **.NET Framework 4.x** and modern **.NET 8–10 `net*-windows`** codebases) who need cross-platform reach, NativeAOT deployment, modern CSS/Tailwind styling, or higher rendering throughput without abandoning C# and .NET.
+
+Every API signature, behavioral difference, and capability boundary in this handbook is verified directly against the AwAUI source tree—including areas where AwAUI intentionally diverges from WPF or does not yet provide a 1:1 built-in replacement.
+
+> [!TIP]
+> Migrating with an AI coding agent (Claude Code, Cursor, Codex, or Antigravity)? Feed the dedicated standalone WPF migration pack directly to your agent:
+> - English: `https://awaui.com/llms-wpf.txt` (or `https://awaui.com/llms/wpf-migration.txt`)
+> - Chinese: `https://awaui.com/llms-wpf.txt?locale=zh-CN` (or `https://awaui.com/llms/wpf-migration.txt?locale=zh-CN`)
+> - Always pair with system guardrails: `https://awaui.com/llms/rules.txt`
+
+## 1. Deep Architectural Comparison: WPF vs. AwAUI
+
+| Dimension | WPF (`.NET Framework 4.x` / `.NET 8–10 WindowsDesktop`) | AwAUI (`.NET 8 / 10 / 11`) |
+|---|---|---|
+| **Target Platforms** | **Windows-only** (`-windows` TFM, Win32 + COM STA) | **7 native targets**: Windows (Win32 + D3D11), macOS (AppKit + Metal), Linux (X11/Wayland + Vulkan/GLES), Browser WebAssembly (WebGL2), Android, iOS, HarmonyOS (`libAwAUIApp.so` NativeAOT) |
+| **Rendering Pipeline** | `Visual` retained tree → `wpfgfx` / `milcore.dll` (Direct3D 9Ex) + DirectWrite/GDI text + dedicated MIL render thread | Pure C# pipeline: `Component` → `Element` → CSS Cascade → CSS Layout → `DisplayList` + `VisualSlot` composition bypass → D3D11 / Metal / Vulkan / GLES / WebGL2 + pure C# software fallback |
+| **Markup & Compilation** | `.xaml` compiled to binary BAML resource, parsed at runtime by `Baml2006Reader` / reflection | `.awaui` single-file components compiled at build time via Roslyn Source Generators into strongly typed C# `Build()` (zero BAML, zero runtime XAML parsing), or pure C# code-first `Component.Build()` (`AwAUIUseMarkup=false`) |
+| **Property System** | Static `DependencyProperty.Register` / `RegisterAttached`, value precedence table, `Freezable`, `CoerceValueCallback` | Standard C# `{ get; set; }` component props (Roslyn-generated `PropsEqual` / `AdoptProps`), `ControllableState<T>` for controlled/uncontrolled dual mode, `ConditionalWeakTable<Node, T>` / `data-*` for attached metadata |
+| **Styling & Theming** | `Style`, `BasedOn`, `Trigger`, `DataTrigger`, `ControlTemplate`, `VisualStateManager`, `ResourceDictionary` / `MergedDictionaries` | Standard CSS cascade & layers, `<style>`, CSS custom properties (`var(--token)`), `[part="..."]` & `data-*` selectors, and **Tailwind v4** |
+| **Layout Model** | XAML two-pass `MeasureOverride` / `ArrangeOverride` (`Grid`, `StackPanel`, `DockPanel`, `WrapPanel`, `Canvas`, `UniformGrid`, `Viewbox`) | Standard CSS **Flexbox, Grid, Block, Inline, Table** + compatible `AwAUI.Controls` panels (`StackPanel`, `WrapPanel`, `DockPanel`, `Grid`, `UniformGrid`, `Canvas`, `Viewbox`, `ScrollViewer`, `RelativePanel`, `GridSplitter`) |
+| **State & Binding** | `DataContext` inheritance, reflection `{Binding}`, `INotifyPropertyChanged`, `ObservableCollection<T>`, `IValueConverter`, `MultiBinding` | Fine-grained reactive `[State]` / `State<T>` / `Computed<T>` + `AwAUI.Mvvm` (`ObservableObject`, `RelayCommand`, `AsyncRelayCommand`, `CollectionView<T>`, `ObservableStateAdapter<T>`, `ValidationBinding`, `ViewLocator`, `DataContextScope`) |
+| **Event Model** | Routed Events (`Tunnel` via `Preview*` → `Bubble`), `e.Handled`, `RoutedCommand` + `CommandManager.RequerySuggested` | DOM-model propagation (`EventPhase.Capturing` via `*Capture` → `AtTarget` → `Bubbling`), separate `e.StopPropagation()` and `e.PreventDefault()`, explicit `ICommand.NotifyCanExecuteChanged()`, cross-platform `KeyGesture.Parse("Mod+S")` |
+| **Win32 Native Hosting & Airspace** | `HwndHost` / `WindowsFormsHost` (suffers from classic WPF Airspace: child HWND always renders on top of WPF popups) | `NativeViewHost` backed by `Win32NativeViewHostManager` (`BeginDeferWindowPos` atomic frame sync + `CreateRoundRectRgn`), with built-in Airspace mitigation via `Snapshot` (`Bitmap`) + `OnOverlayOcclusionChanged` (`AwAUI.WebView` `AutoFreezeOnOverlay = true`) |
+| **NativeAOT & Single-File Size** | **Unsupported** (Microsoft explicitly does not support `PublishAot` for WPF due to BAML/XAML reflection, COM/STA, and dynamic type loading; self-contained runtime deployment typically 60–150+ MB) | **First-class NativeAOT** (`<PublishAot>true</PublishAot>`): verified Windows 11 x64 single-file binary with 6 full business benchmarks measures **8.73 MiB** (`SizeOptimized=true` + `StripSymbols=true`) with **277.9 ms** cold start |
+| **Diagnostics & Testing** | Visual Studio Live Visual Tree / Snoop; automated UI tests require real Windows desktop session + UIAutomation / FlaUI / Appium | Built-in **F12 DevTools** (element tree, CSS box model, layout, state graph, perf); **deterministic `AwAUI.Headless`** platform with scriptable `RunFrame()`, clipboard, file pickers, notifications, and screenshots runnable in headless Linux/macOS/Windows CI |
+
+> [!NOTE]
+> **Verified Windows 11 NativeAOT Reference Numbers**: On Windows 11 (Intel Core i7-11700F, 144Hz, Win32 + D3D11, `.NET 11 NativeAOT`), AwAUI's measured single-file binary is **8.73 MiB**, counter cold start is **277.9 ms**, idle memory is **13.77 MiB**, and high-density workloads hold **143.8–144.0 fps** (100k-row virtualized list at `0.10 ms` CPU/frame, 2,000-node animated canvas via `VisualSlot` at `2.01 ms` CPU/frame, and 2,400-cell live dashboard via `BindFormatted` + `contain: layout size` at `124.7 fps`).
+
+## 2. Honest Capability & Gap Matrix (Zero Sugarcoating)
+
+Before committing a production WPF codebase to migration, evaluate which WPF subsystems map directly, which require architectural adaptation, and which are **not** built into core `AwAUI` today:
+
+| WPF Subsystem | AwAUI Core Status | Exact Equivalent or Migration Strategy |
+|---|---|---|
+| **Standard Desktop Controls** (`Button`, `TextBox`, `ComboBox`, `ListBox`, `TreeView`, `TabControl`, `Menu`, `ContextMenu`, `Slider`, `ProgressBar`, `DatePicker`, `Calendar`, `Expander`, `Popup`, `ToolTip`, `GridSplitter`) | **Built-in** | `AwAUI.Controls` + `AwAUI.Themes.Fluent` (or modern `AwAUI.Shadcn` + `AwAUI.Tailwind`) |
+| **DataGrid & Hierarchical Grid** (`DataGrid`, third-party TreeListView) | **Built-in** | `AwAUI.Controls.DataGrid` (`DataGrid` + `TreeDataGrid`) or `AwAUI.Shadcn.DataTable<T>`. **AOT note**: `DataGridTextColumn.Binding` string paths and `AutoGenerateColumns` use reflection; use `DataGridTemplateColumn`, `TreeDataGrid` (`TextColumn<T>`/`TemplateColumn<T>`), or `DataTable<T>` for zero-reflection NativeAOT. |
+| **Virtualized Lists** (`VirtualizingStackPanel`, `ItemsControl`) | **Built-in** | `ItemsRepeater` (O(1) fixed height or measured variable height, multi-lane grid via `Lanes`, requires constrained viewport) and `AwAUI.Controls.Primitives.Virtualizer`. Note: `ItemsControl`/`ListBox`/`TreeView` default to `IsVirtualized = false`. |
+| **MVVM Infrastructure** (`ObservableObject`, `ICommand`, `ICollectionView`, `INotifyDataErrorInfo`, `DataTemplate` view resolution) | **Built-in** | `AwAUI.Mvvm` (`ObservableObject`, `RelayCommand`, `AsyncRelayCommand`, `CollectionView<T>`, `ValidationBinding`, `ViewLocator`, `ViewHost`, `DataContextScope`, `ObservableStateAdapter<T>`) + existing `CommunityToolkit.Mvvm` ViewModels work unchanged. |
+| **Custom 2D Vector Drawing** (`OnRender(DrawingContext)`, `DrawingVisual`, `Path`, `Canvas`) | **Built-in** | `DrawingSurface` (`Measure`, `Draw`, `PaintVersion`, `InvalidatePaint()`) + `AwAUI.Graphics.DrawingContext`, `Svg` / `Icon` (`LucideIcons.*`), and `AwAUI.Charts`. |
+| **Audio / Video & WebView2** (`MediaElement`, `WebView2`) | **Built-in (optional packages)** | `AwAUI.Media` (`.UseMedia()`, `<Video>`, `<Audio>`, `AudioPlayer`, `MediaController`) and `AwAUI.WebView` (with `AutoFreezeOnOverlay = true`). |
+| **Win32 HWND Interop** (`WindowInteropHelper`, `HwndHost`) | **Built-in** | `Window.TryGetPlatformHandle()` returns Win32 `HWND`; `NativeViewHost` hosts child HWNDs with `BeginDeferWindowPos` sync and Airspace snapshot fallback. |
+| **Rich Text Editor / `FlowDocument` / XPS Printing** (`RichTextBox`, `FlowDocumentScrollViewer`, `PrintDialog`, `FixedDocument`) | **Not in Core `AwAUI`** | Core `AwAUI` does **not** ship a `FlowDocument` paginator, XPS pipeline, or `PrintDialog`. Use sibling ecosystem packages where available (e.g. `AwA.Arc.RichTextEditor` / `AwA.Arc.Markdown` / `AwA.Arc.Pdf`), generate PDFs via QuestPDF/SkiaSharp and open via `Launcher.LaunchFileAsync`, or invoke OS print APIs from a Windows host service. |
+| **Ribbon & Docking Managers** (`System.Windows.Controls.Ribbon`, AvalonDock) | **Not in Core `AwAUI`** | Core `AwAUI` provides `Menu`, `SplitView`, `TabControl`, `GridSplitter`, and `Resizable`. Full Office Ribbon and Docking layouts live in the sibling `AwA.Arc` ecosystem (`AwA.Arc.Ribbon`, `AwA.Arc.Dock`) rather than core `AwAUI`. |
+| **3D Graphics** (`Viewport3D`, HelixToolkit) | **Not in Core `AwAUI`** | Core `AwAUI` is a 2D UI engine (with CSS 3D perspective transforms via `PushPerspectiveLayer`). True 3D scene rendering requires `AwA.Arc.Graphics3D` or embedding a native D3D11/Vulkan/WebGL viewport via `NativeViewHost` / `GpuSurface`. |
+| **Windows Ink / Stylus Canvas** (`InkCanvas`, `StrokeCollection`) | **Not in Core `AwAUI`** | Pointer events expose `PointerType` (pen/touch/mouse) and `Pressure` (`float`), so custom inking can be built on `DrawingSurface`, but there is no drop-in `InkCanvas` stroke serializer or Windows ink recognition engine. |
+| **WinForms Embedding & ActiveX** (`WindowsFormsHost`, COM ActiveX) | **Windows-only workaround** | No `WindowsFormsHost` wrapper exists. Raw Win32 child HWNDs can be hosted on Windows via `NativeViewHost`, but doing so ties that view to Windows; isolate behind an interface and migrate gradually. |
+| **HLSL Pixel Shaders** (`ShaderEffect`) | **Different model** | No WPF `ShaderEffect` API. Standard UI effects use CSS `filter` / `backdrop-filter` / `box-shadow` / gradients, or custom `DrawingContext` / `GpuSurface` integration. |
+| **ClickOnce Deployment** | **Replaced** | ClickOnce is Windows/.NET-specific. Replace with NativeAOT single-file executables, MSIX/Inno Setup (Windows), `.app`/DMG (macOS), AppImage/Flatpak (Linux), static CDN hosting (Browser WASM), or store packages (Android/iOS/HarmonyOS). |
+
+## 3. Step 1: Choose Your Target Component Stack
+
+AwAUI ships two first-class component stacks that share the same core engine, `AwAUI.Controls.Primitives`, `AwAUI.Charts`, and `AwAUI.Icons.Lucide`:
+
+- **Lowest friction for classic WPF LOB / desktop apps → `AwAUI.Controls` + `AwAUI.Themes.Fluent` + `AwAUI.Controls.DataGrid` + `AwAUI.Mvvm`**:
+  - Preserves familiar desktop controls (`TextBox`, `ComboBox`, `NumericUpDown`, `DatePicker`, `ListBox`, `TreeView`, `TabControl`, `SplitView`, `Menu`, `DataGrid`, `TreeDataGrid`) and classic compatibility panels (`StackPanel`, `DockPanel`, `Grid`, `WrapPanel`, `Canvas`, `UniformGrid`, `ScrollViewer`, `Viewbox`).
+  - Enabled automatically when referencing `AwAUI.Desktop.App` (or via `.ConfigureHost(host => host.UseFluentTheme())` in custom hosts).
+- **UI modernization for SaaS / AI / design-system products → `AwAUI.Shadcn` + `AwAUI.Tailwind`**:
+  - Composable New York v4 component library (`Card`, `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Command`, `Sidebar`, `DataTable<T>`, `Sonner`, `Combobox`, `Bubble`, `Message`, `Questionnaire`) styled with Tailwind v4 utilities and CSS custom properties.
+  - Set `<AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>` in `.csproj` to prevent `<Button>` / `<Slider>` / `<Calendar>` / `<Tabs>` tag collisions with `AwAUI.Controls`, and call `.UseShadcnTheme()` on `AwAppBuilder` (or `ShadcnTheme.Register()` in `Application.Initialize()`).
+
+Pick **one primary stack** per application to avoid visual inconsistency and markup tag ambiguity.
+
+## 4. Five-Phase Incremental Migration Roadmap
+
+Never attempt a single big-bang rewrite PR on a large WPF codebase. Execute migration in five verifiable phases:
+
+1. **Phase 0 · Pre-Flight & Decoupling (`.NET Framework` → `.NET 10`, UI-Free Core)**
+   - If still on `.NET Framework 4.x`, first upgrade shared domain, persistence, and ViewModel assemblies to SDK-style `net10.0` (eliminating `PresentationFramework` / `WindowsBase` references from ViewModels, replacing `System.Windows.Visibility`, `Brush`, `MessageBox`, `Dispatcher`, and `CommandManager.RequerySuggested` with UI-neutral abstractions).
+   - Audit XAML files, `ControlTemplate`s, `IValueConverter`s, `HwndHost` usages, and third-party controls (DevExpress / Telerik / Syncfusion / MahApps / Prism). Use the [WPF → AwAUI Cheat Sheet](migration/wpf-cheat-sheet.md).
+2. **Phase 1 · AwAUI Host Shell & Multi-Head Solution**
+   - Create a UI-agnostic `MyApp.UI` library (`net10.0`, **no `-windows` suffix**) plus a `MyApp.Desktop` host referencing `AwAUI.Desktop.App` (`AwAppBuilder.Create().Run<MyApplication>(args)`).
+   - Use unified `Platform.*` services (`Platform.Files`, `Platform.Clipboard`, `Platform.Dialogs`, `Platform.Notifications`, `Platform.Tray`, `Platform.Launcher`), themes, and Debug-only `.UseDevToolsPanel()` ([App Lifecycle, Windowing, Win32 & Deployment](migration/wpf-windowing-win32-deployment.md)).
+3. **Phase 2 · Design Tokens & Layout System**
+   - Port `ResourceDictionary` brushes, typography, spacing, and Light/Dark themes into CSS custom properties (`:root` / `[data-theme="dark"]`) and global stylesheets ([Styles, Triggers, Templates & Storyboards to CSS](migration/wpf-styles-triggers-templates.md)).
+   - Establish layout conventions (CSS Flexbox/Grid for new screens; `AwAUI.Controls` panels where rapid structural porting helps).
+4. **Phase 3 · Incremental View, MVVM & Control Porting**
+   - Ship 1–2 high-value vertical slices end to end first (verifying CJK IME, high-DPI scaling, keyboard shortcuts, theme switching, and dialogs).
+   - Convert `.xaml` views to `.awaui` + `<style>` ([XAML & Layout to `.awaui`](migration/wpf-xaml-layout-to-awaui.md)), reuse existing ViewModels through AOT-safe `ObservableStateAdapter.For` ([MVVM, Binding & Validation](migration/wpf-mvvm-binding-validation.md)), and port `UserControl`s, `CustomControl`s, `DataGrid`s, and `OnRender` canvases ([DependencyProperty, Events, DataGrid & Graphics](migration/wpf-controls-events-graphics.md)).
+5. **Phase 4 · `AwAUI.Headless` CI, NativeAOT & Cross-Platform Expansion**
+   - Replace flaky Win32 UIAutomation/FlaUI tests with deterministic `AwAUI.Headless` integration tests (`HeadlessPlatform.RunFrame()`).
+   - Validate `<PublishAot>true</PublishAot>` with zero trim/AOT warnings, then add macOS, Linux, Browser WebAssembly, Android, iOS, or HarmonyOS host heads without changing shared UI code.
+
+## 5. High-Risk WPF Migration Pitfalls & Mitigations
+
+| Risk Area | Classic WPF Pattern | Why It Breaks & Exact AwAUI Fix |
+|---|---|---|
+| **Silent `CommandManager.RequerySuggested` dependency** | `RelayCommand` / `RoutedCommand` buttons auto-enable/disable without explicit notifications | AwAUI has no global command polling loop. Call `RelayCommand.NotifyCanExecuteChanged()` explicitly in property setters (or bind `IsEnabled` / `Disabled` directly to reactive state). |
+| **Margin & Padding coordinate order** | `Margin="16,8"` (H, V) and `Margin="10,20,30,40"` (Left, Top, Right, Bottom) | CSS uses **Vertical, Horizontal** (`margin: 8px 16px;`) and **Top, Right, Bottom, Left** (`margin: 20px 30px 40px 10px;`). Treating them identically silently scrambles spacing. |
+| **Blocking `window.ShowDialog()`** | Synchronous nested message loop returning `bool?` | AwAUI dialogs are async and non-reentrant: `var result = await dialog.ShowDialogAsync<MyResult>(owner);` and `dialog.Close(value)`. Refactor callers to `async Task`. |
+| **Reflection bindings & `DataGrid` under NativeAOT** | String-path `{Binding}`, `new SortDescription("Name")`, `DataGridTextColumn.Binding = "Name"` | String-path `AwAUI.Mvvm.Binding`, `ObservableStateAdapter.For<T>(vm, "Prop")`, `new SortDescription("Prop")`, and `DataGridTextColumn.Binding` rely on runtime reflection. For `<PublishAot>true</PublishAot>`, use compiled delegates: `ObservableStateAdapter.For(vm, nameof(vm.Prop), s => s.Prop, (s, v) => s.Prop = v)`, `SortDescription.Create<T>(x => x.Prop)`, `DataGridTemplateColumn`, `TreeDataGrid` (`TextColumn<T>`), or `DataTable<T>`. |
+| **Thread affinity & `Dispatcher.Invoke`** | Background thread mutating `ObservableCollection` via `EnableCollectionSynchronization` or `Application.Current.Dispatcher.Invoke` | Replace with `State<T>.Value` / `State<T>.Update(...)` (auto-marshals to `IDispatcher`), or explicit `IDispatcher.Post(Action)` / `IndependentWindowHandle.InvokeAsync(...)`. Never read/mutate UI collections off the UI thread. |
+| **Reassigning `Window.Content` at runtime** | `MainWindow.Content = new SecondPage();` | `AwAUI.UI.Window.Content` throws `InvalidOperationException` if modified after `Show()`. Mount a stable root component and switch views via `[State]`, `ViewHost`, `NavigationHost`, or `AwAUI.Router` (`<RouterView>`). |
+| **Win32 dialogs & `System.Windows.*` leakage in ViewModels** | `MessageBox.Show`, `OpenFileDialog`, `Visibility`, `SolidColorBrush` inside ViewModels | Extract platform services behind interfaces in Phase 0, wired at the app edge to unified `Platform.*` (`Platform.Files`, `Platform.Clipboard`, `Platform.Launcher`, `Platform.Notifications`, `Platform.Tray`), and use `bool` / semantic enums in ViewModels instead of UI types. |
+
+## Handbook Chapters
+
+1. [WPF → AwAUI Complete Cheat Sheet](migration/wpf-cheat-sheet.md)
+2. [WPF XAML & Layout Panels to `.awaui` and CSS](migration/wpf-xaml-layout-to-awaui.md)
+3. [WPF Styles, Triggers, ControlTemplates & Storyboards to CSS](migration/wpf-styles-triggers-templates.md)
+4. [WPF MVVM, Data Binding, Commands & Validation Migration](migration/wpf-mvvm-binding-validation.md)
+5. [WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics](migration/wpf-controls-events-graphics.md)
+6. [WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT](migration/wpf-windowing-win32-deployment.md)
+
+## Related Guides
+
+- [Build with AI (`llms-wpf.txt` & Agent Rules)](build-with-ai.md)
+- [Getting started](getting-started.md)
+- [Component library](component-library.md)
+- [NativeAOT deployment](native-aot.md)
+- [Migrating from Avalonia](migrating-from-avalonia.md)
+
+---
+# WPF → AwAUI Complete Cheat Sheet
+Slug: `migration/wpf-cheat-sheet` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-cheat-sheet.md`
+
+# WPF → AwAUI Complete Cheat Sheet
+
+Keep this source-verified side-by-side reference open while translating WPF views, styles, ViewModels, controls, and Windows platform code into AwAUI.
+
+## 1. Project Setup, SDK & Startup
+
+| WPF | AwAUI | Notes |
+|---|---|---|
+| `<TargetFramework>net8.0-windows</TargetFramework>` + `<UseWPF>true</UseWPF>` | `<TargetFramework>net10.0</TargetFramework>` (UI core) | Shared UI library requires **no `-windows` TFM** and runs across all 7 platforms. |
+| `App.xaml` + `StartupUri="MainWindow.xaml"` | `Program.cs` (`AwAppBuilder.Create()`) + `Application` subclass | Explicit composition root; zero runtime BAML parsing. |
+| `Application.OnStartup(StartupEventArgs e)` | `Application.Initialize()` + `OnFrameworkInitializationCompleted()` | Switch on `Lifetime` (`DesktopApplicationLifetime` vs `SingleViewApplicationLifetime`). |
+| `Application.ShutdownMode` | `DesktopApplicationLifetime.ShutdownMode` | `OnLastWindowClose`, `OnMainWindowClose`, `OnExplicitShutdown`. |
+| `Application.Current.Shutdown(code)` | `desktop.TryShutdown(code)` / `desktop.Shutdown(code)` | `TryShutdown` allows `ShutdownRequested` cancellation; `Shutdown` forces exit. |
+| `DispatcherUnhandledException` | `ErrorBoundary` component + standard `AppDomain` / `TaskScheduler` hooks | `ErrorBoundary` isolates component tree failures with `Reset()`. |
+| Visual Studio Live Visual Tree / Snoop | Built-in **F12 DevTools** (`#if DEBUG .UseDevToolsPanel() #endif`) | Debug-only `AwAUI.DevTools` package; inspects element tree, CSS box model, layout, and state. |
+
+## 2. XAML Markup & Directives
+
+| WPF (`.xaml`) | AwAUI (`.awaui`) | Notes |
+|---|---|---|
+| `x:Class="MyApp.Views.OrderView"` | File name + namespace (optional `OrderView.awaui.cs` partial class) | Compiled via Roslyn Source Generator at build time. |
+| `xmlns:local="clr-namespace:..."` | `@using MyApp.Components` (or `_Imports.awaui`) | Standard C# namespace imports; no XML prefixes. |
+| `x:Name="SearchBox"` | `Ref<Element> _searchRef = new();` + `ref="_searchRef"` | Direct element handle for focus, geometry, `SetStyleOverride`, or `Popup` anchoring. |
+| `x:Static` | `@MyConstants.DefaultTimeout` | Direct compile-time C# expression. |
+| `Visibility="Collapsed"` | `@if (_visible) { ... }` or CSS `display: none;` | `@if` unmounts the subtree; `display: none` keeps state mounted while removing from layout. |
+| `Visibility="Hidden"` | CSS `visibility: hidden;` | Preserves layout box without painting, matching WPF `Hidden`. |
+| `<TextBlock Text="{Binding Title}" />` | `<text class="title">@_title</text>` | Only 7 runtime-supported intrinsic elements exist: `div`, `text`, `span`, `img`, `input`, `textarea`, `svg` (`path` inside `<svg>` only). |
+| `<TextBlock><Run .../><Bold>...</Bold></TextBlock>` | `<text>Hello <span class="font-semibold">world</span></text>` | Inline text runs use `<span>` inside `<text>`. Never emit HTML `<p>`, `<h1>`, `<strong>`. |
+| `<Image Source="pack://application:,,,/Assets/logo.png" />` | `<img src="..." />` or `Image` with `ImageSource.FromBytes` / `FromStream` | Always provide stable `key` on `ImageSource.FromBytes`/`FromStream` and explicit size hints. |
+| `<Path Data="M..." />` | `<Icon Document="@LucideIcons.Plus" Size="16px" />` or `<Svg Document="..." />` | **Never** emit `<LucideIcon>` (does not exist). |
+| `<ItemsControl ItemsSource="{Binding Rows}">` | `@foreach (var row in _rows) { <Row @key="row.Id" Item="row" /> }` | Always supply stable `@key`. For 100+ items, use `<ItemsRepeater>`. |
+| `<ContentPresenter Content="{TemplateBinding Header}" />` | `@Header` (`Node?`) or `@Children` (`NodeList?`) | Typed C# component properties replace `ContentPresenter`. |
+
+## 3. Layout Panels & Geometry Gotchas
+
+| WPF Layout | AwAUI Equivalent | Critical Gotcha |
+|---|---|---|
+| `Margin="16,8"` (Horizontal, Vertical) | `margin: 8px 16px;` (**Vertical, Horizontal**) | **Reversed order** compared to WPF! |
+| `Margin="10,20,30,40"` (L, T, R, B) | `margin: 20px 30px 40px 10px;` (**T, R, B, L**) | CSS shorthand is clockwise starting from **Top**, not Left. |
+| `HorizontalAlignment` / `VerticalAlignment` | CSS `align-self`, `justify-self`, `align-items`, `justify-content` | Standard Flexbox / Grid alignment. |
+| `<StackPanel Orientation="Horizontal">` | `<div class="flex flex-row gap-2">` or `<StackPanel Orientation="Orientation.Horizontal" Spacing="8">` | AwAUI `StackPanel` includes built-in `Spacing` (logical pixels). |
+| `<WrapPanel>` | `<div class="flex flex-wrap gap-2">` or `<WrapPanel Spacing="8">` | Supports `Orientation` (`Horizontal`/`Vertical`). |
+| `<DockPanel LastChildFill="True">` | `<DockPanel LastChildFill="true">` with child `data-dock="top\|bottom\|left\|right"` | Or `DockPanel.SetDock(child, Dock.Top)` in pure C#. |
+| `<Grid>` (`Width="240"`, `Width="*"`, `Width="2*"`) | `<div class="grid ...">` or `<Grid ColumnDefinitions="240px 1fr 2fr" RowDefinitions="auto minmax(0,1fr)">` | **`AwAUI.Controls.Grid` uses CSS grid track syntax** (`1fr`, `2fr`, `240px`), NOT WPF `*` / comma-separated syntax; child placement uses CSS `grid-column` / `grid-row`. |
+| `<UniformGrid Columns="3">` | `<UniformGrid Columns="3" Spacing="8">` or CSS `grid-template-columns: repeat(3, minmax(0, 1fr))` | Equal-width columns and equal-height rows. |
+| `<Canvas>` (`Canvas.Left="20" Canvas.Top="10"`) | `<Canvas>` with `data-canvas-left="20" data-canvas-top="10"` or CSS `position: relative` / `absolute` | Pure C# helper: `Canvas.SetPosition(child, left: 20, top: 10)`. |
+| `<Border BorderThickness="1" CornerRadius="6">` | `<div class="rounded-md border p-3">`, `<Border>`, or `<Decorator>` | Any `<div>` supports CSS borders, `border-radius`, `padding`, `background`, and `box-shadow`; `AwAUI.Controls.Border` is also available. |
+| `<ScrollViewer HorizontalScrollBarVisibility="Auto">` | `<ScrollViewer HorizontalScroll="true" VerticalScroll="true">` or CSS `overflow-y: auto` | Exposes `ScrollController` for programmatic scrolling. |
+| `<Viewbox Stretch="Uniform">` | `<Viewbox Stretch="ViewboxStretch.Uniform">` | Supports `ViewboxStretch.Uniform` and `ViewboxStretch.None`. |
+| `<GridSplitter>` | `<GridSplitter>` (Fluent) or `<ResizablePanelGroup>` / `<ResizableHandle>` (Shadcn) | Interactive split-pane resizing. |
+
+## 4. Styles, Triggers, Templates & Animations
+
+| WPF | AwAUI | Notes |
+|---|---|---|
+| `ResourceDictionary` + `MergedDictionaries` | CSS stylesheets (`AppStyleSheets`, `UseStyleSheetFile`) + `:root { --token: ... }` | Standard CSS cascade & layers. |
+| `{StaticResource AccentBrush}` / `{DynamicResource BgBrush}` | `var(--accent)` / `var(--background)` | CSS variables react instantly to theme switches with zero tree walk. |
+| `<Style TargetType="Button" BasedOn="{StaticResource ...}">` | CSS class rules (`.btn-primary`), `<style>`, or Tailwind utilities | Remember: lowercase `class` on intrinsic tags, PascalCase `Class` on components. |
+| `<Trigger Property="IsMouseOver" Value="True">` | `:hover` | Also `:active` (`IsPressed`), `:focus` / `:focus-visible`, `:disabled`, `:focus-within`. |
+| `<DataTrigger Binding="{Binding Status}" Value="Error">` | `data-status="@row.Status"` + CSS `[data-status="Error"]` or `ClassValue.Cx(...)` | Avoid interpolated inline `style="..."` on repeated list rows (keeps O(1) StyleSharing). |
+| `<ControlTemplate>` + `TemplateBinding` + `PART_*` | Composable `.awaui` / C# component + `AwAUI.Controls.Primitives` + `[part="..."]` CSS | Reuse `FocusScope`, `DismissableLayer`, `PopperEngine`, `Presence`, `ControllableState<T>`. |
+| `Storyboard` / `DoubleAnimation` / `EasingFunction` | CSS `transition` / `@keyframes`, or `[Motion]` + `SpringConfig` + `BindVisual` / `SetVisualOverride` | `[Motion]` + `BindVisual` bypasses Style/Layout/Paint passes for zero-alloc 60–144fps motion and auto-respects `PrefersReducedMotion`. |
+
+## 5. Data Binding, MVVM, Commands & Validation
+
+| WPF | AwAUI | NativeAOT Safe? |
+|---|---|---|
+| `{Binding Name}` (untyped reflection) | `@_name` (`[State]`) or `ObservableStateAdapter.For(vm, nameof(vm.Name), s => s.Name)` | **Yes** (compiled C# / delegates). Avoid string-path `AwAUI.Mvvm.Binding` in AOT. |
+| `{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}` | `@bind="_name"` (intrinsic `<input>`) / `@bind-Text` (`TextBox`) / `Value` + `ValueChanged` (`Input`) | **Yes** |
+| `INotifyPropertyChanged` ViewModel | Keep existing `CommunityToolkit.Mvvm` / custom VM, or inherit `AwAUI.Mvvm.ObservableObject` | **Yes** |
+| `ObservableCollection<T>` | `ObservableCollection<T>` with `CollectionView<T>` / `ItemsRepeater`, or immutable `State<IReadOnlyList<T>>` | **Yes** |
+| `CollectionViewSource` / `ICollectionView` | `AwAUI.Mvvm.CollectionView<T>` (`Filter`, `SortDescriptions`, `GroupDescriptions`, `CurrentItem`) | **Yes** when using `SortDescription.Create<T>(x => ...)` & `GroupDescription.Create<T>(x => ...)` (NOT string constructor!). |
+| `RoutedCommand` + `CommandManager.RequerySuggested` | `AwAUI.Mvvm.RelayCommand` / `AsyncRelayCommand` + explicit `NotifyCanExecuteChanged()` | **Yes** (no global polling loop). |
+| `IValueConverter` / `IMultiValueConverter` | Inline C# expressions / `[Computed]` / `AwAUI.Mvvm.FuncValueConverter<TIn, TOut>` | **Yes** |
+| `StringFormat="{}{0:F1}"` | Inline C# `$"{val:F1}"` or zero-alloc `Text.BindFormatted(() => val, "F1")` | **Yes** (`AwAUI.UI.Text.BindFormatted` avoids per-frame string allocations). |
+| Implicit `<DataTemplate DataType="{x:Type vm:Foo}">` | `AwAUI.Mvvm.ViewLocator` + `<ViewHost>` + `DataContextScope`, or C# `switch` in `.awaui` | **Yes** (`Register<TViewModel>(vm => new FooView { ViewModel = vm })`). |
+| `INotifyDataErrorInfo` / `IDataErrorInfo` | `AwAUI.Mvvm.ValidationBinding` (`data-invalid`, `aria-invalid`, `data-error-text`) or `FormContext` + `FormValidator` / `AsyncFormValidator` | **Yes** |
+| `Dispatcher.Invoke` / `BeginInvoke` | `State<T>.Value` / `State<T>.Update(...)` (auto-marshals), or `IDispatcher.Post(Action)` / `IndependentWindowHandle.InvokeAsync(...)` | **Yes** |
+
+## 6. Controls Mapping (WPF → Fluent & Shadcn)
+
+| WPF Control | `AwAUI.Controls` (Fluent Stack) | `AwAUI.Shadcn` (Modern Stack) | Notes / Gaps |
+|---|---|---|---|
+| `Button` / `RepeatButton` / `ToggleButton` | `Button`, `RepeatButton`, `ToggleButton`, `SplitButton`, `DropDownButton` | `Button`, `Toggle`, `ToggleGroup`, `ButtonGroup` | Fluent `Button` has `Command` + `CommandParameter`. |
+| `Hyperlink` | `HyperlinkButton` | `Button` (`ButtonVariant.Link`) | Open URLs via `Platform.Launcher.LaunchUriAsync(...)`. |
+| `TextBox` / `PasswordBox` | `TextBox` (`AcceptsReturn`, `IsPassword`, `Watermark`), `MaskedTextBox` | `Input`, `Textarea`, `InputOTP`, `InputGroup` | Intrinsic `<input>` is also available. |
+| `TextBlock` | `<text>`, `SelectableTextBlock` | `<text>`, `Typography` | Use `SelectableTextBlock` for copyable read-only text. |
+| `CheckBox` / `RadioButton` | `CheckBox`, `RadioButton`, `ToggleSwitch` | `Checkbox`, `RadioGroup`, `Switch` | — |
+| `ComboBox` | `ComboBox`, `AutoCompleteBox` | `Select`, `NativeSelect`, `Combobox` | — |
+| `Slider` / `ProgressBar` | `Slider`, `ProgressBar`, `ProgressRing` | `Slider`, `Progress`, `Spinner` | — |
+| `Calendar` / `DatePicker` | `Calendar`, `DatePicker`, `CalendarDatePicker`, `TimePicker` | `Calendar`, `DatePicker` | AwAUI also includes `NumericUpDown` and `ColorPicker` in Fluent. |
+| `ListBox` / `ListView` | `ListBox`, `ItemsRepeater` (virtualized) | `Item`, `ScrollArea`, `DataTable<T>` | Virtualize 100+ items with `ItemsRepeater`. |
+| `TreeView` | `TreeView`, `TreeDataGrid` | Custom / `Collapsible` | Use `TreeDataGrid` for virtualized multi-column trees. |
+| `DataGrid` | `DataGrid`, `TreeDataGrid` (`AwAUI.Controls.DataGrid`) | `DataTable<T>`, `Table` | Use `DataGridTemplateColumn`, `TreeDataGrid`, or `DataTable<T>` for AOT. |
+| `TabControl` | `TabControl`, `TabStrip` | `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`) | Stateful tab preservation also supported by `AwAUI.Router` `StatefulShell`. |
+| `Menu` / `ContextMenu` | `Menu`, `ContextMenu`, `MenuFlyout` + OS `NativeMenuBar` | `Menubar`, `DropdownMenu`, `ContextMenu`, `NavigationMenu` | `NativeMenuBar` renders native macOS/Win32 OS menus. |
+| `Expander` / `GroupBox` | `Expander`, `HeaderedContentControl` | `Accordion`, `Collapsible`, `Card` | — |
+| `Popup` / `ToolTip` | `Popup`, `ToolTip`, `InfoBar` | `Popover`, `HoverCard`, `Tooltip`, `Alert`, `Sonner`, `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Command` | Powered by `PopperEngine` & `DismissableLayer`. |
+| `Frame` / `NavigationWindow` | `NavigationHost` / `NavigationStack` or `AwAUI.Router` (`RouterView` + `RouterOutlet`) | Same (`AwAUI.Router`) | Supports URL params, guards, nested shells, and file-based routing. |
+| `MediaElement` | `AwAUI.Media` (`<Video>`, `<Audio>`, `AudioPlayer`, `MediaController`) | Same (`AwAUI.Media`) | Register `.UseMedia()`. |
+| `WebView2` | `AwAUI.WebView` (`AutoFreezeOnOverlay = true`) | Same (`AwAUI.WebView`) | Auto-snapshots when occluded by modals/popovers. |
+| `RichTextBox` / `FlowDocument` / `PrintDialog` | **Not in Core `AwAUI`** | **Not in Core `AwAUI`** | Use sibling `AwA.Arc.RichTextEditor`/`AwA.Arc.Pdf` or external PDF/print service. |
+| `Ribbon` / AvalonDock / `Viewport3D` | **Not in Core `AwAUI`** | **Not in Core `AwAUI`** | Available in sibling `AwA.Arc` (`AwA.Arc.Ribbon`, `AwA.Arc.Dock`, `AwA.Arc.Graphics3D`). |
+
+## 7. Windowing, Win32 Interop, OS Services & Testing
+
+| WPF / Windows API | AwAUI Equivalent | Notes |
+|---|---|---|
+| `new Window { Width = 1200, Height = 800 }` | `new Window(new WindowOptions { Title = "...", Size = new Size(1200, 800) }) { Content = new App() }` | Pass configuration via `WindowOptions`; `Content` cannot be reassigned after `Show()`. |
+| `bool? ok = dlg.ShowDialog();` | `var result = await dlg.ShowDialogAsync<bool>(owner);` + `dlg.Close(true);` | Non-blocking async modal; safe on all platforms. |
+| `WindowChrome` + `WindowStyle="None"` + `DragMove()` | `WindowOptions.Decorations = WindowDecorations.ExtendClientArea` + `data-window-region="caption"` (or `WindowDecorations.None` + `BeginDragMove()` for frameless popups) | `ExtendClientArea` preserves Win11 drag-to-top maximize, edge snap, and Snap Layouts across desktop platforms. |
+| `new WindowInteropHelper(win).Handle` | `win.TryGetPlatformHandle()?.Handle` | Returns Win32 `HWND` on Windows (`null` if closed/unsupported). |
+| `HwndHost` | `<NativeViewHost Handle="@handle" />` (`Win32NativeViewHostManager`) | Atomic `BeginDeferWindowPos` sync + `Snapshot` Airspace fallback. |
+| `Microsoft.Win32.OpenFileDialog` / `SaveFileDialog` | `Platform.Files.PickFilesAsync(opts)` / `PickSaveFileAsync(opts)` / `PickFolderAsync(opts)` | Unified non-null service returning `PickerResult<T>` across 7 platforms. |
+| `System.Windows.Clipboard` | `Platform.Clipboard` (`GetTextAsync`, `SetTextAsync`, `GetImageAsync`, `SetFilesAsync`, `SetDataAsync`) | Async and cross-platform with custom MIME support. |
+| `Process.Start(url)` (`UseShellExecute = true`) | `Platform.Launcher.LaunchUriAsync(uri)` / `LaunchFileAsync` / `RevealAsync` | Works on desktop, mobile, and browser. |
+| `System.Windows.Forms.NotifyIcon` | `Platform.Tray.Create()` (check `Platform.Tray.IsSupported`) | Pair with `ShutdownMode.OnExplicitShutdown`. |
+| Windows Toast / `MessageBox.Show` | `Platform.Notifications.ShowAsync(...)` / `Platform.Dialogs.ConfirmAsync(...)` / `AlertDialog` | Never call `MessageBox.Show`. |
+| `FrameworkElement.OnRender(DrawingContext)` | `DrawingSurface` (`Measure`, `Draw`, `PaintVersion`, `InvalidatePaint()`) | Records `DisplayList` via `AwAUI.Graphics.DrawingContext`. |
+| UIAutomation / FlaUI / Appium | `AwAUI.Headless` (`HeadlessPlatform`, `RunFrame()`, `HeadlessStorageProvider`, `HeadlessClipboard`) | Deterministic, zero-sleep CI on Linux/macOS/Windows. |
+
+## Next Steps
+
+- [WPF XAML & Layout Panels to `.awaui` and CSS](wpf-xaml-layout-to-awaui.md)
+- [WPF Styles, Triggers, ControlTemplates & Storyboards to CSS](wpf-styles-triggers-templates.md)
+- [WPF MVVM, Data Binding, Commands & Validation Migration](wpf-mvvm-binding-validation.md)
+
+---
+# WPF XAML & Layout Panels to .awaui and CSS
+Slug: `migration/wpf-xaml-layout-to-awaui` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-xaml-layout-to-awaui.md`
+
+# WPF XAML & Layout Panels to `.awaui` and CSS
+
+This chapter walks through converting real WPF `.xaml` views and layout trees into compile-time Roslyn-generated `.awaui` single-file components and standard CSS. Use it alongside [`.awaui` syntax](../awaui-syntax.md) and [CSS and Tailwind](../css-and-tailwind.md).
+
+## 1. End-to-End View Conversion: Master-Detail Screen
+
+### Before: WPF (`OrderListView.xaml`)
+
+```xml
+<UserControl x:Class="Northwind.Views.OrderListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Northwind.Converters">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:CurrencyConverter x:Key="CurrencyConv" />
+    </UserControl.Resources>
+
+    <DockPanel Margin="16,12">
+        <!-- Top toolbar -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBox x:Name="SearchBox" Width="260"
+                     Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Content="Refresh" Margin="8,0,0,0"
+                    Command="{Binding RefreshCommand}" />
+            <TextBlock Text="Loading..." Margin="12,4,0,0"
+                       Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
+        <!-- Master-detail split -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ListBox Grid.Column="0"
+                     ItemsSource="{Binding Orders}"
+                     SelectedItem="{Binding SelectedOrder}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="8,6">
+                            <TextBlock Text="{Binding CustomerName}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Total, Converter={StaticResource CurrencyConv}}"
+                                       Foreground="Gray" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <Border Grid.Column="2" BorderThickness="1" BorderBrush="#D0D7DE" CornerRadius="6" Padding="16">
+                <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding SelectedOrder.CustomerName}" FontSize="18" FontWeight="Bold" />
+                    <TextBlock Text="{Binding SelectedOrder.Status}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
+```
+
+### After: AwAUI (`OrderListView.awaui`)
+
+```razor
+@using System
+@using System.Collections.Generic
+@using AwAUI.Controls
+@using AwAUI.Controls.Primitives
+@using AwAUI.UI
+
+<div class="orders-shell">
+    <div class="toolbar">
+        <TextBox Ref="_searchRef"
+                 Class="search-input"
+                 Watermark="Search orders..."
+                 Text="@_query"
+                 TextChanged="OnQueryChanged" />
+        <Button Command="@ViewModel.RefreshCommand">Refresh</Button>
+        @if (_isBusy)
+        {
+            <text class="muted">Loading...</text>
+        }
+    </div>
+
+    <div class="split-body">
+        <div class="master-pane">
+            @foreach (var order in _orders)
+            {
+                <div @key="order.Id"
+                     class="@ClassValue.Cx("order-row", ("selected", order.Id == _selectedId))"
+                     @onclick="() => SelectOrder(order.Id)">
+                    <text class="order-customer">@order.CustomerName</text>
+                    <text class="muted">@($"${order.Total:N2}")</text>
+                </div>
+            }
+        </div>
+
+        <div class="detail-pane">
+            @if (SelectedOrder is { } current)
+            {
+                <text class="detail-title">@current.CustomerName</text>
+                <text class="detail-status">@current.Status</text>
+            }
+            else
+            {
+                <text class="muted">Select an order to inspect details.</text>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+.orders-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 12px 16px;
+    gap: 12px;
+}
+.toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+.search-input { width: 260px; }
+.split-body {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+.master-pane {
+    overflow-y: auto;
+    border: 1px solid var(--border, #d0d7de);
+    border-radius: 6px;
+}
+.order-row {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px;
+    gap: 2px;
+}
+.order-row:hover { background: rgba(127, 127, 127, 0.08); }
+.order-row.selected { background: rgba(37, 99, 235, 0.14); }
+.order-customer { font-weight: 600; }
+.detail-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    border: 1px solid var(--border, #d0d7de);
+    border-radius: 6px;
+}
+.detail-title { font-size: 18px; font-weight: 700; }
+.muted { color: #64748b; }
+</style>
+
+@code {
+    readonly Ref<Element> _searchRef = new();
+    [State] string _query = "";
+    [State] bool _isBusy;
+    [State] IReadOnlyList<OrderSummary> _orders = [];
+    [State] Guid? _selectedId;
+
+    public OrderListViewModel ViewModel { get; set; } = default!;
+
+    OrderSummary? SelectedOrder =>
+        _selectedId is { } id ? FindOrder(id) : null;
+
+    OrderSummary? FindOrder(Guid id)
+    {
+        foreach (var o in _orders)
+            if (o.Id == id) return o;
+        return null;
+    }
+
+    void OnQueryChanged(string value)
+    {
+        _query = value;
+        ViewModel.Query = value;
+    }
+
+    void SelectOrder(Guid id) => _selectedId = id;
+}
+```
+
+Notice what disappeared automatically: `BooleanToVisibilityConverter`, `CurrencyConverter`, `xmlns` boilerplate, runtime BAML parsing, and untyped `{Binding}` reflection.
+
+> [!IMPORTANT]
+> For large lists (hundreds or thousands of rows), avoid allocating loop-capturing lambdas like `@onclick="() => SelectOrder(order.Id)"` on child components inside `@foreach` (which breaks auto-generated `PropsEqual`), and switch to `ItemsRepeater` with virtualization—see Section 5 below.
+
+## 2. The Seven Runtime-Supported Intrinsic Elements & Strict `class` vs `Class` Casing
+
+AwAUI is **not** a browser DOM. `.awaui` provides **7 runtime-supported intrinsic elements**:
+
+- `div` — block/flex/grid container (replaces WPF `Border`, `Grid`, `StackPanel`, `DockPanel` in CSS layout)
+- `text` — text block (replaces WPF `TextBlock`)
+- `span` — inline run inside `<text>` (replaces WPF `Run` / `Bold` / `Italic`)
+- `img` — bitmap image (replaces WPF `Image`)
+- `input` — native single-line text input element
+- `textarea` — native multiline text input element
+- `svg` — inline/document vector surface (replaces WPF `Path` / `Viewbox` icons; `<path>` is valid inside `<svg>` only)
+
+Never emit HTML tags such as `<p>`, `<h1>`–`<h6>`, `<strong>`, `<section>`, `<ul>`, `<li>`, `<button>`, or `<a>` (and standalone `<path>` / `<canvas>` report `AW4012`).
+
+**Casing rule (compile-checked):**
+- Intrinsic elements use lowercase `class="..."` and `style="..."`: `<div class="toolbar">`.
+- C# / `.awaui` components use PascalCase `Class="..."` and `Style="..."`: `<TextBox Class="search-input" />`, `<Card Class="p-4">`.
+
+## 3. Coordinate Traps: `Margin`, `Padding` & `Visibility`
+
+### `Margin` / `Padding` Shorthand Order
+
+This is the single most common bug when porting WPF XAML by hand:
+
+| Form | WPF `Thickness` Order | CSS `margin` / `padding` Order | Example Conversion |
+|---|---|---|---|
+| 1 value | All 4 sides | All 4 sides | `Margin="12"` → `margin: 12px;` |
+| 2 values | **Horizontal, Vertical** | **Vertical, Horizontal** | `Margin="16,8"` → `margin: 8px 16px;` |
+| 4 values | **Left, Top, Right, Bottom** | **Top, Right, Bottom, Left** | `Margin="4,8,12,16"` → `margin: 8px 12px 16px 4px;` |
+
+### `Visibility` (`Visible` / `Hidden` / `Collapsed`)
+
+WPF has a 3-state `Visibility` enum; map each state intentionally:
+
+- **`Visibility.Collapsed` (typical conditional UI)** → `@if (condition) { ... }`. Unmounts elements and releases child state/resources.
+- **`Visibility.Collapsed` when you must preserve internal scroll/input state** → toggle a CSS class with `display: none;`.
+- **`Visibility.Hidden` (occupies layout space without painting)** → CSS `visibility: hidden;`.
+
+## 4. Compatibility Panels vs. Pure CSS Layout
+
+You can use pure CSS Flexbox/Grid (`<div class="...">`) directly—which is recommended for new views—or use `AwAUI.Controls` compatibility panels when porting complex WPF visual trees quickly. Every property below is verified from `AwAUI.Controls`:
+
+### `Grid` (Critical Track Syntax Difference!)
+
+In WPF, `Grid` uses `<Grid.ColumnDefinitions>` with `*` star sizing and attached `Grid.Column` / `Grid.Row` attributes.
+
+In `AwAUI.Controls.Grid`, `ColumnDefinitions` and `RowDefinitions` accept **CSS grid track definitions** (`px`, `auto`, `1fr`, `2fr`, `minmax(0, 1fr)`), and child placement uses CSS `grid-column` / `grid-row`:
+
+```razor
+@using AwAUI.Controls
+
+<Grid ColumnDefinitions="240px minmax(0, 1fr) 280px"
+      RowDefinitions="48px minmax(0, 1fr)"
+      ColumnSpacing="12"
+      RowSpacing="8">
+    <div style="grid-column: 1 / 4; grid-row: 1;">Header spanning 3 columns</div>
+    <div style="grid-column: 1; grid-row: 2;">Sidebar</div>
+    <div style="grid-column: 2; grid-row: 2;">Workspace</div>
+    <div style="grid-column: 3; grid-row: 2;">Inspector</div>
+</Grid>
+```
+
+> [!WARNING]
+> Writing `ColumnDefinitions="240,*,280"` (WPF syntax) is **invalid** in `AwAUI.Controls.Grid` because it maps directly to CSS `grid-template-columns`. Always convert `*` → `1fr`, `2*` → `2fr`, `Auto` → `auto`, numeric pixels → `240px`, and replace commas with spaces.
+
+### `DockPanel`
+
+`AwAUI.Controls.DockPanel` supports `LastChildFill` (default `true`) and reads `data-dock="top" | "bottom" | "left" | "right"` in markup (or `DockPanel.SetDock(child, Dock.Top)` in pure C#):
+
+```razor
+<DockPanel LastChildFill="true" Class="h-full">
+    <div data-dock="top" class="h-12 border-b">Menu & Toolbar</div>
+    <div data-dock="bottom" class="h-7 border-t">Status Bar</div>
+    <div data-dock="left" class="w-60 border-r">Explorer</div>
+    <div class="min-w-0 min-h-0">Main Document Area</div>
+</DockPanel>
+```
+
+### `StackPanel`, `WrapPanel`, `UniformGrid`, `Canvas`, `ScrollViewer` & `Viewbox`
+
+- **`StackPanel`**: `Orientation` (`Orientation.Vertical` default, `Orientation.Horizontal`) + `Spacing` (`double`, logical px).
+- **`WrapPanel`**: `Orientation` + `Spacing`.
+- **`UniformGrid`**: `Columns` (`int`, default `1`) + `Spacing`.
+- **`Canvas`**: positions direct children via `data-canvas-left`, `data-canvas-top`, `data-canvas-right`, `data-canvas-bottom` (plain numbers without `px`, e.g. `data-canvas-left="40"`) or `Canvas.SetPosition(child, left: 40, top: 20)` in C#. Like WPF `Canvas`, children do not contribute to the canvas's own size—size the `Canvas` explicitly via CSS or its parent.
+- **`ScrollViewer`**: `HorizontalScroll` (`bool`, default `false`), `VerticalScroll` (`bool`, default `true`), `ScrollController`.
+- **`Viewbox`**: `Stretch` (`ViewboxStretch.Uniform` default, or `ViewboxStretch.None`). Note: WPF's `Stretch.Fill` and `Stretch.UniformToFill` are not part of `ViewboxStretch`; use CSS `object-fit` for images or CSS `transform` when non-uniform stretching is needed.
+
+## 5. `ItemsControl`, `DataTemplateSelector` & Virtualization (`ItemsRepeater`)
+
+### Small & Medium Collections (`< ~100` items)
+
+Use `@foreach` with a stable `@key` and replace WPF `DataTemplateSelector` with a plain C# `switch` expression:
+
+```razor
+@foreach (var item in _feed)
+{
+    @switch (item)
+    {
+        case HeaderItem h:
+            <div @key="h.Id" class="section-header"><text>@h.Title</text></div>
+            break;
+        case ActionItem a:
+            <ActionRow @key="a.Id" Item="a" OnInvoke="HandleAction" />
+            break;
+    }
+}
+```
+
+### Large Collections (`100+` items — Replacing `VirtualizingStackPanel`)
+
+Unlike WPF's `ListBox` (which defaults to `VirtualizingStackPanel`), AwAUI's `ItemsControl`, `ListBox`, and `TreeView` default to `IsVirtualized = false`. For large datasets, use **`ItemsRepeater`** (`AwAUI.Controls.ItemsRepeater`):
+
+```razor
+@using AwAUI.Controls
+
+<ItemsRepeater Class="log-viewport"
+               ItemsSource="@_rows"
+               ItemHeight="32"
+               ItemKey="@GetRowKey"
+               ItemTemplate="@RenderRow" />
+
+<style>
+.log-viewport {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+}
+</style>
+
+@code {
+    static object GetRowKey(object? item) => ((LogEntry)item!).Id;
+    static Node RenderRow(object? item) => new LogRow { Entry = (LogEntry)item! };
+}
+```
+
+**Three mandatory `ItemsRepeater` performance rules (verified from source):**
+
+1. **Always constrain the viewport**: give `ItemsRepeater` an explicit `height` / `max-height` or `flex: 1; min-height: 0;` (passing any `Class` or `Style` disables its default 240px fallback height).
+2. **Cache `ItemTemplate` and `ItemKey` delegates** (static methods or readonly fields, never fresh inline lambdas on each build) so scroll-frame row reuse remains active.
+3. **Prefer fixed `ItemHeight`** for O(1) offset math; set `ItemHeight="null"` + `EstimatedItemHeight` only when rows truly have variable heights. Use `Lanes="4"` for virtualized multi-column card grids.
+
+## 6. `ContentPresenter`, Slots & Pack URIs
+
+- **Named slots (replacing `HeaderedContentControl` / `ContentPresenter`)**: declare `public Node? Header { get; set; }`, `public Node? Footer { get; set; }`, and `public NodeList? Children { get; set; }` on your component, then render `@Header`, `@Children`, `@Footer`.
+- **Pack URIs (`pack://application:,,,/Assets/icon.png`)**:
+  - For icons: replace bitmap/XAML icons with vector `<Icon Document="@LucideIcons.Save" Size="16px" />` or `<Svg Document="@_customSvg" />` (`SvgDocument.Parse(...)`).
+  - For embedded raster images: load via `Assembly.GetManifestResourceStream(...)` into `ImageSource.FromBytes(bytes, key: "logo-v1")` (always pass a stable cache `key`!) and set explicit `Width`/`Height` hints to avoid async layout shift.
+
+## Next Steps
+
+- [WPF Styles, Triggers, ControlTemplates & Storyboards to CSS](wpf-styles-triggers-templates.md)
+- [WPF MVVM, Data Binding, Commands & Validation Migration](wpf-mvvm-binding-validation.md)
+
+---
+# WPF Styles, Triggers, ControlTemplates & Storyboards to CSS
+Slug: `migration/wpf-styles-triggers-templates` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-styles-triggers-templates.md`
+
+# WPF Styles, Triggers, ControlTemplates & Storyboards to CSS
+
+WPF styling relies on `ResourceDictionary`, `Style`, `Setter`, `Trigger`, `DataTrigger`, `ControlTemplate`, `VisualStateManager`, and `Storyboard`. AwAUI replaces that stack with **standard CSS cascade**, **CSS custom properties (`var(--*)`)**, **component `<style>`**, **`AwAUI.Controls.Primitives`**, optional **Tailwind v4**, and a native **VSync `[Motion]` / `VisualSlot` animation engine**.
+
+## 1. `ResourceDictionary` & `{DynamicResource}` → CSS Custom Properties
+
+### Before: WPF (`Themes/Colors.Dark.xaml` & `App.xaml`)
+
+```xml
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="SurfaceColor">#0F172A</Color>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6" />
+    <Thickness x:Key="CardPadding">16</Thickness>
+</ResourceDictionary>
+```
+
+Consumed in XAML as `Background="{DynamicResource SurfaceBrush}"`.
+
+### After: AwAUI (`Styles/tokens.css`)
+
+```css
+:root {
+    --surface: #ffffff;
+    --surface-subtle: #f8fafc;
+    --foreground: #0f172a;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --card-padding: 16px;
+}
+
+[data-theme="dark"] {
+    --surface: #0f172a;
+    --surface-subtle: #1e293b;
+    --foreground: #f8fafc;
+    --border: #334155;
+    --accent: #3b82f6;
+}
+```
+
+Register once at startup via `AwAppBuilder.Create().UseStyleSheetFile("Styles/tokens.css")` (or embed via `Application.Styles`). Flipping `data-theme="dark"` on the root container updates every `var(--surface)` consumer immediately—just like `{DynamicResource}`, without walking logical trees or rebuilding `ResourceDictionary.MergedDictionaries`.
+
+If you adopt a first-party theme:
+- **Fluent stack**: `.ConfigureHost(host => host.UseFluentTheme())`
+- **Shadcn stack**: `ShadcnTheme.Register()` in `Application.Initialize()` (exposes Tailwind v4 semantic tokens like `bg-background`, `text-foreground`, `border-border`, `bg-card`, `text-muted-foreground`).
+
+## 2. `Style`, `BasedOn`, `Trigger` & `DataTrigger` → CSS & `data-*`
+
+### Before: WPF Style with `BasedOn`, `Trigger`, and `MultiDataTrigger`
+
+```xml
+<Style x:Key="BaseRowStyle" TargetType="Border">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+            <Setter Property="Background" Value="#14000000" />
+        </Trigger>
+    </Style.Triggers>
+</Style>
+
+<Style x:Key="InvoiceRowStyle" TargetType="Border" BasedOn="{StaticResource BaseRowStyle}">
+    <Style.Triggers>
+        <MultiDataTrigger>
+            <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding IsOverdue}" Value="True" />
+                <Condition Binding="{Binding IsSelected}" Value="False" />
+            </MultiDataTrigger.Conditions>
+            <Setter Property="BorderBrush" Value="#DC2626" />
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+        </MultiDataTrigger>
+    </Style.Triggers>
+</Style>
+```
+
+### After: AwAUI Component + `<style>`
+
+```razor
+<div class="base-row invoice-row"
+     data-overdue="@(Row.IsOverdue ? "true" : null)"
+     data-selected="@(IsSelected ? "true" : null)">
+    <text>@Row.Number</text>
+</div>
+
+<style>
+.base-row {
+    padding: 8px 12px;
+    background: transparent;
+}
+.base-row:hover {
+    background: rgba(0, 0, 0, 0.08);
+}
+.invoice-row[data-overdue="true"]:not([data-selected="true"]) {
+    border-left: 3px solid #dc2626;
+}
+</style>
+```
+
+### Trigger-to-Pseudo-Class Reference
+
+| WPF Trigger / Property | AwAUI CSS Selector |
+|---|---|
+| `IsMouseOver="True"` | `:hover` |
+| `IsPressed="True"` | `:active` |
+| `IsFocused="True"` / `IsKeyboardFocused="True"` | `:focus` / `:focus-visible` |
+| `IsKeyboardFocusWithin="True"` | `:focus-within` |
+| `IsEnabled="False"` | `:disabled` or `[aria-disabled="true"]` |
+| `IsChecked="True"` | `:checked` or `[data-state="checked"]` |
+| `Validation.HasError="True"` | `[data-invalid="true"]` / `[aria-invalid="true"]` |
+| `DataTrigger` / `MultiDataTrigger` | `[data-status="..."]` / `[data-selected="true"]` / `ClassValue.Cx(...)` |
+
+### Styling Performance Guardrails (Avoid Silent Slow Paths)
+
+- **Prefer static CSS classes + `data-*` attributes over per-row interpolated `style="..."`**: AwAUI's CSS engine uses **O(1) StyleSharing** across sibling elements with matching classes/attributes; inline `style="..."`, `id`, `position: relative`, `opacity < 1`, or `transform` on every row disables sharing.
+- **Avoid broad descendant selectors**: write `.list > .row:nth-child(odd)` instead of `.list :nth-child(odd)`, and avoid `.page:hover .item`.
+- **Prefer `rgba(...)` over `opacity < 1`** on non-leaf containers to avoid allocating an offscreen `PushLayer` render target.
+
+## 3. `ControlTemplate`, `PART_*` & `VisualStateManager` → Composable Primitives
+
+In WPF, customizing a control's appearance often meant copying a 200-line `ControlTemplate` from Blend, wiring `PART_ContentHost` / `PART_Popup` names, and driving transitions via `VisualStateManager.GoToState`.
+
+In AwAUI, there are **two cleaner layers**:
+
+1. **Skinning existing Fluent controls via `[part="..."]`**: AwAUI Fluent controls expose semantic `aw-*` classes and `part` attributes (for example, `TextBox` exposes `.aw-textbox`, `[part="input"]`, `[part="leading"]`, `[part="trailing"]`, `[data-invalid="true"]`, `[data-multiline="true"]`). Style parts directly in CSS without rewriting the control template!
+2. **Building a new lookless/custom control**: compose headless behavior from **`AwAUI.Controls.Primitives`** instead of writing `PART_*` template lookups:
+   - `ControllableState<T>` — dual controlled/uncontrolled state (`Value` + `DefaultValue` + `ValueChanged`)
+   - `FocusScope` / `RovingFocusGroup` — modal focus trapping and arrow-key roving focus
+   - `DismissableLayer` — click-outside and Escape dismissal stack
+   - `PopperEngine` / `Popper` — collision-aware anchor positioning (flip, shift, offset)
+   - `Presence` — keeps exit animations alive before unmounting
+   - `FormContext` / `FormControlBehavior` — form field registration and validation states
+
+## 4. `Storyboard` & Keyframe Animations → CSS & Zero-Rebuild `[Motion]`
+
+Choose the animation tier that fits your workload:
+
+### Tier A: State Transitions & Keyframes (Replaces `Storyboard` + `DoubleAnimation` / `ColorAnimation`)
+
+```css
+.panel {
+    transition: background-color 150ms ease, transform 200ms cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform;
+}
+.panel[data-open="true"] {
+    transform: translateX(0);
+}
+.panel[data-open="false"] {
+    transform: translateX(-100%);
+}
+
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+.live-dot {
+    animation: pulse-dot 1.4s ease-in-out infinite;
+}
+```
+
+### Tier B: Interactive Physics & 60–144fps Motion (`[Motion]` + `BindVisual` / `VisualSlot`)
+
+For drag springs, scroll-linked parallax, or hundreds of simultaneously animated elements (where WPF's `Storyboard` or per-frame `State<double>` mutation would trigger heavy layout/rebuild passes), AwAUI provides:
+
+1. **VSync `MotionEngine` with `SpringConfig`** (`SpringConfig.Snappy`, `Smooth`, `Bouncy`, `Stiff`, `Gentle`) — runs in a contiguous value-type array inside `RenderPipeline.BeginAnimationFrame` with zero heap allocation in flight, and automatically snaps to the target when `IReducedMotionPreference.PrefersReducedMotion` is active.
+2. **`BindVisual` / `Element.SetVisualOverride(in VisualProps)`** — writes directly into the `DisplayList` `VisualSlotTable` and inverse hit-test matrix, bypassing `StylePass`, `LayoutPass`, and `PaintPass` completely:
+
+```csharp
+new Div
+{
+    Class = "floating-card",
+    BindVisual = (ref VisualProps p) =>
+    {
+        p.TranslateX = _offsetX;
+        p.TranslateY = _offsetY;
+        p.Opacity = _opacity;
+    },
+}
+```
+
+> [!WARNING]
+> **Never mutate `State<T>.Value` inside a 16ms `UIClock.Schedule` loop, `OnPointerMove`, or `OnScroll` handler.** Use `[Motion]` + `BindVisual` / `SetVisualOverride` for transforms and opacity, `Ref<Element>` + `Element.SetStyleOverride` only for layout-dimension springs, and `UIRoot.RequestAfterLayout` for zero-frame-flash FLIP layout animations. See [High-Performance Components](../concepts/high-performance-components.md).
+
+## Next Steps
+
+- [WPF MVVM, Data Binding, Commands & Validation Migration](wpf-mvvm-binding-validation.md)
+- [WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics](wpf-controls-events-graphics.md)
+
+---
+# WPF MVVM, Data Binding, Commands & Validation Migration
+Slug: `migration/wpf-mvvm-binding-validation` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-mvvm-binding-validation.md`
+
+# WPF MVVM, Data Binding, Commands & Validation Migration
+
+Most enterprise WPF investments live in **ViewModels, services, and domain logic**—not XAML. AwAUI lets you preserve UI-free `INotifyPropertyChanged` ViewModels unchanged while gradually adopting fine-grained `State<T>` / `Computed<T>` for view-local UI state.
+
+## 1. Keep Existing ViewModels or Adopt `AwAUI.Mvvm`?
+
+| Existing WPF ViewModel Stack | Recommended AwAUI Path |
+|---|---|
+| `CommunityToolkit.Mvvm` (`[ObservableProperty]`, `[RelayCommand]`) | **Keep it as-is** in a UI-free `net10.0` library! Bridge observed properties into `.awaui` views using AOT-safe `ObservableStateAdapter.For(...)`. |
+| Hand-written `INotifyPropertyChanged` ViewModels | Reuse unchanged, or inherit `AwAUI.Mvvm.ObservableObject` (`SetProperty`, `RaisePropertyChanged(params string[])`). |
+| Prism (`BindableBase`, `DelegateCommand`, `IEventAggregator`) | Keep `BindableBase` / replace with `AwAUI.Mvvm.ObservableObject`; replace `RegionManager` navigation with `AwAUI.Router` (`ShellRoute` / `RouterOutlet`) or `ViewHost`. |
+| Code-behind heavy WPF screens (no MVVM) | Port directly to `.awaui` `[State]` / `[Computed]` fields—no need to invent ceremonial ViewModels for purely local UI state. |
+
+## 2. NativeAOT-Safe ViewModel Bridging (`ObservableStateAdapter`)
+
+WPF's `{Binding Path=Customer.Name}` relies on runtime reflection. AwAUI provides `ObservableStateAdapter` in `AwAUI.Mvvm` with **two overloads**—only one is NativeAOT-safe:
+
+```csharp
+// AVOID in NativeAOT apps (marked [RequiresUnreferencedCode]):
+// _name = ObservableStateAdapter.For<string>(ViewModel, "Name");
+
+// RECOMMENDED — 100% compiled-delegate, zero reflection, NativeAOT-safe:
+readonly ObservableStateAdapter<string> _name;
+```
+
+Complete `.awaui` component lifecycle pattern (including mandatory disposal in `OnUnmount()`):
+
+```razor
+@using AwAUI.Controls
+@using AwAUI.Mvvm
+
+<div class="flex flex-col gap-3">
+    <TextBox Text="@_email.Value" TextChanged="v => _email.Value = v" Watermark="Email" />
+    <Button Command="@ViewModel.SaveCommand">Save</Button>
+</div>
+
+@code {
+    public CustomerViewModel ViewModel { get; set; } = default!;
+
+    ObservableStateAdapter<string>? _emailAdapter;
+    State<string> _email = new("");
+
+    protected override void OnMount()
+    {
+        _emailAdapter = ObservableStateAdapter.For(
+            ViewModel,
+            nameof(CustomerViewModel.Email),
+            static vm => vm.Email,
+            static (vm, value) => vm.Email = value);
+        _email = _emailAdapter.State;
+        Invalidate(); // Re-run Build() so the component displays ViewModel.Email and subscribes to _emailAdapter.State
+    }
+
+    protected override void OnUnmount()
+    {
+        _emailAdapter?.Dispose();
+        _emailAdapter = null;
+    }
+}
+```
+
+> [!WARNING]
+> **Never use `ObservableStateAdapter.ToState(...)` or `ToComputed(...)` against long-lived / singleton ViewModels.** Those helpers tie subscription lifetime to a `ConditionalWeakTable` rather than explicit unmount cleanup. Always hold an `ObservableStateAdapter<T>` from `For(...)` and call `Dispose()` in `OnUnmount()`.
+
+## 3. Commands & The `CommandManager.RequerySuggested` Trap
+
+In WPF, many `RelayCommand` implementations hook `CommandManager.RequerySuggested`, which automatically re-queries `CanExecute()` whenever focus, mouse, or keyboard state changes globally.
+
+**AwAUI intentionally has NO global `CommandManager.RequerySuggested` polling loop** (polling every command on every input event wastes CPU and does not exist outside WPF).
+
+### Before: WPF `RelayCommand` relying on `CommandManager`
+
+```csharp
+public class LegacyRelayCommand : ICommand
+{
+    public event EventHandler? CanExecuteChanged
+    {
+        add => CommandManager.RequerySuggested += value;
+        remove => CommandManager.RequerySuggested -= value;
+    }
+    // ...
+}
+```
+
+### After: `AwAUI.Mvvm.RelayCommand` & `AsyncRelayCommand`
+
+Raise `NotifyCanExecuteChanged()` explicitly whenever an input affecting `CanExecute` changes:
+
+```csharp
+using AwAUI.Mvvm;
+
+public sealed class OrderEditorViewModel : ObservableObject
+{
+    string _customer = "";
+
+    public AsyncRelayCommand SaveCommand { get; }
+    public RelayCommand<Guid> DeleteCommand { get; }
+
+    public OrderEditorViewModel()
+    {
+        SaveCommand = new AsyncRelayCommand(SaveAsync, () => !string.IsNullOrWhiteSpace(Customer));
+        DeleteCommand = new RelayCommand<Guid>(Delete, id => id != Guid.Empty);
+    }
+
+    public string Customer
+    {
+        get => _customer;
+        set
+        {
+            if (SetProperty(ref _customer, value))
+                SaveCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    async Task SaveAsync(CancellationToken ct)
+    {
+        // AsyncRelayCommand automatically sets IsRunning = true, disables concurrent
+        // execution (unless allowConcurrentExecutions: true), and notifies CanExecuteChanged
+        // on start and completion. Call SaveCommand.Cancel() to cancel.
+    }
+
+    void Delete(Guid id) { }
+}
+```
+
+Verified `AwAUI.Mvvm.AsyncRelayCommand` features from source (`RelayCommand.cs`):
+- Inherits `ObservableObject`, exposes `ExecutionTask`, `IsRunning`, `CanBeCanceled`, `IsCancellationRequested`, `ExecuteAsync`, and `Cancel()`.
+- Supports both `Func<Task>` and `Func<CancellationToken, Task>` (and generic `AsyncRelayCommand<T>`).
+- Fluent `<Button Command="@ViewModel.SaveCommand" CommandParameter="@id">` automatically subscribes to `ICommand.CanExecuteChanged` on mount and unsubscribes on unmount.
+
+## 4. `UpdateSourceTrigger`, Converters & `StringFormat`
+
+| WPF Binding Feature | AwAUI Equivalent |
+|---|---|
+| `UpdateSourceTrigger=PropertyChanged` | `TextChanged` (Fluent `TextBox`), `ValueChanged` (Shadcn `Input`), or `@bind` (`<input>`) — fires on every keystroke/edit. |
+| `UpdateSourceTrigger=LostFocus` | Update local draft on input and commit to ViewModel in `OnBlur` / `OnSubmit`. |
+| `IValueConverter` (`BooleanToVisibilityConverter`, `InverseBoolConverter`) | Inline C# expressions (`@if (!vm.IsLocked)`), `[Computed]`, or `AwAUI.Mvvm.FuncValueConverter<TIn, TOut>`. |
+| `IMultiValueConverter` / `MultiBinding` | `[Computed] string FullName => $"{_first} {_last}";` — zero boilerplate, automatic dependency tracking. |
+| `StringFormat="{}{0:N2}"` | Inline C# `$"{price:N2}"`, or for high-frequency ticking cells (trading grids / dashboards) use **`Text.BindFormatted(() => price, "N2", CultureInfo.InvariantCulture)`** (`AwAUI.UI.Text`, zero `string` heap allocation via `ISpanFormattable`). |
+
+Note: `AwAUI.Mvvm` also defines `IValueConverter` (matching the WPF signature without depending on `PresentationFramework`) and `BindingValue.Unset` (replacing `DependencyProperty.UnsetValue` / `Binding.DoNothing`) if you want to port existing converter classes incrementally.
+
+## 5. `CollectionViewSource` / `ICollectionView` → `AwAUI.Mvvm.CollectionView<T>`
+
+WPF apps frequently use `CollectionViewSource.GetDefaultView(items)` for filtering, multi-column sorting, grouping, and `CurrentItem` tracking.
+
+`AwAUI.Mvvm.CollectionView<T>` provides the exact same capabilities (`Filter`, `SortDescriptions`, `GroupDescriptions`, `Groups`, `CurrentItem`, `CurrentPosition`, `MoveCurrentTo*`, `Refresh()`, `INotifyCollectionChanged`, `INotifyPropertyChanged`, `IDisposable`):
+
+```csharp
+using AwAUI.Mvvm;
+
+var view = new CollectionView<Invoice>(sourceCollection);
+view.Filter = inv => inv.Amount > 0;
+
+// ALWAYS use Create<T>(delegate) for NativeAOT safety (avoid string constructor!)
+view.SortDescriptions.Add(SortDescription.Create<Invoice>(i => i.DueDate, ListSortDirection.Descending));
+view.GroupDescriptions.Add(GroupDescription.Create<Invoice>(i => i.Department));
+view.Refresh();
+
+// Dispose when the owning ViewModel or component unmounts
+view.Dispose();
+```
+
+> [!IMPORTANT]
+> `new SortDescription("DueDate")` and `new GroupDescription("Department")` are decorated with `[RequiresUnreferencedCode]` because they resolve property paths via reflection. Always prefer **`SortDescription.Create<T>(x => x.DueDate)`** and **`GroupDescription.Create<T>(x => x.Department)`** in NativeAOT builds.
+
+## 6. Implicit `<DataTemplate DataType="{x:Type ...}">` → `ViewLocator` & `ViewHost`
+
+In WPF, declaring `<DataTemplate DataType="{x:Type vm:SettingsViewModel}">` in `App.xaml` automatically resolves a view inside `<ContentControl Content="{Binding ActivePage}" />`.
+
+In AwAUI, register ViewModel → View factories explicitly (zero runtime assembly scanning, 100% NativeAOT-safe) using `AwAUI.Mvvm.ViewLocator` and `<ViewHost>`:
+
+```csharp
+var locator = new ViewLocator(serviceProvider)
+    .Register<DashboardViewModel>(vm => new DashboardView { ViewModel = vm })
+    .Register<SettingsViewModel>(vm => new SettingsView { ViewModel = vm });
+```
+
+```razor
+<ViewHost ViewModel="@_activeViewModel" Locator="@_locator" />
+```
+
+`ViewHost` automatically wraps the resolved view in a `DataContextScope`, propagating `DataContext` onto the subtree (readable via `DataContext.Get<T>(node)`). For simpler screen switching, a plain C# `switch` expression inside `.awaui` works with zero extra infrastructure.
+
+## 7. Validation (`INotifyDataErrorInfo` & `ValidationRule`)
+
+AwAUI provides two complementary validation mechanisms:
+
+1. **Porting existing `INotifyDataErrorInfo` ViewModels → `AwAUI.Mvvm.ValidationBinding`**:
+   Subscribes to `INotifyDataErrorInfo.ErrorsChanged` and writes `data-invalid="true"`, `aria-invalid="true"`, and `data-error-text="..."` directly onto a target `ElementNode` (dispose in `OnUnmount()`).
+2. **Replacing WPF `ValidationRule` → `AwAUI.Controls` `FormContext` + `FormValidator` / `AsyncFormValidator`**:
+   Fluent inputs (`TextBox`, `NumericUpDown`, `ComboBox`, etc.) natively accept `Name`, `Required`, `RequiredMessage`, `Validators`, `AsyncValidators`, `Invalid`, and `ValidationMessage`, automatically registering with the nearest `FormContext` and rendering accessible error messages.
+
+## 8. Threading: `Dispatcher.Invoke` & `EnableCollectionSynchronization`
+
+| WPF Pattern | AwAUI Equivalent |
+|---|---|
+| `Application.Current.Dispatcher.InvokeAsync(() => ...)` | **`State<T>.Value = x` or `State<T>.Update(cur => ...)`** — `State<T>` captures its UI `IDispatcher` and automatically marshals off-thread writes onto the UI thread! |
+| Explicit UI thread check (`Dispatcher.CheckAccess()` / `VerifyAccess()`) | `AwAUI.Threading.IDispatcher` (`dispatcher.CheckAccess()`, `dispatcher.VerifyAccess()`, `dispatcher.Post(Action)`) |
+| Multi-window independent UI thread | `IndependentWindowHandle.Post(host => ...)` / `await handle.InvokeAsync(host => ...)` |
+| `BindingOperations.EnableCollectionSynchronization(list, lockObj)` | **Do not mutate UI collections from background threads.** Compute the next list on a background thread and swap cleanly on the UI thread via `_items.Update(_ => nextList)` or `dispatcher.Post(...)`. |
+
+> [!CAUTION]
+> Reading `State<T>.Value` inside `Build()` across two different UI threads throws `InvalidOperationException`. When updating multiple `State<T>` cells together on the UI thread, wrap them in `Reactive.Batch(() => { ... })` so dependent components rebuild only once.
+
+## Next Steps
+
+- [WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics](wpf-controls-events-graphics.md)
+- [WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT](wpf-windowing-win32-deployment.md)
+
+---
+# WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics
+Slug: `migration/wpf-controls-events-graphics` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-controls-events-graphics.md`
+
+# WPF `DependencyProperty`, Routed Events, Custom Controls, `DataGrid` & Graphics
+
+This chapter covers the deeper control-authoring and rendering primitives of WPF: the dependency property system, routed events, keyboard shortcuts, `DataGrid`, page navigation, and custom 2D drawing via `DrawingContext`.
+
+## 1. `DependencyProperty` & `AttachedProperty` → Props & `ControllableState<T>`
+
+### Before: WPF `DependencyProperty` Boilerplate
+
+```csharp
+public class StepperControl : Control
+{
+    public static readonly DependencyProperty ValueProperty =
+        DependencyProperty.Register(
+            nameof(Value), typeof(int), typeof(StepperControl),
+            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnValueChanged));
+
+    public int Value
+    {
+        get => (int)GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
+    }
+
+    private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) { }
+}
+```
+
+### After: AwAUI Component Props + `ControllableState<T>`
+
+AwAUI eliminates static `DependencyProperty` registration completely. Declare `partial` component classes with ordinary `{ get; set; }` properties—the Roslyn generator emits `PropsEqual`, `AdoptProps`, and `CanAdoptProps` at compile time:
+
+```csharp
+using System;
+using AwAUI.Controls;
+using AwAUI.Controls.Primitives;
+using AwAUI.UI;
+using UIButton = AwAUI.UI.Button;
+
+public sealed partial class StepperControl : Control
+{
+    readonly ControllableState<int> _value = new();
+
+    public int? Value { get; set; }
+    public int DefaultValue { get; set; }
+    public Action<int>? ValueChanged { get; set; }
+    public int Min { get; set; }
+    public int Max { get; set; } = 100;
+
+    protected override Node Build()
+    {
+        int current = _value.Sync(Value, DefaultValue, ValueChanged);
+        return Apply(new Div
+        {
+            Class = "stepper",
+            Children =
+            [
+                new UIButton { OnClick = _ => Set(current - 1), Children = [new Text("-")] },
+                new Text(current.ToString()),
+                new UIButton { OnClick = _ => Set(current + 1), Children = [new Text("+")] },
+            ],
+        }, "aw-stepper");
+    }
+
+    void Set(int next) => _value.Set(Math.Clamp(next, Min, Max));
+}
+```
+
+Key differences vs. WPF:
+- **Mutable props MUST use `{ get; set; }`**: changing an `{ get; init; }` property causes generated `CanAdoptProps` to return `false`, forcing a full subtree unmount/remount and resetting internal state.
+- **Two-way binding**: any pair of `Foo` + `Action<T>? FooChanged` automatically supports `@bind-Foo` in `.awaui`.
+- **Dual controlled / uncontrolled behavior**: `ControllableState<T>` lets callers either pass `Value` + `ValueChanged` (controlled) or omit `Value` and pass `DefaultValue` (uncontrolled)—something WPF `DependencyProperty` needed `SetCurrentValue` to approximate.
+- **Attached properties (`DockPanel.Dock`, `Canvas.Left`)**: in AwAUI, use `data-*` attributes in markup (`data-dock="top"`, `data-canvas-left="20"`) and/or a static `ConditionalWeakTable<Node, T>` helper in C# (the exact pattern used by `AwAUI.Controls.DockPanel` and `AwAUI.Controls.Canvas`).
+
+## 2. Routed Events (`Preview*` Tunneling vs. Bubbling) & `KeyBinding`
+
+WPF uses **Tunneling (`PreviewMouseDown`, `PreviewKeyDown`)** followed by **Bubbling (`MouseDown`, `KeyDown`)** with a single `e.Handled = true` flag.
+
+AwAUI uses the standard **DOM propagation model** (`EventPhase.Capturing` → `AtTarget` → `Bubbling`), with two distinct control methods on `AwAUI.UI.Event`:
+
+| WPF Routed Event Concept | AwAUI Equivalent |
+|---|---|
+| `PreviewMouseDown` / `PreviewKeyDown` (Tunneling) | `OnPointerDownCapture` / `OnKeyDownCapture` (`*Capture` slots on `ElementNode`) |
+| `MouseDown` / `MouseUp` / `MouseMove` (Bubbling) | `OnPointerDown` / `OnPointerUp` / `OnPointerMove` (unified mouse, touch, and pen `PointerEvent` with `PointerId`, `PointerType`, `Pressure`) |
+| `MouseEnter` / `MouseLeave` | `OnPointerEnter` / `OnPointerLeave` (non-bubbling) |
+| `GotFocus` / `LostFocus` | `OnFocus` / `OnBlur` (non-bubbling) and `OnFocusIn` / `OnFocusOut` (bubbling, `FocusEvent.RelatedTarget` + `FocusOrigin`) |
+| `Mouse.Capture(el)` / `ReleaseMouseCapture()` | `element.SetPointerCapture(e.PointerId)` / `element.ReleasePointerCapture(e.PointerId)` |
+| `e.Handled = true` | **`e.StopPropagation()`** (stops ancestor/capture propagation) vs. **`e.PreventDefault()`** (cancels framework default behavior like Tab focus move or Enter button activation) |
+| `InputBindings` / `<KeyBinding Gesture="Ctrl+S" />` | `KeyGesture.Parse("Mod+S")` + `e.Matches(SaveGesture)` (`Mod` maps automatically to `Ctrl` on Windows/Linux and `Cmd` on macOS; layout-aware via `Shortcuts.ShortcutKey`) |
+
+> [!TIP]
+> AwAUI also includes unified pointer gestures (`OnTap`, `OnDoubleTap`, `OnLongPress`, `OnPan`, `OnSwipe`, `OnEdgeSwipe`, `OnPinch`, `OnRotate`, `OnSmartMagnify`) and cross-platform drag-and-drop (`OnDragEnter`, `OnDragOver`, `OnDragLeave`, `OnDrop`, `DragSource.StartDragAsync`).
+
+## 3. `UserControl` vs. `CustomControl` (`Generic.xaml`)
+
+- **WPF `UserControl`** → `.awaui` single-file component + `<style>` (plus optional `.awaui.cs` code-behind partial class).
+- **WPF `CustomControl` (`Control` + `DefaultStyleKeyProperty` + `Themes/Generic.xaml`)** → subclass `AwAUI.Controls.Control` (or `Component`), compose headless primitives from `AwAUI.Controls.Primitives`, apply `part="..."` and `data-*` attributes on semantic elements, and ship a CSS stylesheet registered via `AppStyleSheets` or `ScopedStyleSheet`.
+
+## 4. `DataGrid` & `TreeDataGrid` Migration (Honest NativeAOT Analysis)
+
+WPF `DataGrid` maps to two built-in options depending on your visual stack and NativeAOT target:
+
+### Option A: `AwAUI.Controls.DataGrid` (`DataGrid` & `TreeDataGrid`)
+
+`AwAUI.Controls.DataGrid.DataGrid` supports sorting, editing, single/multi/cell selection, column sizing (`DataGridLength`), and three built-in column classes:
+- `DataGridTextColumn` (`Header`, `Binding`, `FormatString`, `Formatter`, `SortMemberPath`, `IsReadOnly`)
+- `DataGridCheckBoxColumn` (`Header`, `Binding`, `IsReadOnly`)
+- `DataGridTemplateColumn` (`Header`, `CellTemplate = item => ...`, read-only display template)
+
+> [!WARNING]
+> **Critical NativeAOT Fact (Verified from `DataGridBinding.cs`)**: `DataGridTextColumn.Binding` / `DataGridCheckBoxColumn.Binding` string paths and `AutoGenerateColumns = true` resolve properties via `Type.GetProperty` runtime reflection (`DataGridBinding.Resolve`). If you publish with `<PublishAot>true</PublishAot>`, either:
+> 1. Use **`DataGridTextColumn.Create<TRow, TValue>`** / **`DataGridCheckBoxColumn.Create<TRow>`** (`ValueGetter`/`ValueSetter`) or **`DataGridTemplateColumn`** with strongly typed `CellTemplate = row => ...` delegates,
+> 2. Use **`TreeDataGrid`** (`TextColumn<T>`, `TemplateColumn<T>`, `HierarchicalExpanderColumn<T>`) which uses compiled `Func<T, object?>` / `Func<T, Node>` delegates natively, OR
+> 3. Use **`AwAUI.Shadcn.DataTable<T>`** (`DataTableColumn<T>` with typed `Value`, `Cell`, `SortValue`, `Filter`, `SortComparison` delegates)—100% reflection-free!
+
+```csharp
+// 100% NativeAOT-safe TreeDataGrid columns (zero reflection)
+var source = new FlatTreeDataGridSource<OrderRow>(orders)
+{
+    Columns =
+    {
+        new TextColumn<OrderRow>("Order #", r => r.Code, new DataGridLength(120)),
+        new TextColumn<OrderRow>("Customer", r => r.Customer, new DataGridLength(1, DataGridLengthUnitType.Star)),
+        new TextColumn<OrderRow>("Total", r => r.Total) { FormatString = "C2" },
+        new TemplateColumn<OrderRow>("Status", r => new Div { Class = "status-pill", Children = [new Text(r.Status)] }),
+    },
+};
+```
+
+## 5. Custom 2D Graphics: `OnRender(DrawingContext)` → `DrawingSurface`
+
+WPF custom controls that override `MeasureOverride` and `OnRender(System.Windows.Media.DrawingContext)` (charts, waveforms, timelines, CAD viewers, code editors) map cleanly to **`AwAUI.UI.DrawingSurface`** (`DrawingSurfaceElement`):
+
+```csharp
+using AwAUI.Graphics;
+using AwAUI.UI;
+
+readonly Ref<Element> _canvasRef = new();
+int _paintVersion;
+
+Node BuildChartSurface() => new DrawingSurface
+{
+    Ref = _canvasRef,
+    PaintVersion = _paintVersion,
+    ClipToBounds = true,
+    Measure = ctx => new Size(
+        float.IsFinite(ctx.AvailableWidth) ? ctx.AvailableWidth : 600f,
+        240f),
+    Draw = ctx =>
+    {
+        var dc = ctx.DrawingContext;
+        var box = ctx.ContentBox;
+        dc.FillRoundRect(new RoundRect(box, 8f), Color.FromRgb(15, 23, 42));
+        dc.DrawLine(
+            new Point(box.X + 12, box.Y + box.Height - 24),
+            new Point(box.X + box.Width - 12, box.Y + 24),
+            Color.FromRgb(56, 189, 248),
+            new Stroke(2f));
+    },
+};
+
+// Trigger a zero-rebuild repaint when data changes (equivalent to InvalidateVisual()):
+void RedrawWithoutComponentRebuild()
+{
+    if (_canvasRef.Current is DrawingSurfaceElement surface)
+        surface.InvalidatePaint();
+}
+```
+
+### WPF `DrawingContext` → AwAUI `DrawingContext` Mapping
+
+| WPF `System.Windows.Media.DrawingContext` | AwAUI `AwAUI.Graphics.DrawingContext` |
+|---|---|
+| `DrawRectangle(brush, pen, rect)` | `FillRect(rect, paint/color)` (+ stroke / border ops) |
+| `DrawRoundedRectangle(...)` | `FillRoundRect(in RoundRect, paint/color)` |
+| `DrawLine(pen, p0, p1)` | `DrawLine(p0, p1, paint/color, stroke)` |
+| `DrawGeometry(brush, pen, geo)` | `FillPath(VectorPath, paint/color)` |
+| `DrawEllipse(brush, pen, center, rx, ry)` | `FillEllipse(rect, paint/color)` / `FillCircle(center, radius, paint/color)` |
+| `DrawText(formattedText, origin)` | Shape with `ctx.TextEngine` + `DrawGlyphRun(run, origin, paint)` / `DrawHorizontalGlyphRun(...)` |
+| `DrawImage(imageSource, rect)` | `DrawImage(Bitmap, destination)` / `DrawGpuSurface(GpuSurface, destination)` |
+| `PushOpacity` / `PushClip` / `Pop` | `PushLayer(in LayerOptions)` / `Save()` / `Restore()` |
+| `InvalidateVisual()` / `InvalidateMeasure()` | `DrawingSurfaceElement.InvalidatePaint()` / `InvalidateLayout()` |
+
+Because `DrawingSurface` defaults to `AlwaysRepaint = false` and caches by `PaintVersion`, multi-layer canvases (e.g., background grid + data layer + blinking cursor layer) can invalidate only the dirty layer without re-recording sibling layers or rebuilding components.
+
+## 6. `Frame` / `Page` / `NavigationService` → `NavigationHost` & `AwAUI.Router`
+
+- **Simple push/pop page stack**: use built-in `AwAUI.UI.NavigationHost` / `NavigationStack` and override `Component.OnNavigatedTo`, `OnNavigatedFrom`, `OnNavigatedBackTo`, and `CanNavigateAway(NavigatingEventArgs)` (returning `Task<bool>` to guard unsaved edits).
+- **Full URL routing, nested layout shells, stateful tabs, guards & deep links**: install **`AwAUI.Router`** (supports both code-based `Router.Create(...)` and compile-time file-based routing via `<AwAUIRoutesDir>Pages</AwAUIRoutesDir>`):
+  - `<Frame Content="..." />` → `<RouterView Router="router" />` + `<RouterOutlet />` inside shell layouts.
+  - Typed parameters (`ISpanParsable<T>`, zero reflection): `/orders/{orderId:int}`.
+  - Preserve per-tab scroll/component state: `StatefulShell` + `router.GoBranchAsync("tabs", index)`.
+
+See [Navigation and routing](../router.md) for the complete `AwAUI.Router` guide.
+
+## Next Steps
+
+- [WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT](wpf-windowing-win32-deployment.md)
+- [WPF → AwAUI Complete Cheat Sheet](wpf-cheat-sheet.md)
+
+---
+# WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT
+Slug: `migration/wpf-windowing-win32-deployment` | Section: `migration-wpf` | Raw: `https://awaui.com/docs/migration/wpf-windowing-win32-deployment.md`
+
+# WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT
+
+This final chapter covers the application shell: upgrading legacy `.NET Framework 4.x` solutions, replacing `App.xaml` and blocking `ShowDialog()`, migrating Win32 `WindowInteropHelper` / `HwndHost` / OS dialogs, adopting deterministic `AwAUI.Headless` CI tests, and publishing compact NativeAOT binaries across Windows and 6 additional platforms.
+
+## 1. Pre-Flight Checklist: `.NET Framework 4.x` → `.NET 10`
+
+If your WPF app still targets `.NET Framework 4.7.2 / 4.8`:
+
+1. **Convert projects to SDK-style `.csproj`** and migrate `packages.config` → `<PackageReference>`.
+2. **Split UI from business logic**: move domain models, repositories, and ViewModels into `net10.0` class libraries with **zero** references to `PresentationCore`, `PresentationFramework`, `WindowsBase`, or `System.Windows.Forms`.
+3. **Replace legacy Framework-only APIs**:
+   - `App.config` (`ConfigurationManager`) → `Microsoft.Extensions.Configuration` (`appsettings.json`)
+   - `System.Drawing` bitmaps in shared logic → `AwAUI.Graphics.Bitmap` / `AwAUI.Imaging` / SkiaSharp / ImageSharp
+   - WCF / Remoting → `System.Net.Http.HttpClient` / gRPC / `CoreWCF` client
+   - Windows Registry user settings → JSON in `Environment.SpecialFolder.ApplicationData` (using `System.Text.Json` source-generated `JsonSerializerContext` for NativeAOT).
+
+## 2. `App.xaml` & Startup → `AwAppBuilder` & `Application`
+
+### Before: WPF (`App.xaml` + `App.xaml.cs`)
+
+```xml
+<Application x:Class="Northwind.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose"
+             StartupUri="MainWindow.xaml" />
+```
+
+### After: AwAUI (`Program.cs` + `MyApplication.cs`)
+
+```csharp
+using AwAUI;
+using AwAUI.Desktop;
+using AwAUI.Media.Desktop;
+using AwAUI.Platform;
+using AwAUI.UI;
+#if DEBUG
+using AwAUI.DevTools;
+#endif
+
+// Platform detection, GPU rendering (--software fallback), text engine, and Fluent theme are on by default.
+return AwAppBuilder.Create()
+    .UseMedia() // Optional: enables AwAUI.Media audio/video playback
+    .UseStyleSheetFile("Styles/tokens.css")
+    .UseShutdownMode(ShutdownMode.OnMainWindowClose)
+#if DEBUG
+    .UseDevToolsPanel() // Built-in F12 toggle + --devtools CLI flag
+#endif
+    .Run<MyApplication>(args);
+
+public sealed class MyApplication : Application
+{
+    public override void Initialize()
+    {
+        // Register platform-neutral state/services.
+        // If using AwAUI.Shadcn instead of Fluent, call .UseShadcnTheme() on AwAppBuilder (or ShadcnTheme.Register() here).
+    }
+
+    protected override Node CreateMainView() => new MainShell();
+
+    protected override void ConfigureMainWindow(WindowOptions options)
+    {
+        options.Title = "Northwind Desktop";
+        options.Size = new Size(1280, 820);
+        options.MinWidth = 800;
+        options.MinHeight = 600;
+        options.StartupLocation = WindowStartupLocation.CenterScreen;
+    }
+
+    public override void OnExit(int exitCode)
+    {
+        // Dispose app-wide resources after the message loop terminates.
+    }
+}
+```
+
+## 3. Windowing, Custom Chrome & Async `ShowDialogAsync`
+
+### Key Behavioral Differences vs. WPF `Window`
+
+1. **Construction uses `WindowOptions`**: pass `Title`, `Size`, `StartupLocation`, `State`, `Resizable`, `Topmost`, `MinWidth`, `MinHeight`, `ShowInTaskbar`, `SizeToContent`, and `Decorations` via `new Window(new WindowOptions { ... })`.
+2. **`Window.Content` is write-once before `Show()`**: assigning `window.Content` after `Show()` throws `InvalidOperationException`. Keep a stable root component (`MainShell`) and swap child pages reactively via `[State]`, `ViewHost`, `NavigationHost`, or `AwAUI.Router`.
+3. **Modal dialogs are `async` (no nested message loop)**:
+
+```csharp
+// WPF (blocking nested message loop):
+// var dlg = new ConfirmDialog { Owner = this };
+// if (dlg.ShowDialog() == true) { ... }
+
+// AwAUI (non-blocking, cross-platform async modal):
+var dlg = new Window(new WindowOptions
+{
+    Title = "Confirm Archive",
+    Size = new Size(440, 220),
+    Resizable = false,
+});
+dlg.Content = new ConfirmArchiveDialog { OnDecision = accepted => dlg.Close(accepted) };
+
+bool? accepted = await dlg.ShowDialogAsync<bool?>(ownerWindow);
+if (accepted == true)
+{
+    await ArchiveAsync();
+}
+```
+
+4. **Custom titlebars (replacing WPF `WindowChrome` + `WindowStyle="None"` + `DragMove()`)**:
+   For standard desktop windows, set `WindowOptions.Decorations = WindowDecorations.ExtendClientArea` and declare `data-window-region="caption"` (plus `minimize` / `maximize` / `close` / `client` / `sysmenu`) so Windows 11 keeps native drag-to-top auto-maximize, edge snapping, and Snap Layouts, while caption buttons call `HostWindow.Minimize()` / `ToggleMaximize()` / `Close()`. Reserve `WindowDecorations.None` + `BeginDragMove()` / `BeginDragResize(...)` for splash screens or frameless floating popups.
+5. **Multi-window orchestration**: use `WindowManager` (`Key` for singleton/reusable tool windows, `OwnedWindows`, `Closing` cancellation, and `IndependentWindow` when you need a window with its own dedicated UI thread).
+
+## 4. Win32 Interop, `HwndHost` & Solving WPF's Airspace Problem
+
+If your WPF app embeds legacy Win32 controls, native CAD/video canvases, or `WebView2`:
+
+### Getting the Native `HWND` (`WindowInteropHelper` → `TryGetPlatformHandle`)
+
+```csharp
+// WPF: IntPtr hwnd = new WindowInteropHelper(window).Handle;
+// AwAUI:
+PlatformHandle? platformHandle = window.TryGetPlatformHandle();
+if (platformHandle is { } h && h.HandleDescriptor == "HWND")
+{
+    IntPtr hwnd = h.Handle;
+}
+```
+
+### Hosting a Native Win32 Child `HWND` (`HwndHost` → `NativeViewHost`)
+
+`AwAUI.UI.NativeViewHost` participates in normal CSS layout, clipping, and focus management, and on Windows is backed by `Win32NativeViewHostManager` (which batches position updates atomically with `BeginDeferWindowPos` / `DeferWindowPos` / `EndDeferWindowPos` and applies rounded clipping via `CreateRoundRectRgn`):
+
+```razor
+<NativeViewHost Handle="@_childHwndHandle"
+                Snapshot="@_frozenBitmap"
+                OnOverlayOcclusionChanged="HandleOcclusion"
+                Class="flex-1 rounded-lg" />
+```
+
+**Solving WPF's Airspace bug**: When a higher-layer `OverlayRoot` modal dialog, dropdown, or popover overlaps a `NativeViewHost`, AwAUI triggers `OnOverlayOcclusionChanged(element, isOccluded: true)`. Supplying a frozen `Bitmap` to `Snapshot` automatically hides the native HWND and paints the bitmap inside the CSS layout box (respecting `border-radius`) so modals render cleanly on top.
+
+For **`WebView2`** replacement, **`AwAUI.WebView`** implements this automatically when `AutoFreezeOnOverlay = true`!
+
+## 5. Replacing Windows-Only Dialogs, Tray Icons & Media with Unified `Platform` Services
+
+Never call `Microsoft.Win32.OpenFileDialog`, `System.Windows.Forms.NotifyIcon`, `MessageBox.Show`, or `MediaElement` in AwAUI. Use the unified non-null `Platform` entry point on any component, window, or `Application`, and check `IsSupported` / `PickerResult.Status` gracefully for targets that lack a capability (e.g., tray icons on mobile/browser):
+
+| Legacy WPF / WinForms Call | Source-Verified AwAUI Service |
+|---|---|
+| `OpenFileDialog` / `SaveFileDialog` / `OpenFolderDialog` | `Platform.Files.PickFilesAsync(opts)` / `PickSaveFileAsync(opts)` / `PickFolderAsync(opts)` → `PickerResult<T>` (`Ok` / `Cancelled` / `Unsupported` / `Failed`) |
+| `MessageBox.Show` | `Platform.Dialogs.ConfirmAsync(...)` / `ShowMessageAsync(...)` / `ShowAsync(MessageBoxOptions)` (native OS dialog), or `AlertDialog` / `ShowDialogAsync<T>` |
+| `System.Windows.Clipboard` | `Platform.Clipboard` (`GetTextAsync`, `SetTextAsync`, `GetHtmlAsync`, `GetImageAsync`, `SetImageAsync`, `SetFilesAsync`, `GetDataAsync` / `SetDataAsync`, `ClearAsync`) |
+| `Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })` | `Platform.Launcher.LaunchUriAsync(uri)` / `LaunchFileAsync(file)` / `LaunchFolderAsync(folder)` / `RevealAsync(path)` |
+| `System.Windows.Forms.NotifyIcon` | `Platform.Tray.Create()` (`IsSupported`, `Icon`, `ToolTip`, `Menu`, `Clicked`, `Dispose()`); pair with `ShutdownMode.OnExplicitShutdown` |
+| Windows Toast Notifications | `Platform.Notifications` (`IsSupported`, `Capabilities`, `RegisterChannelAsync`, `RequestPermissionAsync`, `ShowAsync(NotificationRequest)`, `Activated` / `Dismissed`) |
+| Win32 App Menu Bar | `Platform.MenuBar` (`IsSupported`, `Menu = new NativeMenu(...)`, `NativeMenuItem` with `Gesture`, `IsChecked`, `Submenu`, `Role`) |
+| `SystemParameters` / `SystemColors` / `Screen.AllScreens` | `Platform.Settings`, `Platform.Get<IAppearancePreference>()`, `Platform.Get<IReducedMotionPreference>()`, `Platform.Screens` (`All`, `Primary`, `FromWindow`, `Scaling`, `WorkingArea`) |
+| `MediaElement` / `MediaPlayer` | `AwAUI.Media` (`.UseMedia()`, `<Video Source="..." ShowControls="true" />`, `<Audio>`, `AudioPlayer`, `MediaController`, `MediaSource.FromFile`/`FromUri`/`FromStream`) |
+
+See [Platform services](../concepts/platform-services.md) and [Media playback](../concepts/media-playback.md).
+
+## 6. UI Testing: UIAutomation / FlaUI → Deterministic `AwAUI.Headless`
+
+WPF UI tests historically required an unlocked interactive Windows session, `Thread.Sleep` timing hacks, and UIAutomation/FlaUI drivers.
+
+`AwAUI.Headless` runs the real layout, CSS, input, focus, and component pipeline in memory with deterministic frame stepping (`HeadlessPlatform.RunFrame()`) and scriptable OS test doubles (`HeadlessStorageProvider`, `HeadlessClipboard`, `HeadlessNotifications`, `HeadlessLauncher`, `HeadlessScreens`, `HeadlessAppearancePreference`, `HeadlessMediaBackend`):
+
+```csharp
+var platform = new HeadlessPlatform { DefaultScale = 2 };
+var window = (HeadlessWindow)platform.CreateWindow(new WindowOptions
+{
+    Title = "Order Manager",
+    Size = new Size(1024, 768),
+});
+
+// Drive input, script file picker results, advance deterministic frames — zero Thread.Sleep!
+platform.RunFrame();
+Assert.Equal("Order Manager", window.Options.Title);
+```
+
+This lets your WPF-migrated UI test suite run in seconds inside standard Linux, macOS, or Windows CI containers. See [Testing and headless UI](../testing.md).
+
+## 7. NativeAOT Publishing & Expanding Beyond Windows
+
+Unlike WPF (where `PublishAot=true` is unsupported), AwAUI builds clean NativeAOT executables.
+
+### Step 1: Verify Zero Trim/AOT Warnings
+
+```sh
+dotnet build src/MyApp.Desktop/MyApp.Desktop.csproj -c Release \
+  -p:EnableAotAnalyzer=true -p:EnableTrimAnalyzer=true
+```
+
+### Step 2: Publish Compact Windows x64 NativeAOT Single-File Binary
+
+```xml
+<PropertyGroup Condition="'$(PublishAot)' == 'true'">
+  <StripSymbols>true</StripSymbols>
+  <OptimizationPreference>Speed</OptimizationPreference>
+  <IlcFoldIdenticalMethodBodies>all</IlcFoldIdenticalMethodBodies>
+  <IlcGenerateCompleteTypeMetadata>false</IlcGenerateCompleteTypeMetadata>
+</PropertyGroup>
+```
+
+```sh
+dotnet publish src/MyApp.Desktop/MyApp.Desktop.csproj -c Release -r win-x64 \
+  -p:PublishAot=true -o artifacts/publish/win-x64-aot
+```
+
+### Step 3: Add Non-Windows Target Heads Without Touching Shared UI
+
+Because `MyApp.UI` targets plain `net10.0` with no `-windows` dependencies, you can add any of AwAUI's 7 target heads around the exact same UI assembly:
+
+- **macOS (`osx-arm64` / `osx-x64`) & Linux (`linux-x64` / `linux-arm64`)**: same `AwAUI.Desktop` host (`Metal` on macOS, `Vulkan`/`GLES` on Linux).
+- **Browser WebAssembly**: `AwAUI.Browser.App` (`BrowserAppBuilder.Create().RunAsync<MainPage>(args)`) ([Browser deployment](../browser.md)).
+- **Android & iOS**: `AwAUI.Android.App` (`AwAUIActivity`) / `AwAUI.iOS.App` (`IosAppBuilder`) + mobile services (`IHapticsService`, `IShareService`, `IAppActivationService`, `ISystemBarsService`, `IBackButtonService`) ([Mobile](../mobile.md)).
+- **HarmonyOS**: NativeAOT `libAwAUIApp.so` ([HarmonyOS](../harmonyos.md)).
+
+To scaffold a clean multi-head solution layout at any time:
+
+```sh
+awaui new MyApp -t awaui-cross --platforms desktop,browser,ios,android,harmony --ui fluent
+```
+
+## Return to Handbook Index
+
+- [Migrating from WPF — Deep Analysis & Migration Roadmap](../migrating-from-wpf.md)
+- [WPF → AwAUI Complete Cheat Sheet](wpf-cheat-sheet.md)
+

@@ -1,0 +1,14 @@
+reference/
+artifacts/
+**/artifacts/
+bin/
+obj/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.cache/
+design/*.zip
+design/*.log
+*.user
+*.pdb

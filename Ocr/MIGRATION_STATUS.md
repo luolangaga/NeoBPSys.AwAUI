@@ -1,0 +1,68 @@
+# SmartBP 静态 OCR 模块迁移记录
+
+原版：PLFJY/neo-bpsys-wpf commit 27d200c337f938e8930b343eb35ee2c12aa6bc7f，GPL-3.0。
+本目录不依赖 WPF、OpenCV WPF Extensions 或运行时托管插件扫描；原版角色表与 16:9 区域配置嵌入库。Windows 发布需要随产品确定合法分发的可信 Tesseract 5.x 原生 DLL（及依赖）与 chi_sim/eng 模型；目前使用显式本地路径，不下载未知二进制文件。Linux 实验依赖系统 Tesseract 5.3。不能把已编译托管库等同于 Windows Native AOT 端到端验收。
+
+## 原版服务迁移矩阵（按文件）
+
+| 原版服务 | 当前状态与实现 |
+| --- | --- |
+| GameDataCellOcrCandidateSelector | 原算法迁移，数值候选筛选 |
+| GameDataCellVisualAnalyzer | 未移植 OpenCV 视觉网格/形状分析 |
+| GameDataTableOcrParser | 原算法迁移，几何行/列绑定 |
+| OcrService | 新 ILocalOcr 统一接口 |
+| PaddleOcrProvider.Downloads | 未移植 Paddle 模型下载 |
+| PaddleOcrProvider.Helpers | 未移植 |
+| PaddleOcrProvider.Loading | 未移植 |
+| PaddleOcrProvider.ModelManagement | 未移植 |
+| PaddleOcrProvider.Recognition | 未移植 |
+| PaddleOcrProvider.Recovery | 未移植 |
+| PostGameOcrEngine | 部分移植：原 ROI 0–85% 与全屏回退，原表格解析；未做多预处理格重建 |
+| PostGameOcrModels | 必要模型/阈值/几何数据契约迁移 |
+| RapidOcrNetProvider | 未移植 RapidOCR 托管 SDK |
+| SelectedOcrService | 部分：显式配置 Tesseract |
+| SmartBpOcrModelRegistry | 部分：显式本地 tessdata 校验 |
+| SmartBpParallelDownload | 未移植并行模型下载 |
+| SmartBpSceneDefinitionBase | 未移植场景描述框架 |
+| SmartBpService | 部分：静态 OCR 服务、显式图像采集、原版阶段和区域解析 |
+| TesseractOcrProvider | 替换为原生 Tesseract C API，实际执行 |
+| RapidOcrModelServices | 未移植 |
+| RecognitionServices | 部分：可移植 OCR 契约、显式图像源 |
+| SmartBpAutoRecognitionCoordinator | 未移植连续识别协调器 |
+| SmartBpAutomaticMapping | 部分：UI 逐候选确认，固定槽映射；未移植自动 BP 编排 |
+| SmartBpAutomaticParser | 部分：阶段与区域解析，未迁移整个自动编排 |
+| SmartBpBusinessStateFormatter | 未移植统一快照导出 |
+| SmartBpBusinessStateParser | 部分：空槽语义移植 |
+| SmartBpCandidateOperationBuilder | 部分：候选项仅显式导播确认 |
+| SmartBpCatchUpTriggerEvaluator | 未移植补帧触发器 |
+| SmartBpDebugLog | 部分：保留原解析诊断和真实证据 |
+| SmartBpDetectedOperationApplier | 部分：明确候选调用主程序 BanCommit/PickCommit |
+| SmartBpHistoricalFrameReviewService | 未移植历史帧审阅 |
+| SmartBpLifecycleStatusDetector | 未移植生命周期识别 |
+| SmartBpOcrBpRecognitionService | 部分：七区坐标裁剪、OCR 输入、固定槽解析；缺少连续帧和多引擎 |
+| SmartBpOcrContactSheetBuilder | 未移植拼接板 |
+| SmartBpOcrContactSheetMapper | 未移植拼接板坐标恢复 |
+| SmartBpOcrPhaseClassifier | 原算法移植，阶段关键词 + 位置 |
+| SmartBpOcrRegionParser | 原算法移植，固定槽、角色/选手匹配、空槽/冲突防护 |
+| SmartBpOcrSnapshotDeltaRecognitionService | 未移植快照增量 |
+| SmartBpPostBpStatusDetector | 未移植 BP 后状态检测 |
+| SmartBpProgressServices | 未移植原自动进程 |
+| SmartBpRecognitionDebugMode | 部分：展示 OCR 原始证据 |
+| SmartBpRecognitionSettingsService | 部分：会话中的显式模型/库/语言配置 |
+| SmartBpReconciliationService | 未移植时间序列 reconciliation |
+| SmartBpRegionSnapshotServices | 未移植变化检测与缓存 |
+| SmartBpSceneGateService | 未移植场景 gate |
+| TesseractDataAssetManager | 部分：静态本地模型文件验证，无自动下载 |
+
+## 验收边界
+
+- 支持本地显式选择 PNG/BMP 文件，真实引擎识别、七区 BP、赛后表格识别、原业务代码逐候选提交。
+- 未接入窗口实时采集、持续自动驾驶、历史回溯及所有多引擎设置；没有触碰用户桌面、真实赛事或直播。
+- 缺失、歧义、低置信度不自动写入。对局对象改变时拒绝旧识别结果。
+- 构建与实际识别结果见父任务验收报告，不虚构任何截图/识别值。
+
+## Windows 追加验证
+
+- 新增 ExplicitWindowFrameSource：显式窗口选择，Win32 PrintWindow 客户区捕获，不读取整个桌面。每帧检查 HWND 可见、非最小化、PID/TID/标题一致；空白图停止。不支持 PrintWindow 的真实游戏需后续 WGC 后端，未访问实际游戏。
+- 新增连续监视 UI，单一识别循环、未变化帧跳过、1.5 秒间隔，显式停止。仅预览并人工确认候选，未宣称原版全自动 BP 编排已移植。
+- Windows x64 Native AOT 独立 fixture 发布成功。原算法 17 项 + 自有合成离屏窗口 640×360 灰度捕获及改名身份拒绝二项，19/19 通过。未运行用户窗口采集。实际原生引擎本机需部署可信 Tesseract DLL/模型；Linux 真引擎初次 21/22，后续两项改进需重新核对。

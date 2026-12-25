@@ -1,0 +1,135 @@
+using System.Text.Json;
+
+namespace NeoBPSys.AwAUI.Ocr;
+
+/// <summary>Only an explicit selected file or window provider is permitted. No automatic desktop scanning.</summary>
+public interface ISelectedFrameSource
+{
+    string SourceDisplayName {get;}
+    Task<OcrFrame> CaptureSelectedAsync(CancellationToken cancellationToken=default);
+}
+public sealed record ExplicitFileFrameSource(string AbsolutePath) : ISelectedFrameSource
+{
+    public string SourceDisplayName=>Path.GetFileName(AbsolutePath);
+    public Task<OcrFrame> CaptureSelectedAsync(CancellationToken cancellationToken=default)=>OcrFrame.LoadExplicitFileAsync(AbsolutePath,cancellationToken);
+}
+
+public sealed record SmartBpEvidence(string Phase, IReadOnlyDictionary<SmartBpRecognitionRegion,SmartBpOcrParsedRegionResult> Regions,
+    IReadOnlyDictionary<SmartBpRecognitionRegion,OcrTextBlockResult> Text, IReadOnlyList<string> Diagnostics);
+public sealed record PostGameRecognition(GameDataTableParseResult Table,IReadOnlyList<OcrTextLine> Lines,string Provider);
+
+/// <summary>Local BP and post-match OCR, reusing original region semantics and parser logic.</summary>
+public sealed class SmartBpNativeService
+{
+    private readonly ILocalOcr _engine;
+    private readonly SmartBpOcrRegionParser _parser;
+    private readonly SmartBpRecognitionLayoutProfile _layout;
+    public SmartBpNativeService(ILocalOcr engine,ISmartBpOcrTextResolver? resolver=null,SmartBpRecognitionLayoutProfile? layout=null)
+    {
+       _engine=engine??throw new ArgumentNullException(nameof(engine));
+       _parser=new(resolver??SmartBpOcrTextResolver.FromEmbeddedCatalog());
+       _layout=layout??ReadDefaultLayout();
+    }
+    public static SmartBpRecognitionLayoutProfile ReadDefaultLayout()
+    {
+      using var stream=typeof(SmartBpNativeService).Assembly.GetManifestResourceStream("NeoBPSys.Ocr.Assets.BpRecognitionLayoutProfile.json")
+        ??throw new InvalidOperationException("Original SmartBP profile not embedded.");
+      // Explicit parsing avoids reflection-based serializers under Native AOT.
+      using var doc=JsonDocument.Parse(stream);
+      var root=doc.RootElement;
+      var p=new SmartBpRecognitionLayoutProfile
+      {
+        SchemaVersion=root.GetProperty("SchemaVersion").GetInt32(),
+        Id=root.GetProperty("Id").GetString()!,
+        BaseAspectRatio=root.GetProperty("BaseAspectRatio").GetString()!
+      };
+      foreach(var e in root.GetProperty("Regions").EnumerateObject())
+      {
+        var v=e.Value; var r=new SmartBpRecognitionRegionRect{X=v.GetProperty("X").GetDouble(),Y=v.GetProperty("Y").GetDouble(),Width=v.GetProperty("Width").GetDouble(),Height=v.GetProperty("Height").GetDouble()};
+        ValidateRegion(r);p.Regions.Add(e.Name,r);
+      }
+      return p;
+    }
+    static void ValidateRegion(SmartBpRecognitionRegionRect r)
+    {
+      if(!double.IsFinite(r.X+r.Y+r.Width+r.Height)||r.X<0||r.Y<0||r.Width<=0||r.Height<=0||r.X+r.Width>1.000001||r.Y+r.Height>1.000001)
+        throw new InvalidDataException("Invalid normalized OCR region.");
+    }
+    private Rect Region(OcrFrame frame,SmartBpRecognitionRegion region)
+    {
+      if(!_layout.Regions.TryGetValue(SmartBpOcrBpRecognitionService.ToRegionId(region),out var r))throw new InvalidDataException($"Missing OCR region {region}");
+      ValidateRegion(r);
+      int x=Math.Clamp((int)Math.Floor(frame.Width*r.X),0,frame.Width-1),y=Math.Clamp((int)Math.Floor(frame.Height*r.Y),0,frame.Height-1);
+      int right=Math.Clamp((int)Math.Ceiling(frame.Width*(r.X+r.Width)),x+1,frame.Width), bottom=Math.Clamp((int)Math.Ceiling(frame.Height*(r.Y+r.Height)),y+1,frame.Height);
+      return new(x,y,right-x,bottom-y);
+    }
+    public async Task<SmartBpEvidence> RecognizeBpAsync(ISelectedFrameSource source, SmartBpOcrFieldParseContext? context=null,CancellationToken token=default)
+    {
+      var frame=await source.CaptureSelectedAsync(token).ConfigureAwait(false);
+      return await RecognizeBpAsync(frame,context,token).ConfigureAwait(false);
+    }
+    public async Task<SmartBpEvidence> RecognizeBpAsync(OcrFrame frame, SmartBpOcrFieldParseContext? context=null,CancellationToken token=default)
+    {
+      var text=new Dictionary<SmartBpRecognitionRegion,OcrTextBlockResult>();var diagnostics=new List<string>();
+      // Every region is from the original bundled 16:9 profile; never guess based on user's desktop.
+      foreach(var region in Enum.GetValues<SmartBpRecognitionRegion>())
+      {
+        token.ThrowIfCancellationRequested();
+        var r=Region(frame,region);
+        var local=frame.Crop(r);
+        var result=await _engine.RecognizeAsync(local,11,false,token).ConfigureAwait(false);
+        // Ban labels often appear in one merged OCR line; independently recognize each fixed visual column.
+        int count=region==SmartBpRecognitionRegion.RightTop?4:region==SmartBpRecognitionRegion.LeftTop?2:0;
+        if(count>0)
+        {
+          var evidence=new List<OcrTextLine>(result.Lines.Where(l=>l.BoundingBox.Width<r.Width/count));
+          for(int i=0;i<count;i++)
+          {
+            int x=local.Width*i/count,end=local.Width*(i+1)/count;
+            var column=await _engine.RecognizeAsync(local.Crop(new Rect(x,0,end-x,local.Height)),11,false,token).ConfigureAwait(false);
+            evidence.AddRange(column.Lines.Select(l=>l with {BoundingBox=l.BoundingBox with {X=l.BoundingBox.X+x},CenterX=l.CenterX+x}));
+          }
+          result=new(evidence,string.Join("\n",evidence.Select(x=>x.Text)),result.Provider);
+        }
+        text[region]=result;
+      }
+      var phaseRegion=Region(frame,SmartBpRecognitionRegion.PhaseTop);
+      var phase=SmartBpOcrPhaseClassifier.Classify(text[SmartBpRecognitionRegion.PhaseTop].Lines,phaseRegion.Width,diagnostics).Phase;
+      context??=new SmartBpOcrFieldParseContext{AuthoritativePhase=phase,IsGlobalSnapshot=true};
+      var parsed=new Dictionary<SmartBpRecognitionRegion,SmartBpOcrParsedRegionResult>();
+      foreach(var region in new[]{SmartBpRecognitionRegion.LeftTop,SmartBpRecognitionRegion.RightTop,SmartBpRecognitionRegion.LeftBottom,SmartBpRecognitionRegion.RightBottom})
+      {
+        var doc=_parser.ParseDetailed(region,text[region].Lines,context,Region(frame,region).Width);
+        parsed.Add(region,doc);diagnostics.AddRange(doc.Diagnostics);
+      }
+      return new(phase,parsed,text,diagnostics);
+    }
+    public async Task<PostGameRecognition> RecognizePostGameAsync(ISelectedFrameSource source,CancellationToken token=default)
+    {
+      var frame=await source.CaptureSelectedAsync(token).ConfigureAwait(false);
+      return await RecognizePostGameAsync(frame,token).ConfigureAwait(false);
+    }
+    public async Task<PostGameRecognition> RecognizePostGameAsync(OcrFrame frame,CancellationToken token=default)
+    {
+      // Upstream default 0-85% table ROI, fallback to full frame if fewer than two rows.
+      var tableBounds=new Rect(0,0,frame.Width,Math.Max(1,(int)Math.Ceiling(frame.Height*.85)));
+      var result=await ParseTable(frame.Crop(tableBounds),token).ConfigureAwait(false);
+      if(result.Table.Rows.Count<2 && tableBounds.Height!=frame.Height)
+      {
+        var fallback=await ParseTable(frame,token).ConfigureAwait(false);
+        if(fallback.Table.Rows.Count>=result.Table.Rows.Count)result=fallback;
+      }
+      return result;
+    }
+    private async Task<PostGameRecognition> ParseTable(OcrFrame frame,CancellationToken token)
+    {
+      // Name lines and individual word boxes are both actual OCR measurements. Use only name-bearing lines and numeric words.
+      var lines=await _engine.RecognizeAsync(frame,11,false,token).ConfigureAwait(false);
+      var words=await _engine.RecognizeAsync(frame,11,true,token).ConfigureAwait(false);
+      var combined=lines.Lines.Where(x=>(x.Text.Contains('(')&&x.Text.Contains(')'))||(x.Text.Contains('（')&&x.Text.Contains('）')))
+        .Concat(words.Lines.Where(x=>GameDataCellOcrCandidateSelector.TryNormalizeNumericText(x.Text,out _,out var exact)&&exact||x.Text.Trim() is "-" or "—" or "–")).ToArray();
+      var parsed=GameDataTableOcrParser.Parse(combined);
+      // Missing values stay uncommitted; no fabricated zeros. The upstream OpenCV multi-variant grid recovery is a separate port.
+      return new(parsed,combined,_engine.Provider);
+    }
+}
