@@ -1,15 +1,4 @@
-reference/*
-!reference/neo-bpsys-wpf/
-reference/neo-bpsys-wpf/*
-!reference/neo-bpsys-wpf/Assets/
-!reference/neo-bpsys-wpf/Resources/
-!reference/neo-bpsys-wpf/Locales/
-!reference/neo-bpsys-wpf/GameRule.json
-!reference/third_party/
-reference/third_party/*
-!reference/third_party/7zip/
-reference/third_party/7zip/*
-!reference/third_party/7zip/win-x64/
+reference/
 artifacts/
 **/artifacts/
 bin/
