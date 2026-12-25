@@ -106,12 +106,28 @@ public sealed partial class MainView
         if(first)card.Id="FirstManageableWindowCard";
         return card;
     }
-    void OpenFront(string key){try{if(frontWindows.TryGetValue(key,out var w)){FrontedWindowHost.Show(w);ReplayFrontState(w);Refresh();return;}var dir=packageDir.Value;
-         FrontedPackage? active=string.IsNullOrWhiteSpace(dir)?null:FrontedPackage.LoadDirectory(dir);
-         var effective=EffectivePackageForKey(key,active);
-         var resources=effective is null?new FrontedResourceResolver(ResourceRoot):effective.CreateResourceResolver(ResourceRoot);
-         frontWindows[key]=FrontedWindowHost.Open(LoadEditedLayout(key,effective),resources,Bindings,activate:!NeoApplication.CaptureTest,behaviorPath:EditedBehaviorPath(key,effective),positionOverride:NeoApplication.CaptureTest?new Point(-3200,-2200):null,visibilityChanged:Refresh);
-         frontWindows[key].Closed+=_=>{frontWindows.Remove(key);Refresh();};ReplayFrontState(frontWindows[key]);Refresh();}catch(Exception ex){Report("前台窗口打开失败："+ex.Message);}}
+    void TrackFrontWindow(string key,Window window){
+      frontWindows[key]=window;window.Closed+=_=>{if(frontWindows.TryGetValue(key,out var current)&&ReferenceEquals(current,window)){frontWindows.Remove(key);Refresh();}};
+    }
+    void OpenFront(string key){try{
+      if(frontWindows.TryGetValue(key,out var existing)){FrontedWindowHost.Show(existing);ReplayFrontState(existing);Refresh();return;}
+      var dir=packageDir.Value;FrontedPackage? active=string.IsNullOrWhiteSpace(dir)?null:FrontedPackage.LoadDirectory(dir);var effective=EffectivePackageForKey(key,active);
+      var resources=effective is null?new FrontedResourceResolver(ResourceRoot):effective.CreateResourceResolver(ResourceRoot);
+      var window=FrontedWindowHost.Open(LoadEditedLayout(key,effective),resources,Bindings,behaviorPath:EditedBehaviorPath(key,effective),visibilityChanged:Refresh);
+      TrackFrontWindow(key,window);ReplayFrontState(window);Refresh();
+    }catch(Exception ex){Report("前台窗口打开失败："+ex.Message);}}
+    void RefreshSavedFrontLayout(string key){
+      if(!frontWindows.TryGetValue(key,out var window))return;
+      try{
+       var dir=packageDir.Value;FrontedPackage? active=string.IsNullOrWhiteSpace(dir)?null:FrontedPackage.LoadDirectory(dir);var effective=EffectivePackageForKey(key,active);
+       var resources=effective is null?new FrontedResourceResolver(ResourceRoot):effective.CreateResourceResolver(ResourceRoot);var layout=LoadEditedLayout(key,effective);var behavior=EditedBehaviorPath(key,effective);bool shown=FrontedWindowHost.IsShowing(window);
+       if(FrontedWindowHost.Reload(window,layout,resources,behavior)){if(shown)ReplayFrontState(window);return;}
+       var position=FrontedWindowHost.PositionForReload(window,layout);
+       // Native transparent swapchain mode is immutable; create replacement lazily, preserving position/visibility.
+       var replacement=FrontedWindowHost.Open(layout,resources,Bindings,behaviorPath:behavior,positionOverride:position,visibilityChanged:Refresh,initiallyVisible:false);
+       FrontedWindowHost.Close(window);TrackFrontWindow(key,replacement);if(shown){FrontedWindowHost.Show(replacement);ReplayFrontState(replacement);}
+      }catch(Exception ex){Report("布局已保存，前台刷新失败："+ex.Message);}
+    }
     static FrontedPackage? EffectivePackageForKey(string key,FrontedPackage? active){
       if(active is null||active.Windows.Any(w=>w.Window.Equals(key,StringComparison.Ordinal)))return active;
       if(WindowTypes.Any(w=>w.Key==key))return null;

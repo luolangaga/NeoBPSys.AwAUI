@@ -11,7 +11,7 @@ public static class FrontedWindowHost
  sealed class LiveWindow(FrontedCanvas canvas,string? behaviorPath,Action? visibilityChanged)
  {
   public FrontedCanvas Canvas{get;}=canvas;
-  public string? BehaviorPath{get;}=behaviorPath;
+  public string? BehaviorPath{get;set;}=behaviorPath;
   public bool Visible{get;set;}=true;
   public Action? VisibilityChanged{get;}=visibilityChanged;
  }
@@ -22,10 +22,29 @@ public static class FrontedWindowHost
  // Keep actual HWND (and therefore capture identity and dragged position) while hidden.
  public static void Hide(Window window){if(!Windows.TryGetValue(window,out var live)||!live.Visible)return;live.Visible=false;live.Canvas.SuspendLive();window.Hide();live.VisibilityChanged?.Invoke();}
  public static void Show(Window window){if(!Windows.TryGetValue(window,out var live))return;if(!live.Visible){live.Canvas.ResumeLive(LoadRuntime(live.BehaviorPath));live.Visible=true;window.Show();live.VisibilityChanged?.Invoke();}else window.Show();}
+ public static Point PositionForReload(Window window,FrontedLayout next)
+ {
+  var position=window.Position;if(!Windows.TryGetValue(window,out var live))return position;
+  var current=live.Canvas.Layout.WindowSettings;double? oldX=current.OptNum("WindowLeft"),oldY=current.OptNum("WindowTop"),newX=next.WindowSettings.OptNum("WindowLeft"),newY=next.WindowSettings.OptNum("WindowTop");
+  return new Point(newX.HasValue&&newX!=oldX?(float)newX.Value:position.X,newY.HasValue&&newY!=oldY?(float)newY.Value:position.Y);
+ }
+ // Same transparent source: keep actual HWND, update layout/resource/behavior generation.
+ // False indicates a native source-affecting transparency change (caller recreates HWND).
+ public static bool Reload(Window window,FrontedLayout layout,FrontedResourceResolver resources,string? behaviorPath)
+ {
+  if(!Windows.TryGetValue(window,out var live))return false;
+  var before=live.Canvas.Layout;if(before.AllowsTransparency!=layout.AllowsTransparency)return false;
+  var pos=PositionForReload(window,layout);var runtime=live.Visible?LoadRuntime(behaviorPath):null;
+  live.Canvas.ReplaceLiveLayout(layout,resources,runtime);live.BehaviorPath=behaviorPath;
+  if(before.WindowWidth!=layout.WindowWidth||before.WindowHeight!=layout.WindowHeight)window.Resize(new Size((float)layout.WindowWidth,(float)layout.WindowHeight));
+  if(before.Topmost!=layout.Topmost)window.Topmost=layout.Topmost;
+  if(window.Position!=pos)window.Position=pos;
+  window.Title=layout.DisplayName();return true;
+ }
  public static void Close(Window window){if(Windows.TryGetValue(window,out var live)){live.Canvas.SuspendLive();Windows.Remove(window);}window.Close();}
  public static Window Open(string layoutPath,string resourceRoot,IFrontedBindingSource bindings,bool isBo3=false)
   =>Open(FrontedLayout.Load(layoutPath,isBo3),new FrontedResourceResolver(resourceRoot),bindings,behaviorPath:Path.Combine(resourceRoot,"FrontedBehaviors",Path.GetFileNameWithoutExtension(layoutPath)+".behaviors.json"));
- public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true,string? behaviorPath=null,Point? positionOverride=null,Action? visibilityChanged=null)
+ public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true,string? behaviorPath=null,Point? positionOverride=null,Action? visibilityChanged=null,bool initiallyVisible=true)
  {
   ArgumentNullException.ThrowIfNull(layout);ArgumentNullException.ThrowIfNull(resources);ArgumentNullException.ThrowIfNull(bindings);
   // Original WPF uses WindowStyle.None / NoResize; its entire overlay is the native drag area.
@@ -38,12 +57,12 @@ public static class FrontedWindowHost
   if(positionOverride is {} pos){o.Position=pos;o.StartupLocation=WindowStartupLocation.Manual;}
   var w=new Window(o);
   w.NonClientHitTest=_=>WindowHitTestKind.Caption;
-  var runtime=LoadRuntime(behaviorPath);
+  var runtime=initiallyVisible?LoadRuntime(behaviorPath):null;
   var canvas=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight,BehaviorRuntime=runtime};
-  Windows.Add(w,new(canvas,behaviorPath,visibilityChanged));w.Content=canvas;
+  Windows.Add(w,new(canvas,behaviorPath,visibilityChanged){Visible=initiallyVisible});w.Content=canvas;if(!initiallyVisible)canvas.SuspendLive();
   w.Closing+=()=>{if(Windows.TryGetValue(w,out _)){Hide(w);return false;}return true;};
   w.Closed+=_=>Windows.Remove(w);
-  w.Show();return w;
+  if(initiallyVisible)w.Show();return w;
  }
 }
 public sealed partial class FrontedCanvas : Component
@@ -72,6 +91,12 @@ public sealed partial class FrontedCanvas : Component
   if(TrackWindowSize && Root is {} root)root.LayoutCompleted+=OnLayout;
   RegisterFonts();
   if(!suspended){Bindings.Changed+=Changed;Changed();AttachBehaviors();}
+ }
+ internal void ReplaceLiveLayout(FrontedLayout layout,FrontedResourceResolver resources,FrontedBehaviorRuntime? runtime)
+ {
+  DetachBehaviors();Layout=layout;Resources=resources;InitialWidth=layout.WindowWidth;InitialHeight=layout.WindowHeight;
+  imageSources.Clear();tints.Clear();unsupported.Clear();BehaviorRuntime=runtime;
+  if(mounted&&!suspended){RegisterFonts();AttachBehaviors();Changed();}
  }
  internal void SuspendLive(){if(suspended)return;suspended=true;if(mounted)Bindings.Changed-=Changed;DetachBehaviors();BehaviorRuntime=null;}
  internal void ResumeLive(FrontedBehaviorRuntime? runtime){if(!suspended){runtime?.Dispose();return;}suspended=false;BehaviorRuntime=runtime;if(mounted){Bindings.Changed+=Changed;AttachBehaviors();Changed();}}

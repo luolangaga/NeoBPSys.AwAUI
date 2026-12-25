@@ -21,8 +21,51 @@ public sealed partial class MainView
   return null;
  }
  void SetOverride(string key,string? packageId,string path){
-  var scope=OverrideScope(key,packageId);editedFrontLayouts[scope]=path;
-  var index=OverrideIndex(scope);Directory.CreateDirectory(Path.GetDirectoryName(index)!);File.WriteAllText(index,path);
+  _=FrontedLayout.Load(path);var scope=OverrideScope(key,packageId);var index=OverrideIndex(scope);Directory.CreateDirectory(Path.GetDirectoryName(index)!);WriteOwnSettingsAtomic(index,path);editedFrontLayouts[scope]=path;
+  InvalidateWebLayout();RefreshSavedFrontLayout(key);
+ }
+ void ValidateWritablePackageRoot(string path){
+  var store=Path.GetFullPath(InstalledPackageStore).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+  string root=Path.GetFullPath(path);
+  if(!root.StartsWith(store,StringComparison.OrdinalIgnoreCase)||!Directory.Exists(root))throw new InvalidDataException("只能保存本程序中已安装的独立布局包。");
+  for(string? current=root;current is not null&&current.StartsWith(store,StringComparison.OrdinalIgnoreCase);current=Path.GetDirectoryName(current))if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("布局包路径包含链接。");
+ }
+ void PointLegacyOverrideAtCanonical(string key,string? id,string canonical){
+  var scope=OverrideScope(key,id);var index=OverrideIndex(scope);if(!File.Exists(index)&&!editedFrontLayouts.ContainsKey(scope))return;
+  if(File.Exists(index)){var archive=Path.Combine(Path.GetDirectoryName(index)!,"history");Directory.CreateDirectory(archive);File.Copy(index,Path.Combine(archive,scope+"-"+Guid.NewGuid().ToString("N")+".txt"));WriteOwnSettingsAtomic(index,canonical);}
+  editedFrontLayouts[scope]=canonical;
+ }
+ FrontedPackageWorkspace GetWritableWorkspace(string packageRootAtOpen,out bool created){
+  if(!string.Equals(packageRootAtOpen,packageDir.Value,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("当前活动布局包已切换，请重新打开要编辑的窗口。");
+  created=string.IsNullOrEmpty(packageRootAtOpen);
+  if(!created){ValidateWritablePackageRoot(packageRootAtOpen);return new(packageRootAtOpen);}
+  var workspace=FrontedPackageWorkspace.CreateDefault(InstalledPackageStore,ResourceRoot,"本地自定义布局");
+  // Migrate all legacy builtin overrides into the new editable package; preserve the old source files and indexes.
+  foreach(var entry in workspace.Package.Windows){
+   if(ReadOverride(entry.Window) is {} source)workspace.SaveWindowLayout(entry.Window,FrontedLayout.Load(source));
+   var behaviorIndex=OverrideIndex(OverrideScope(entry.Window+".behaviors",null));
+   if(File.Exists(behaviorIndex)&&EditedBehaviorPath(entry.Window) is {} behavior)workspace.SaveWindowBehavior(entry.Window,behavior);
+  }
+  return workspace;
+ }
+ void FinishPackageSave(FrontedPackageWorkspace workspace,bool created,string key){
+  if(created){Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),workspace.Root);packageDir.Value=workspace.Root;}
+  InvalidateWebLayout();
+  if(created){foreach(var windowKey in frontWindows.Keys.ToArray())RefreshSavedFrontLayout(windowKey);}else RefreshSavedFrontLayout(key);
+  Refresh();Report(created?"已创建并激活可编辑布局方案。":"已保存布局并刷新前台窗口。");
+ }
+ string CommitCurrentLayout(string key,string packageRootAtOpen,FrontedLayout edited){
+  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created);
+  bool builtin=WindowTypes.Any(w=>w.Key==key);
+  var path=workspace.SaveWindowLayout(key,edited,builtin);
+  PointLegacyOverrideAtCanonical(key,workspace.Package.PackageId,path);
+  FinishPackageSave(workspace,created,key);return path;
+ }
+ string CommitCurrentBehavior(string key,string packageRootAtOpen,string sourcePath){
+  var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created);
+  var path=workspace.SaveWindowBehavior(key,sourcePath);
+  PointLegacyOverrideAtCanonical(key+".behaviors",workspace.Package.PackageId,path);
+  FinishPackageSave(workspace,created,key);return path;
  }
  string EditedLayoutPath(string key)=>ReadOverride(key)??LayoutFile(key);
  FrontedLayout LoadEditedLayout(string key,FrontedPackage? package=null)=>package is null?FrontedLayout.Load(EditedLayoutPath(key),isBo3.Value):ReadOverride(key,package.PackageId) is {} path?FrontedLayout.Load(path,isBo3.Value):package.OpenLayout(key,isBo3.Value);
@@ -44,17 +87,20 @@ public sealed partial class MainView
    void LoadEditor(string nextKey){
     FrontedPackage? pkg=null;FrontedResourceResolver resources;
     if(!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);
-    var layout=LoadEditedLayout(nextKey,pkg);
+    var layout=LoadEditedLayout(nextKey,pkg);string openedScope=packageDir.Value;
     var choices=ActiveWindows().Select(entry=>(entry.Key,Title:WindowTypes.Any(w=>w.Key==entry.Key)?AppLocale.Key("Designer.Window."+entry.Key,entry.Title):entry.Title)).ToArray();
     var editor=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,new FrontBindings(this,new DesignerPreviewState(AssetRoot)),nextKey,path=>{
-     SetOverride(nextKey,pkg?.PackageId,path);InvalidateWebLayout();Report("已保存自定义布局："+path+"。重新打开前台窗口应用。");
-    },(path,edited)=>FrontedPackageExport.SaveNew(path,nextKey,edited,pkg,EditedBehaviorPath(nextKey,pkg)),()=>OpenBehaviorEditor(nextKey,pkg),dark.Value,choices,LoadEditor,()=>dark.Value){Key="native-designer-"+nextKey+"-"+Guid.NewGuid().ToString("N")};
+     SetOverride(nextKey,pkg?.PackageId,path);Report("已保存布局。");
+    },(path,edited)=>FrontedPackageExport.SaveNew(path,nextKey,edited,pkg,EditedBehaviorPath(nextKey,pkg)),()=>OpenBehaviorEditor(nextKey,pkg),dark.Value,choices,LoadEditor,()=>dark.Value,edited=>{
+     string actual=CommitCurrentLayout(nextKey,openedScope,edited);openedScope=packageDir.Value;nativeDesignerScope=openedScope;
+     pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(openedScope));var resolved=pkg is null?new FrontedResourceResolver(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);return (actual,resolved);
+    }){Key="native-designer-"+nextKey+"-"+Guid.NewGuid().ToString("N")};
     nativeDesignerScope=packageDir.Value;nativeDesigner=editor;window.Title="前台布局设计器 · "+layout.DisplayName();host.Set(editor);
    }
    LoadEditor(key);nativeDesignerWindow=window;window.Closed+=_=>{if(ReferenceEquals(nativeDesignerWindow,window)){nativeDesignerWindow=null;nativeDesigner=null;nativeDesignerScope=null;}};window.Show();
   }catch(Exception e){Report("无法打开布局设计器："+e.Message);}
  }
- sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors,bool darkMode=true,IReadOnlyList<(string Key,string Title)>? windowChoices=null,Action<string>? switchWindow=null,Func<bool>? themeProvider=null):Component
+ sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors,bool darkMode=true,IReadOnlyList<(string Key,string Title)>? windowChoices=null,Action<string>? switchWindow=null,Func<bool>? themeProvider=null,Func<FrontedLayout,(string Path,FrontedResourceResolver Resources)>? commitLayout=null):Component
  {
   readonly State<int> update=new(0); readonly State<string> selection=new(""),status=new(""),query=new("");
   readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..8]+".json"));
@@ -105,6 +151,10 @@ public sealed partial class MainView
   void Select(string name)=>SetSelection(name,false);
   double Number(string value){if(!value.TrimStart().StartsWith("="))return double.Parse(value,CultureInfo.InvariantCulture);var current=document.Layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);var l=document.Layout;if(!FrontedNumericExpressionEvaluator.TryEvaluate(value,key=>key.ToLowerInvariant() switch{"x" or "left"=>(true,current?.X??0),"y" or "top"=>(true,current?.Y??0),"width"=>(true,current?.Width??40),"height"=>(true,current?.Height??24),"canvas.width"=>(true,l.CanvasWidth),"canvas.height"=>(true,l.CanvasHeight),_=>(false,0)},out var result,out var error))throw new InvalidDataException(error);return result;}
   void Save(){
+   if(commitLayout is not null){
+    if(!IsDirty)return;
+    var committed=commitLayout(document.Layout);resources=committed.Resources;savedJson=document.Layout.Raw.GetRawText();status.Value="已保存布局："+committed.Path;update.Value++;return;
+   }
    var p=Path.GetFullPath(savePath.Value);if(!string.Equals(Path.GetExtension(p),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("请使用 .json 文件。");
    Directory.CreateDirectory(Path.GetDirectoryName(p)!);document.SaveNew(p);saved(p);savedJson=document.Layout.Raw.GetRawText();status.Value="已保存新文件："+p;
    // Subsequent edits get a new filename; never overwrite upstream/another edited file.
@@ -127,11 +177,11 @@ public sealed partial class MainView
     FieldBox("新控件名称",newName,s=>newName=s),Row(Button("复制",()=>Attempt(()=>{document.Duplicate(selection.Value,newName);Select(newName);})),Button("新建文本",()=>Attempt(()=>{document.Add(newName,new JsonObject{["ControlType"]="Text",["Text"]="新文本",["Left"]=0,["Top"]=0,["Width"]=180,["Height"]=40,["ZIndex"]=99,["Color"]="#FFFFFFFF",["FontSize"]=22});Select(newName);})),Button("移除",()=>Attempt(()=>{document.Remove(selection.Value);Select(document.Layout.Controls.FirstOrDefault()?.Name??"");}))),
     Label("高级属性（JSON 值，保留原格式）"),FieldBox("属性名",customProperty,s=>customProperty=s),FieldBox("值，如 \"Center\" 或 24",customValue,s=>customValue=s),Button("写入属性",()=>Attempt(()=>document.Set(selection.Value,customProperty,JsonNode.Parse(customValue)))),
     FieldBox("背景资源 URI",background,s=>background=s),Button("应用背景",()=>Attempt(()=>{if(!string.IsNullOrWhiteSpace(background)&&resources.Resolve(background)==null)throw new InvalidDataException("资源不存在或路径不安全。请填写原版 Resources/… 或当前包 bpui://… URI");document.SetBackground(string.IsNullOrWhiteSpace(background)?null:background);})),
-    FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
+    FieldBox("导出路径（.bpui）",savePath.Value,s=>savePath.Value=s),Button("保存布局",()=>{try{Save();}catch(Exception e){status.Value=e.Message;}}),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
    if(c!=null)items.Insert(2,BindingTools(c));
    var center=BuildAdvancedSurface(layout,preview,paneW,paneH,scale,c);
    return new Div{Style="padding:10px;gap:6px;background:"+(IsEditorDark?"#202020":"#f3f3f3")+";color:"+EditorText+";display:flex;flex-direction:column;width:100%;height:100%;",Children=[
-    Row(new Text("前台编辑器"){Style="font-size:15px;font-weight:600;"},WindowSelector(),Button("撤销",()=>Attempt(()=>{document.Undo();SyncWindowOptions();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();SyncWindowOptions();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
+    Row(new Text("前台编辑器"){Style="font-size:15px;font-weight:600;"},WindowSelector(),Button("撤销",()=>Attempt(()=>{document.Undo();SyncWindowOptions();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();SyncWindowOptions();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("保存布局",()=>{try{Save();}catch(Exception e){status.Value=e.Message;}}),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
     new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:"+EditorSurface+";border-radius:4px;width:270px;min-height:0;display:flex;flex-direction:column;padding:10px;",Children=[left]},new Div{Style="background:"+EditorSurface+";border-radius:4px;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:5px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:"+EditorSurface+";border-radius:4px;width:365px;min-height:0;padding:10px;overflow:auto;",Children=[Column(Row(new AwA.FluentUI.Button("控件属性",_=>showWindowOptions.Value=false){Id="ShowControlProperties"},new AwA.FluentUI.Button("窗口 / 画布",_=>showWindowOptions.Value=true){Id="ShowWindowProperties"}),showWindowOptions.Value?WindowOptionsEditor():c is null?Column(new Text("选中控件"){Style="font-size:18px;font-weight:600;"},Label("未选中控件"),new Text("属性"){Style="font-size:16px;font-weight:600;"},new Div{Style="min-height:120px;align-items:center;justify-content:center;",Children=[Label("未选中控件")]}):Column(items.ToArray()))]}]},
     Label(status.Value),..(pending is {} next?new Node[]{SwitchConfirmation(next)}:Array.Empty<Node>())]};
   }

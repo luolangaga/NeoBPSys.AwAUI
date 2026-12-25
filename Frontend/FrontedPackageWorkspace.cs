@@ -38,6 +38,24 @@ public sealed class FrontedPackageWorkspace
   var manifest=new JsonObject{["Format"]="neo-bpsys-bpui",["FormatVersion"]=3,["LayoutModel"]="WindowCentric",["LayoutSchemaVersion"]=3,["PackageId"]="local-"+Guid.NewGuid().ToString("N"),["Name"]=name.Trim(),["Content"]=new JsonObject{["Layouts"]=layouts,["CustomWindows"]=new JsonArray(),["Resources"]=new JsonArray()}};
   WriteManifest(root,manifest,false);return new(root);
  }
+ public string SaveWindowLayout(string key,FrontedLayout layout,bool allowNewBuiltIn=false)
+ {
+  var current=Package;var entry=current.Windows.FirstOrDefault(w=>w.Window==key);
+  if(entry is null&&!allowNewBuiltIn)throw new KeyNotFoundException(key);
+  string relative=entry?.Path??"FrontedLayouts/"+SafeId(key)+".json";
+  string path=FrontedPackage.ResolveSafe(Root,relative);
+  Directory.CreateDirectory(Path.GetDirectoryName(path)!);string temp=Path.Combine(Path.GetDirectoryName(path)!,"layout-"+Guid.NewGuid().ToString("N")+".tmp");
+  try{File.WriteAllText(temp,layout.Raw.GetRawText());_=FrontedLayout.Load(temp,false);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}
+  if(entry is null){var manifest=ReadManifest();Array(Content(manifest),"Layouts").Add((JsonNode)new JsonObject{["Window"]=key,["Path"]=relative});WriteManifest(Root,manifest,true);}
+  return path;
+ }
+ public string SaveWindowBehavior(string key,string sourcePath)
+ {
+  string name=SafeId(key);string path=FrontedPackage.ResolveSafe(Root,"FrontedBehaviors/"+name+".behaviors.json");
+  var document=new FrontedBehaviorDocument(sourcePath,key);var raw=document.Snapshot().ToJsonString(new JsonSerializerOptions{WriteIndented=true});
+  Directory.CreateDirectory(Path.GetDirectoryName(path)!);var temp=Path.Combine(Path.GetDirectoryName(path)!,"behavior-"+Guid.NewGuid().ToString("N")+".tmp");
+  try{File.WriteAllText(temp,raw);_=new FrontedBehaviorDocument(temp,key);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}return path;
+ }
  public FrontedPackageWorkspace Duplicate(string store,string name,IReadOnlyDictionary<string,string>? layoutOverrides=null,IReadOnlyDictionary<string,string>? behaviorOverrides=null)
  {
   var source=Package;var root=UniqueRoot(store);var oldId=source.PackageId;var newId="local-"+Guid.NewGuid().ToString("N");

@@ -42,11 +42,8 @@ public sealed class FrontedPackage
   using var doc=JsonDocument.Parse(data,new JsonDocumentOptions{MaxDepth=64});
   return new FrontedPackage(root,doc.RootElement);
  }
- public FrontedLayout OpenLayout(string window,bool isBo3)
- {
-  var item=Windows.FirstOrDefault(w=>w.Window.Equals(window,StringComparison.Ordinal))??throw new KeyNotFoundException("No manifest entry: "+window);
-  return FrontedLayout.Load(ResolveSafe(Root,item.Path),isBo3);
- }
+ public string LayoutPath(string window){var item=Windows.FirstOrDefault(w=>w.Window.Equals(window,StringComparison.Ordinal))??throw new KeyNotFoundException("No manifest entry: "+window);return ResolveSafe(Root,item.Path);}
+ public FrontedLayout OpenLayout(string window,bool isBo3)=>FrontedLayout.Load(LayoutPath(window),isBo3);
  public FrontedResourceResolver CreateResourceResolver(string builtinResources)=>new(builtinResources,Root,PackageId);
  public static FrontedPackage Extract(string archivePath,string freshDirectory)
  {
@@ -118,7 +115,7 @@ public sealed class FrontedPackage
   }
   return LoadDirectory(target);
  }
- static string ResolveSafe(string root,string relative)
+ internal static string ResolveSafe(string root,string relative)
  {
   if(string.IsNullOrWhiteSpace(relative)||Path.IsPathRooted(relative)||relative.Contains(':')||relative.Contains('\0'))throw new InvalidDataException("Unsafe BPUI path.");
   var parts=relative.Replace('\\','/').Split('/');
