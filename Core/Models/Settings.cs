@@ -39,6 +39,7 @@ public partial class Settings : ObservableObjectBase
     /// 是否启用经典模式（旧版 BP 流程）。
     /// </summary>
     public bool IsClassicMode { get; set; } = false;
+    public bool ShowSmartBpAutoFillOnGameData { get; set; } = false;
 
     /// <summary>
     /// 是否将 <c>.bpui</c> 布局包文件关联到本应用。

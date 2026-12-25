@@ -223,7 +223,7 @@ public sealed partial class MainView
                 Tx(ocrGateText.Value,"subtitle"),
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };
-        nodes.Add(SmartBpForceSyncCard());nodes.Add(TourTarget(SmartBpRegionEditorCard(),"SmartBpPostGamePreviewPanel"));nodes.Add(SmartBpHistoryCard());
+        nodes.Add(GameDataAutoFillCard(true));nodes.Add(SmartBpForceSyncCard());nodes.Add(TourTarget(SmartBpRegionEditorCard(),"SmartBpPostGamePreviewPanel"));nodes.Add(SmartBpHistoryCard());
         var evidence=smartBpEvidence;
         if(evidence is not null){
             nodes.Add(Card("阶段识别",TourTarget(Tx(evidence.Phase,"heading"),"SmartBpEvidencePhase"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));

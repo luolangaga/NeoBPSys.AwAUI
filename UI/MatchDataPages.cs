@@ -264,25 +264,32 @@ public sealed partial class MainView
         Node Preset(GameResult result,int minWidth=100)
         {
             var p=DataScoreResults.First(p=>p.Result==result);
-            string style=$"min-width:{minWidth}px;height:40px;margin:10px;";
-            if(free)return new F.Button(AppLocale.Text(p.Label),_=>DataSetScore(result)){Style=style};
-            return new F.ToggleButton(AppLocale.Text(p.Label)){Style=style,IsChecked=state.GetHalf(game.GameProgress,IsBo3())?.Result==result,IsCheckedChanged=v=>{if(v==true)DataSetScore(result);}};
+            string style=$"width:{minWidth}px;height:40px;margin:10px;flex-shrink:0;";
+            if(free)return new F.Button(AppLocale.Text(p.Label),_=>DataSetScore(result)){Id="ScorePreset-"+result,Style=style};
+            return new F.ToggleButton(AppLocale.Text(p.Label)){Id="ScorePreset-"+result,Style=style,IsChecked=state.GetHalf(game.GameProgress,IsBo3())?.Result==result,IsCheckedChanged=v=>{if(v==true)DataSetScore(result);}};
         }
         Node ActionButton(string title,Action action,int width=150)=>new F.Button(AppLocale.Text(title),_=>action()){Style=$"width:{width}px;height:40px;margin:10px;"};
         void Reset()=>Confirm("重置比分","清除当前赛制的全部比分？",()=>{
             if(free)state.FreeScore.Reset();else foreach(var g in state.Games){DataResetHalf(g.FirstHalf);DataResetHalf(g.SecondHalf);}DataRefreshScore();});
-        var left=new F.StackPanel(Preset(GameResult.Escape4),Preset(GameResult.Escape3));
-        var middle=new F.StackPanel(Preset(GameResult.Tie,140)){Style="margin-top:30px;"};
-        var right=new F.StackPanel(Preset(GameResult.Out4),Preset(GameResult.Out3));
-        var commands=free?new F.StackPanel(ActionButton("大比分结算",DataSettleFree),ActionButton("清除当前小比分",DataClearScore),ActionButton("总清零",Reset))
-            :new F.StackPanel(ActionButton("总清零",Reset),ActionButton("清除当前半场比分",DataClearScore));
+        var left=new F.StackPanel(Preset(GameResult.Escape4),Preset(GameResult.Escape3)){Style="align-items:center;"};
+        var middle=new F.StackPanel(Preset(GameResult.Tie,140)){Style="align-items:center;margin-top:30px;"};
+        var right=new F.StackPanel(Preset(GameResult.Out4),Preset(GameResult.Out3)){Style="align-items:center;"};
+        var commands=free?new F.StackPanel(ActionButton("大比分结算",DataSettleFree),ActionButton("清除当前小比分",DataClearScore),ActionButton("总清零",Reset)){Style="align-items:center;"}
+            :new F.StackPanel(ActionButton("总清零",Reset),ActionButton("清除当前半场比分",DataClearScore)){Style="align-items:center;"};
         var col=new List<Node>{F.Grid.At(left,0,0),F.Grid.At(middle,0,1),F.Grid.At(right,0,2),F.Grid.At(commands,0,3)};
-        if(free)col.Add(F.Grid.At(new F.StackPanel(ActionButton("手动编辑游戏内比分",OpenFreeInGameScoreEditor,150),ActionButton("手动编辑全局比分",OpenFreeGlobalScoreEditor,136)),0,4));
-        var selector=new F.Grid(col.ToArray()){Id="ScoreSelectorPanel",ColumnDefinitions=free?"Auto,Auto,Auto,Auto,Auto":"Auto,Auto,Auto,Auto,350",Style="margin-top:10px;"};
-        var info=new F.StackPanel(RawText(home.Name+$"  W:{state.HomeMajorWin} D:{state.HomeMajorTie}  {AppLocale.Text("小比分")}:{state.HomeCurrentMinorScoreText}  {AppLocale.Text("总小比分")}:{state.HomeTotalMinorScore}"),
-            RawText(away.Name+$"  W:{state.AwayMajorWin} D:{state.AwayMajorTie}  {AppLocale.Text("小比分")}:{state.AwayCurrentMinorScoreText}  {AppLocale.Text("总小比分")}:{state.AwayTotalMinorScore}")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=20,Style="justify-content:center;align-items:center;margin-bottom:10px;"};
-        var control=DataCard(DataStack(DataRow(Tx("比分控制","title"),free?new Text(AppLocale.Text("当前为自由对局模式，比分自然叠加，不按照对局进度自动计算")){Style="color:#ffdc00;font-weight:600;font-size:14px;"}:new F.Border()),selector,info));
-        return DataStack(control,free?new F.Border():DataStandardTable());
+        if(free)col.Add(F.Grid.At(new F.StackPanel(ActionButton("手动编辑游戏内比分",OpenFreeInGameScoreEditor,150),ActionButton("手动编辑全局比分",OpenFreeGlobalScoreEditor,136)){Style="align-items:center;"},0,4));
+        var selector=new F.Grid(col.ToArray()){Id="ScoreSelectorPanel",ColumnDefinitions=free?"120,160,120,170,170":"120,160,120,170,350",Style="align-self:flex-start;margin-top:10px;"};
+        Text Summary(string name,int wins,int ties,string current,int total)
+        {
+            var text=RawText($"{name}  W:{wins} D:{ties}  {AppLocale.Text("小比分")}: {current}  {AppLocale.Text("总小比分")}: {total}");
+            text.Style="white-space:pre;";return text;
+        }
+        var homeText=Summary(home.Name,state.HomeMajorWin,state.HomeMajorTie,state.HomeCurrentMinorScoreText,state.HomeTotalMinorScore);
+        var awayText=Summary(away.Name,state.AwayMajorWin,state.AwayMajorTie,state.AwayCurrentMinorScoreText,state.AwayTotalMinorScore);
+        var info=new F.StackPanel(homeText,awayText){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=28,Style="justify-content:center;align-items:center;margin-bottom:10px;"};
+        var header=new F.StackPanel(Tx("比分控制","title"),free?new Text(AppLocale.Text("当前为自由对局模式，比分自然叠加，不按照对局进度自动计算")){Style="color:#ffdc00;font-weight:600;font-size:14px;"}:new F.Border()){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=14,Style="align-items:center;"};
+        var control=DataCard(new F.StackPanel(header,selector,info){Spacing=0},free?"width:760px;flex-shrink:0;align-self:flex-start;":"width:940px;flex-shrink:0;align-self:flex-start;");
+        return new F.StackPanel(free?[control]:[control,DataStandardTable()]){Spacing=10,Style="align-items:flex-start;margin-top:-8px;"};
     }
     Node DataStats(Player player,bool hunter)
     {
@@ -292,27 +299,40 @@ public sealed partial class MainView
         Node[] stats=hunter?
             [Input("剩余密码机",d.RemainingCipher,s=>d.RemainingCipher=s),Input("破坏板子",d.PalletsDestroyed,s=>d.PalletsDestroyed=s),Input("命中求生者",d.SurvivorHits,s=>d.SurvivorHits=s),Input("恐惧震慑",d.TerrorShocks,s=>d.TerrorShocks=s),Input("击倒",d.Knockdowns,s=>d.Knockdowns=s)]:
             [Input("破译进度",d.DecodingProgress,s=>d.DecodingProgress=s),Input("砸板命中次数",d.PalletStrikes,s=>d.PalletStrikes=s),Input("救人次数",d.Rescues,s=>d.Rescues=s),Input("治疗次数",d.Heals,s=>d.Heals=s),Input("牵制时长 (秒)",d.ContainmentTime,s=>d.ContainmentTime=s)];
-        return DataCard(DataStack(DataReadOnly(player.Character?.Name??"","角色名称","width:244px;height:35px;"),DataStack(stats)),"width:264px;");
+        return new F.Border(DataStack(DataReadOnly(player.Character?.Name??"","角色名称","width:244px;height:35px;"),DataStack(stats))){Class="card data-stat-card",Padding=10,CornerRadius=8,BorderThickness=0,Style="width:264px;margin:0 10px 10px 0;padding:10px;border:0;border-radius:8px;"};
     }
-    Node GameDataPage()
+    readonly State<bool> dataOcrRunning=new(false);
+    bool GameDataAutoFillAtTop=>settings.ShowSmartBpAutoFillOnGameData||dataOcrRunning.Value;
+    Node GameDataAutoFillCard(bool showSetting,bool showScan=true)
     {
-        var scan=Btn("自动识别并填写赛后数据",()=>_ = DataRecognizeImage());
-        scan.IsEnabled=!dataOcrRunning;
-        return new F.StackPanel(
-            DataCard(DataStack(Tx("SmartBP","title"),DataRow(scan),
-                dataOcrRunning?DataStack(DataRow(new F.ProgressRing{Diameter=16,IsIndeterminate=true},new F.ProgressBar{IsIndeterminate=true,Style="height:6px;flex:1;" }),Tx("正在识别赛后数据","subtitle")):new F.Border())),
-            Tx("求生者","title"),DataWrap(game.SurPlayerList.Select(p=>DataStats(p,false)).ToArray()),
-            Tx("监管者","title"),DataWrap(DataStats(game.HunPlayer,true))){Spacing=10};
+        var scan=DataIconButton("自动识别并填写赛后数据",F.Symbol.Scan,()=>_ = DataRecognizeImage(),"align-self:flex-start;");
+        scan.Id=showSetting?"GameDataAutoFillBottomButton":"GameDataAutoFillTopButton";scan.IsEnabled=!dataOcrRunning.Value;
+        var nodes=new List<Node>{Tx("SmartBP","title")};if(showScan)nodes.Add(scan);
+        if(showSetting)nodes.Add(new F.ToggleSwitch{Id="GameDataAutoFillTopToggle",IsOn=settings.ShowSmartBpAutoFillOnGameData,
+            OnContent=AppLocale.Text("在赛后数据顶部显示识别入口"),OffContent=AppLocale.Text("在赛后数据顶部显示识别入口"),
+            IsOnChanged=value=>{settings.ShowSmartBpAutoFillOnGameData=value;PersistSettings();Refresh();}});
+        if(dataOcrRunning.Value)nodes.Add(DataStack(DataRow(new F.ProgressRing{Diameter=16,IsIndeterminate=true},new F.ProgressBar{IsIndeterminate=true,Style="height:6px;flex:1;"}),Tx("正在识别赛后数据","subtitle")));
+        return TourTarget(DataCard(DataStack(nodes.ToArray())),showSetting?"GameDataAutoFillBottomCard":"GameDataAutoFillTopCard");
     }
-    bool dataOcrRunning;
+    Node GameDataPage(bool embedded=false)
+    {
+        var nodes=new List<Node>();
+        if(GameDataAutoFillAtTop)nodes.Add(GameDataAutoFillCard(false));
+        nodes.Add(Tx("求生者","title"));
+        nodes.Add(DataWrap(game.SurPlayerList.Select(p=>DataStats(p,false)).ToArray()));
+        nodes.Add(Tx("监管者","title"));
+        nodes.Add(DataWrap(DataStats(game.HunPlayer,true)));
+        nodes.Add(GameDataAutoFillCard(true,!GameDataAutoFillAtTop));
+        return new F.StackPanel(nodes.ToArray()){Spacing=10,Style=embedded?"":"margin-top:-8px;"};
+    }
     async Task DataRecognizeImage()
     {
-        if(dataOcrRunning){Report("正在识别赛后数据，请稍候");return;}
+        if(dataOcrRunning.Peek()){Report("正在识别赛后数据，请稍候");return;}
         try
         {
             var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择赛后统计图片（PNG/BMP）",AllowMultiple=false});
             if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
-            dataOcrRunning=true;
+            Root?.Host?.Dispatcher?.Post(()=>dataOcrRunning.Value=true);
             var sourceGame=game;
             Report("正在本地识别赛后数据…");
             var recognition=await RecognizePostGameSelectedAsync(path,CancellationToken.None);
@@ -336,7 +356,7 @@ public sealed partial class MainView
             });
         }
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("OCR 识别失败："+ex.Message));}
-        finally{dataOcrRunning=false;}
+        finally{Root?.Host?.Dispatcher?.Post(()=>dataOcrRunning.Value=false);}
     }
     Node DataTalentToggle(string label,string file,bool selected,Action change)
     {

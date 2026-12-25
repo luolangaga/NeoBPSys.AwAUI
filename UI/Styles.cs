@@ -93,6 +93,9 @@ protected override string? GlobalStyleSheet => """
 .app .fwtb-spacer{flex:0 0 0;min-width:0;width:0}
 .app .fw-input-combo .aw-autocomplete-box-button::before{content:none;display:none}
 .app .content{scrollbar-width:thin;scrollbar-color:#777 transparent}
+.data-stat-card .afu-edit{min-height:35px;}
+.data-stat-card .afu-input{height:33px;}
+.data-stat-card .afu-edit:not(:focus-within){border-bottom-color:var(--ControlStrokeColorDefaultBrush,var(--aw-border));}
 """;
 }
 
