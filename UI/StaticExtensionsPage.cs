@@ -6,12 +6,13 @@ using F=AwA.FluentUI;
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
-    readonly State<bool> extensionWebRenderer=new(true),extensionTeamJsonMaker=new(true),extensionStopwatch=new(true),extensionMotionStudio=new(true);
+    readonly State<bool> extensionWebRenderer=new(true),extensionTeamJsonMaker=new(true),extensionStopwatch=new(true),extensionMotionStudio=new(true),extensionViewer3D=new(true);
     readonly State<string> selectedExtension=new("");
     readonly State<bool> extensionChanging=new(false);
     GameStopwatchModule? stopwatchModule;
     internal bool TeamJsonMakerExtensionEnabled=>extensionTeamJsonMaker.Value;
     internal bool MotionStudioExtensionEnabled=>extensionMotionStudio.Value;
+    internal bool Viewer3DExtensionEnabled=>extensionViewer3D.Value;
     internal bool GameStopwatchExtensionEnabled=>extensionStopwatch.Value;
     sealed record StaticExtension(string Id,string Title,string Description,string Glyph,State<bool> Enabled,Func<Node> Page,Func<Task> Disable);
     void LoadExtensionSettings(){
@@ -19,12 +20,14 @@ public sealed partial class MainView
         extensionTeamJsonMaker.Value=settings.ExtensionTeamJsonMakerEnabled;
         extensionStopwatch.Value=settings.ExtensionGameStopwatchEnabled;
         extensionMotionStudio.Value=settings.ExtensionMotionStudioEnabled;
+        extensionViewer3D.Value=settings.ExtensionViewer3DEnabled;
     }
     void PersistExtensionSettings(){
         settings.ExtensionWebRendererEnabled=extensionWebRenderer.Peek();
         settings.ExtensionTeamJsonMakerEnabled=extensionTeamJsonMaker.Peek();
         settings.ExtensionGameStopwatchEnabled=extensionStopwatch.Peek();
         settings.ExtensionMotionStudioEnabled=extensionMotionStudio.Peek();
+        settings.ExtensionViewer3DEnabled=extensionViewer3D.Peek();
         if(NeoApplication.CaptureTest){
             Directory.CreateDirectory(AppConstants.AppDataPath);
             WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"Settings.json"),GameJson.WriteSettings(settings));
@@ -41,6 +44,7 @@ public sealed partial class MainView
             new("stopwatch","比赛秒表","支持独立透明计时窗口、字体和颜色，可作为直播画面。","\uE916",extensionStopwatch,()=>GetStopwatch().CreateSettingsPage(locale.Value),()=>{CloseGameStopwatch();return Task.CompletedTask;})
         };
         items.Add(new("motion","Motion Studio","动作工作室：19 个预设、事件与行为图、预览和历史备份。","\uE8A5",extensionMotionStudio,()=>Card("Motion Studio",Tx("在独立窗口中编辑当前直播布局的动画行为。"),Btn("打开动作工作室",OpenMotionStudio)),()=>{CloseMotionStudio();return Task.CompletedTask;}));
+        items.Add(new("viewer3d","3DViewerIDV","三维角色与场景直播，支持原版 GLB 舞台、灯光、相机及关键帧编辑。","\uE7B8",extensionViewer3D,Viewer3DPage,CloseViewer3DAsync));
         return items;
     }
     async Task DisableWebExtension(){
@@ -63,7 +67,7 @@ public sealed partial class MainView
         finally{extensionChanging.Value=false;}
     }
     void DisposeStaticExtensions(){
-        CloseTeamJsonMaker();CloseGameStopwatch();CloseMotionStudio();
+        CloseTeamJsonMaker();CloseGameStopwatch();CloseMotionStudio();CloseViewer3D();
     }
     Node ExtensionsPage(){
         var chosen=selectedExtension.Value;var busy=extensionChanging.Value;var items=GetExtensions();

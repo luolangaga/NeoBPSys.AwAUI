@@ -14,7 +14,7 @@ public sealed partial class MainView
             void Check(bool value,string label){if(!value)throw new InvalidOperationException(label);File.AppendAllText(Path.Combine(output,"proof.txt"),"PASS "+label+Environment.NewLine);}
             try{
                 await Task.Delay(900);
-                await Do(()=>{Go("extensions",false);Check(GetExtensions().Count==4,"four static extensions registered");Check(GetExtensions().All(x=>x.Enabled.Peek()),"all four default enabled");Check(stopwatchModule is null&&!IsTeamJsonMakerEditorAllocated&&webStream is null,"startup allocates no extension services");});
+                await Do(()=>{Go("extensions",false);Check(GetExtensions().Count==5,"five static extensions registered");Check(GetExtensions().All(x=>x.Enabled.Peek()),"all five default enabled");Check(stopwatchModule is null&&!IsTeamJsonMakerEditorAllocated&&webStream is null&&!IsViewer3DAllocated,"startup allocates no extension services");});
                 await Do(()=>{selectedExtension.Value="teams";_=TeamJsonMakerPage();Check(IsTeamJsonMakerEditorAllocated,"team editor lazy allocate");});
                 await Ui(()=>SetExtension(GetExtensions().Single(x=>x.Id=="teams"),false));
                 await Do(()=>Check(!IsTeamJsonMakerEditorAllocated&&selectedExtension.Peek()=="","disable releases editor, returns to list"));
@@ -29,9 +29,14 @@ public sealed partial class MainView
                 await Ui(()=>SetExtension(GetExtensions().Single(x=>x.Id=="web"),false));
                 await Do(()=>Check(webStream is null&&!webBusy.Peek(),"WebRenderer sidecar disposed"));
                 await Ui(async()=>{await StartWebStream();Check(webStream is null,"disabled WebRenderer cannot restart");});
-                await Do(()=>{var saved=GameJson.ReadSettings(File.ReadAllText(Path.Combine(AppConstants.AppDataPath,"Settings.json")));Check(!saved.ExtensionWebRendererEnabled&&!saved.ExtensionTeamJsonMakerEnabled&&!saved.ExtensionGameStopwatchEnabled&&!saved.ExtensionMotionStudioEnabled,"all four disabled flags persisted via generated JSON");});
+                await Do(()=>{_=Viewer3DPage();viewer3DPort.Value=port.ToString();Viewer3DStart();Check(IsViewer3DRunning,"3DViewer real service started");});
+                using(var http=new System.Net.Http.HttpClient()){Check((await http.GetAsync($"http://localhost:{port}/api/characters")).IsSuccessStatusCode,"3DViewer live characters HTTP endpoint");}
+                await Ui(()=>SetExtension(GetExtensions().Single(x=>x.Id=="viewer3d"),false));
+                await Do(()=>Check(!IsViewer3DAllocated&&!IsViewer3DRunning,"3DViewer disabled and disposed"));
+                var rebound=new TcpListener(IPAddress.Loopback,port);rebound.Start();rebound.Stop();Check(true,"3DViewer stop releases port");
+                await Do(()=>{var saved=GameJson.ReadSettings(File.ReadAllText(Path.Combine(AppConstants.AppDataPath,"Settings.json")));Check(!saved.ExtensionWebRendererEnabled&&!saved.ExtensionTeamJsonMakerEnabled&&!saved.ExtensionGameStopwatchEnabled&&!saved.ExtensionMotionStudioEnabled&&!saved.ExtensionViewer3DEnabled,"all five disabled flags persisted via generated JSON");});
                 await Ui(async()=>{foreach(var entry in GetExtensions())await SetExtension(entry,true);});
-                await Do(()=>{var saved=GameJson.ReadSettings(File.ReadAllText(Path.Combine(AppConstants.AppDataPath,"Settings.json")));Check(saved.ExtensionWebRendererEnabled&&saved.ExtensionTeamJsonMakerEnabled&&saved.ExtensionGameStopwatchEnabled&&saved.ExtensionMotionStudioEnabled,"all four enabled flags persisted");Check(stopwatchModule is null&&!IsTeamJsonMakerEditorAllocated&&webStream is null&&motionStudioWindow is null,"enabling does not allocate resources");});
+                await Do(()=>{var saved=GameJson.ReadSettings(File.ReadAllText(Path.Combine(AppConstants.AppDataPath,"Settings.json")));Check(saved.ExtensionWebRendererEnabled&&saved.ExtensionTeamJsonMakerEnabled&&saved.ExtensionGameStopwatchEnabled&&saved.ExtensionMotionStudioEnabled&&saved.ExtensionViewer3DEnabled,"all five enabled flags persisted");Check(stopwatchModule is null&&!IsTeamJsonMakerEditorAllocated&&webStream is null&&motionStudioWindow is null&&!IsViewer3DAllocated,"enabling does not allocate resources");});
                 File.WriteAllText(Path.Combine(output,"FINISHED"),"success");
             }catch(Exception ex){File.WriteAllText(Path.Combine(output,"ERROR.txt"),ex.ToString());}
             finally{dispatcher.Post(()=>HostWindow?.Close());}

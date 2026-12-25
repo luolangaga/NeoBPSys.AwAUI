@@ -46,6 +46,7 @@ public partial class Settings : ObservableObjectBase
     public bool ExtensionTeamJsonMakerEnabled { get; set; } = true;
     public bool ExtensionGameStopwatchEnabled { get; set; } = true;
     public bool ExtensionMotionStudioEnabled { get; set; } = true;
+    public bool ExtensionViewer3DEnabled { get; set; } = true;
 
     /// <summary>
     /// 是否将 <c>.bpui</c> 布局包文件关联到本应用。

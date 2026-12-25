@@ -17,6 +17,8 @@
     <ProjectReference Include="Ocr/NeoBPSys.Ocr.csproj" Condition="Exists('Ocr/NeoBPSys.Ocr.csproj')"/> <ProjectReference Include="Frontend/Frontend.csproj" Condition="Exists('Frontend/Frontend.csproj')"/>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Plugins/Viewer3D/wwwroot/**/*" Link="Viewer3D/wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Include="Plugins/Viewer3D/characters_catalog.json;Plugins/Viewer3D/NOTICE.md;Plugins/Viewer3D/THREE-LICENSE" Link="Viewer3D/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="Brand/NeoBP.png;Brand/NeoBP.svg;Brand/NeoBP.ico;Brand/README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Assets/**/*" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Resources/**/*" Link="Resources/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
