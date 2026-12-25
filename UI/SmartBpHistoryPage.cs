@@ -30,7 +30,7 @@ public sealed partial class MainView
           SmartBpRecognitionRegion.LeftBottom=>index>=0&&index<state.SurvivorPicks.Length&&state.SurvivorPicks[index]==CoreCommit.Pending,
           SmartBpRecognitionRegion.RightBottom=>index==0&&state.HunterPick==CoreCommit.Pending,_=>false};
     }
-    async Task RefreshHistoricalReview(long sequence,CancellationToken token)
+    async Task RefreshHistoricalReview(long sequence,CancellationToken token,long? automaticMinimumSequence=null)
     {
         if(bpHistory==null||!IsOcrSourceCurrent()||ocrReviewBusy)return;
         ocrReviewBusy=true;
@@ -41,14 +41,17 @@ public sealed partial class MainView
              .Select(s=>new BpWorkflowStep(s.StepIndex,MapOcrWorkflow(s.Action)!.Value,s.Action==CoreAction.PickHun?new[]{0}:s.Indexes)).ToArray();
           var review=bpHistory.Review(workflow,snapshot.CurrentStepIndex,sequence,IsPendingOcrSlot,OcrHistorySteps());
           bpCatchUp=review;ocrHistoryStatus.Value=$"建议引导步骤 {review.TargetStep?.ToString()??"—"}，可补历史候选 {review.Candidates.Count} 项";
-          if(ocrCatchUpEnabled.Value&&ocrAutoApply.Value)
-             foreach(var candidate in review.Candidates){
+          // Full history remains reviewable and manually confirmable; automation must use fresh epoch evidence only.
+          var automaticReview=automaticMinimumSequence is {} minimum&&(ocrCatchUpEnabled.Value||ocrGuidanceSync.Value)&&ocrAutoApply.Value&&!token.IsCancellationRequested
+             ?bpHistory.Review(workflow,snapshot.CurrentStepIndex,sequence,IsPendingOcrSlot,OcrHistorySteps(),minimum):null;
+          if(ocrCatchUpEnabled.Value&&automaticReview!=null)
+             foreach(var candidate in automaticReview.Candidates){
                 token.ThrowIfCancellationRequested();if(!IsOcrSourceCurrent())return;
                 await ApplyStableBpOperation(candidate.Operation);
              }
           // Only move the host guidance step, never the match progress or scores; only after all
           // preceding business slots are committed. Explicitly opt-in and don't trigger page navigation.
-          if(ocrGuidanceSync.Value&&ocrAutoApply.Value&&review.TargetStep is {} target&&target>snapshot.CurrentStepIndex
+          if(ocrGuidanceSync.Value&&ocrAutoApply.Value&&automaticReview?.TargetStep is {} target&&target>snapshot.CurrentStepIndex
                &&workflow.Where(s=>s.StepIndex<target).All(s=>s.Slots.All(i=>!IsPendingOcrSlot(s.Region,i)))&&IsOcrSourceCurrent()&&!token.IsCancellationRequested)
           {
              var result=await guidance.MoveToStepAsync(target,false);

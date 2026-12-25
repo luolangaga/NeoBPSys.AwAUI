@@ -25,8 +25,8 @@ public sealed partial class MainView
            async Task Click(string id){await Do(()=>{var el=Find(id)??throw new InvalidOperationException("No element "+id);var b=el.GetBoundingClientRect();var c=el.GetClippingRect();if(el.GetScrollContainer() is {} scroll&&(b.Y<c.Y||b.Y+b.Height>c.Y+c.Height))_=scroll.ScrollTo(scroll.OffsetX,scroll.OffsetY+b.Y-c.Y-28);});await Task.Delay(400);await Do(()=>ClickNow(Find(id),id));await Task.Delay(350);}
            try{
               using var engine=new NativeTesseractOcr(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","tessdata"),"chi_sim+eng",Path.Combine(AppContext.BaseDirectory,"OcrRuntime","win-x64","tesseract50.dll"));
-              var service=new SmartBpNativeService(engine);var session=new BpAutomaticObservationSession();using var stop=new CancellationTokenSource();int sequence=0;
-              async Task Observe(string name,int repeat=1){for(int i=0;i<repeat;i++){var evidence=await service.RecognizeBpAsync(new ExplicitFileFrameSource(Path.Combine(frames,name+".png")));await Ui(async()=>{smartBpEvidence=evidence;ocrSourceGame=game;ocrSourceProgress=game.GameProgress;ocrSourceSurTeam=game.SurTeam;ocrSourceHunTeam=game.HunTeam;await ProcessStableObservationAsync(session,evidence,++sequence,stop.Token);});}}
+              var service=new SmartBpNativeService(engine);var session=ocrAutoApply.Session;using var stop=new CancellationTokenSource();int sequence=0;
+              async Task Observe(string name,int repeat=1,long? forcedEpoch=null){for(int i=0;i<repeat;i++){long epoch=forcedEpoch??session.Epoch;var evidence=await service.RecognizeBpAsync(new ExplicitFileFrameSource(Path.Combine(frames,name+".png")));await Ui(async()=>{smartBpEvidence=evidence;ocrSourceGame=game;ocrSourceProgress=game.GameProgress;ocrSourceSurTeam=game.SurTeam;ocrSourceHunTeam=game.HunTeam;if(!stop.IsCancellationRequested&&session.TryAcceptFrame(epoch,++sequence)){using var work=CancellationTokenSource.CreateLinkedTokenSource(stop.Token,session.EpochToken);await ProcessStableObservationAsync(session,evidence,sequence,work.Token);}});}}
               int Chosen()=>game.BpSlotCommitState.SurvivorPicks.Count(s=>s==CoreCommit.CommittedCharacter);
               await Do(()=>{Go("smartbp");game.GameProgress=CoreProgress.Game1FirstHalf;for(int i=0;i<4;i++)game.SurPlayerList[i].Member.Name=new[]{"Alpha","Bravo","Charlie","Delta"}[i];game.HunPlayer.Member.Name="Hunter";Refresh();});
               await Task.Delay(900);
@@ -34,6 +34,11 @@ public sealed partial class MainView
               await Click("SmartBpAutoApplyToggle");await Do(()=>Check(modalOpen.Peek()&&Find("ConfirmAcceptButton")!=null,"actual auto enable requires confirmation"));
               await Click("ConfirmAcceptButton");await Do(()=>Check(ocrAutoApply.Peek(),"confirmed actual auto state on"));
               await Observe("pick-sur-partial",2);await Do(()=>Check(Chosen()==0,"fresh enable needs three new frames"));
+              long previousEpoch=session.Epoch;var previousEpochToken=session.EpochToken;
+              await Click("SmartBpAutoApplyToggle");await Click("SmartBpAutoApplyToggle");await Click("ConfirmAcceptButton");
+              await Do(()=>Check(previousEpochToken.IsCancellationRequested&&session.Epoch>previousEpoch,"actual toggle false/true without frames invalidates old epoch immediately"));
+              await Observe("pick-sur-partial",1,previousEpoch);await Do(()=>Check(Chosen()==0,"old capture completing after actual re-enable cannot write"));
+              await Observe("pick-sur-partial",2);await Do(()=>Check(Chosen()==0,"after rapid toggle two fresh actual frames still pending"));
               await Observe("pick-sur-partial");await Do(()=>Check(Chosen()==1&&game.BpSlotCommitState.SurvivorPicks[2]==CoreCommit.CommittedCharacter,"actual app writes third partial slot only"));
               await Observe("pick-sur",3);await Do(()=>Check(Chosen()==4,"actual app fills four correct survivor roles"));
               var before=game.SurPlayerList.Select(x=>x.Character?.ImageFileName).ToArray();
@@ -45,6 +50,10 @@ public sealed partial class MainView
               await Observe("distribution",2);await Do(()=>Check(game.SurPlayerList[0].Character?.ImageFileName==before[1],"repeated distribution does not re-swap"));
               await Observe("map");await Click("SmartBpForcePreviewButton");await Do(()=>Check(!modalOpen.Peek()&&!string.IsNullOrEmpty(notice.Peek()),"actual force button on unknown map shows notice not confirmation"));
               await Do(()=>{var close=FindTourElement(Root!.RootElement,e=>e.HasClass("af-info-close"));ClickNow(close,"InfoBar Close");});
+              await Observe("ban-hun-confirmable");await Do(()=>Check(game.BpSlotCommitState.HunterBans[1]==CoreCommit.Pending,"single fresh hunter-ban screenshot does not auto-commit"));
+              await Click("SmartBpForcePreviewButton");await Do(()=>Check(modalOpen.Peek(),"actual force preview opens for trusted current evidence"));
+              await Click("SmartBpForceApplyButton");
+              await Task.Delay(1200);await Do(()=>Check(!ocrAutoApply.Peek()&&game.BpSlotCommitState.HunterBans[1]==CoreCommit.CommittedCharacter&&forceUndo!=null,"manual force succeeds despite invalidated automatic epoch"));
               await Do(()=>bpCancellation=stop);
               await Click("SmartBpStopCaptureButton");await Do(()=>Check(stop.IsCancellationRequested&&!ocrAutoApply.Peek(),"actual stop cancels selected session and disables auto"));
               await Observe("pick-hun",3);await Do(()=>Check(game.BpSlotCommitState.HunterPick==CoreCommit.Pending,"cancelled session cannot write hunter"));

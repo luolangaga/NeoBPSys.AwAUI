@@ -68,7 +68,7 @@ public sealed partial class MainView
              op.OtherIndex is {} other?Tx($"同时交换 #{other+1}: {ForceRole(op.Region,op.OtherBefore)} → {ForceRole(op.Region,op.Before)}"):Tx(""),
              Tx($"OCR {op.Confidence:P0} · {op.Evidence}","subtitle"))).ToArray()),
           Box("column",plan.Diagnostics.Take(8).Select(d=>(Node)Tx(d,"subtitle")).ToArray()),
-          Row(Btn("取消",CloseModal),Btn("确认应用全部拟议变更",()=>{CloseModal();_ = ApplyForceSync(plan,before,evidence,record);},"btn btn-primary"))));
+          Row(Btn("取消",CloseModal),TourTarget(Btn("确认应用全部拟议变更",()=>{CloseModal();_ = ApplyForceSync(plan,before,evidence,record);},"btn btn-primary"),"SmartBpForceApplyButton"))));
     }
     bool ForceContext(ForceBackup before)=>ReferenceEquals(game,before.Game)&&game.Guid==before.Host.GameId&&(int)game.GameProgress==before.Host.Progress&&CaptureForceHost().TeamIdentity==before.Host.TeamIdentity;
     async Task ApplyOneForceOperation(BpSyncOperation operation,bool record)

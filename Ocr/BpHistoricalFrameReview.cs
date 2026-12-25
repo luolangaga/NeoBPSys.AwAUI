@@ -21,9 +21,9 @@ public sealed class BpHistoricalFrameReview(int capacity=16,long pixelBudget=32_
     static IReadOnlyList<SmartBpRecognizedPlayerCharacterSlot> Slots(SmartBpEvidence e,SmartBpRecognitionRegion r)=>
       e.Regions.TryGetValue(r,out var p)?p.Result.PickedHun is {} h?[h]:p.Result.Slots:[];
     static bool Safe(SmartBpRecognizedPlayerCharacterSlot? s)=>s is {SlotState:SmartBpRecognizedSlotState.Selected,IsAutoApplySafe:true,RecognitionConfidence:>=.9}&&!SmartBpBusinessStateParser.IsUnselected(s.CharacterName);
-    public BpCatchUpReview Review(IReadOnlyList<BpWorkflowStep> workflow,int currentStep,long currentSequence,Func<SmartBpRecognitionRegion,int,bool> pending,int steps=8)
+    public BpCatchUpReview Review(IReadOnlyList<BpWorkflowStep> workflow,int currentStep,long currentSequence,Func<SmartBpRecognitionRegion,int,bool> pending,int steps=8,long minimumSequence=0)
     {
-      var snapshot=Snapshot();var current=snapshot.FirstOrDefault(f=>f.Sequence==currentSequence);
+      var snapshot=Snapshot().Where(f=>f.Sequence>=minimumSequence).ToArray();var current=snapshot.FirstOrDefault(f=>f.Sequence==currentSequence);
       if(current is null)return new(null,[],"No current frame.");
       var gate=BpStableEvidenceTracker.Classify(current.Evidence);
       if(gate.EligibleRegion is not {} region)return new(null,[],"Current scene not an eligible BP stage.");
