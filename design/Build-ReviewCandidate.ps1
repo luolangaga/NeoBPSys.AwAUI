@@ -8,12 +8,17 @@ if(Test-Path -LiteralPath $artifact){throw "Candidate already exists: $artifact.
 $snapshot=Join-Path $root ('design/build-checkpoints/'+$Tag+'-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $snapshot|Out-Null
 Set-Location $root
-# Copy source and known module-local payloads only. Never mix previous publication trees into the compiler inputs.
-foreach($dir in @('Core','Frontend','Ocr','UI','Announcements','Plugins','Tests')){
- $source=Join-Path $root $dir; $dest=Join-Path $snapshot $dir
- if(Test-Path -LiteralPath $source){robocopy $source $dest /E /XD 'artifacts' 'bin' 'obj' 'node_modules' 'dist' 'ModuleUiProof' /XF '*.pdb' '*.tsbuildinfo' '*.log' /NFL /NDL /NJH /NJS /NP /R:0 /W:0;if($LASTEXITCODE -gt 7){throw "Snapshot copy failed: $dir ($LASTEXITCODE)"}}
-}
-foreach($file in @('NeoBPSys.AwAUI.csproj','Program.cs','LICENSE','THIRD-PARTY-NOTICES.md','README.md','.gitignore')){Copy-Item -LiteralPath (Join-Path $root $file) -Destination $snapshot}
+# Freeze tracked sources from one exact Git object, never a mutable shared worktree.
+$head=(git rev-parse HEAD).Trim();if($LASTEXITCODE -ne 0){throw 'Cannot resolve source HEAD'}
+$archive=Join-Path $snapshot 'tracked-source.zip'
+git archive --format=zip --output=$archive $head -- Core Frontend Ocr UI Announcements Plugins Tests NeoBPSys.AwAUI.csproj Program.cs LICENSE THIRD-PARTY-NOTICES.md README.md .gitignore
+if($LASTEXITCODE -ne 0){throw 'Git archive of pinned source failed'}
+Expand-Archive -LiteralPath $archive -DestinationPath $snapshot -Force
+# Out-of-band, previously verified binary payloads are copied explicitly and separately hashed.
+$rapid=Join-Path $root 'Ocr/Runtime/rapid';$rapidDest=Join-Path $snapshot 'Ocr/Runtime/rapid'
+robocopy $rapid $rapidDest /E /NFL /NDL /NJH /NJS /NP /R:0 /W:0
+if($LASTEXITCODE -gt 7){throw 'RapidOCR payload copy failed'}
+Copy-Item -LiteralPath (Join-Path $root 'Ocr/Runtime/wgc/NeoBPSys.WgcHost.exe') -Destination (Join-Path $snapshot 'Ocr/Runtime/wgc/NeoBPSys.WgcHost.exe')
 # Original GPL reference is pinned and read-only throughout migration. Link avoids duplicate game resources.
 New-Item -ItemType Junction -Path (Join-Path $snapshot 'reference') -Target (Join-Path $root 'reference')|Out-Null
 New-Item -ItemType Directory -Force (Join-Path $snapshot 'vendor/local-feed')|Out-Null
@@ -23,7 +28,7 @@ if($actualFeedHash -ne 'EC390CBF3E0F70EE3473DD7D0B51BAEF24D0734A548BC3DB5C7584A2
 # Copy the exact verified WebRenderer distribution into the snapshot, never a mutable junction.
 $webSrc=Join-Path $root 'Plugins/WebRenderer/artifacts/publish';$webDest=Join-Path $snapshot 'Plugins/WebRenderer/artifacts/publish';New-Item -ItemType Directory -Force $webDest|Out-Null
 robocopy $webSrc $webDest /E /NFL /NDL /NJH /NJS /NP /R:0 /W:0;if($LASTEXITCODE -gt 7){throw 'WebRenderer snapshot copy failed.'}
-git rev-parse HEAD|Set-Content (Join-Path $snapshot 'source-head.txt');git status --porcelain|Set-Content (Join-Path $snapshot 'source-status.txt');git -C (Join-Path $root 'reference') rev-parse HEAD|Set-Content (Join-Path $snapshot 'reference-head.txt')
+$head|Set-Content (Join-Path $snapshot 'source-head.txt');git status --porcelain|Set-Content (Join-Path $snapshot 'source-status.txt');git -C (Join-Path $root 'reference') rev-parse HEAD|Set-Content (Join-Path $snapshot 'reference-head.txt')
 $manifest=@(); foreach($dir in @('Core','Frontend','Ocr','UI','Announcements','Plugins','Tests','vendor')){Get-ChildItem -LiteralPath (Join-Path $snapshot $dir) -Recurse -File|ForEach-Object{$manifest+=[pscustomobject]@{Relative=$_.FullName.Substring($snapshot.Length+1);Length=$_.Length;SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash}}};foreach($file in @('NeoBPSys.AwAUI.csproj','Program.cs','LICENSE','THIRD-PARTY-NOTICES.md')){$p=Join-Path $snapshot $file;$manifest+=[pscustomobject]@{Relative=$file;Length=(Get-Item $p).Length;SHA256=(Get-FileHash $p).Hash}}
 $manifest|ConvertTo-Json|Set-Content -Encoding utf8 (Join-Path $snapshot 'source-sha256.json')
 $snapshot|Set-Content (Join-Path $root "design/$Tag-source-checkpoint.txt")
