@@ -22,6 +22,12 @@ public sealed class FrontedDesignerDocument
   if(!double.IsFinite(width)||!double.IsFinite(height)||width<1||height<1||width>16384||height>16384)throw new InvalidDataException("Invalid canvas size.");
   var n=data["CanvasSettings"]!.AsObject();n["CanvasWidth"]=width;n["CanvasHeight"]=height;
  });
+ public void AcceptCommittedWindowSettings(JsonElement settings){
+  string Rewrite(string source){var n=JsonNode.Parse(source)!.AsObject();n["WindowSettings"]=JsonNode.Parse(settings.GetRawText());return n.ToJsonString();}
+  var next=JsonNode.Parse(Rewrite(data.ToJsonString()))!.AsObject();_=FrontedLayout.Parse(next.ToJsonString(),IsBo3);
+  var oldUndo=undo.ToArray().Select(Rewrite).ToArray();var oldRedo=redo.ToArray().Select(Rewrite).ToArray();
+  data=next;undo.Clear();redo.Clear();foreach(var item in oldUndo.Reverse())undo.Push(item);foreach(var item in oldRedo.Reverse())redo.Push(item);
+ }
  public void SetWindow(string property,JsonNode? value)=>Apply(()=>data["WindowSettings"]!.AsObject()[property]=value?.DeepClone());
  public void SetCanvas(string property,JsonNode? value)=>Apply(()=>data["CanvasSettings"]!.AsObject()[property]=value?.DeepClone());
  public void SetBackground(string? path)=>Apply(()=>{var node=IsBo3&&data["CanvasSettings"]?["EnableBoModeStates"]?.GetValue<bool>()==true&&data["CanvasSettings"]?["BoModeStates"]?["Bo3"] is JsonObject alt?alt:data["CanvasSettings"]!.AsObject();node["BackgroundImage"]=path;});
@@ -30,6 +36,8 @@ public sealed class FrontedDesignerDocument
   obj["Left"]=x;obj["Top"]=y;if(w!=null)obj["Width"]=w.Value;if(h!=null)obj["Height"]=h.Value;
  });
  public void MoveMany(IEnumerable<FrontedDesignerPlacement> changes)=>Apply(()=>{foreach(var c in changes){if(!double.IsFinite(c.X)||!double.IsFinite(c.Y)||c.Width is {} w&&(!double.IsFinite(w)||w<1)||c.Height is {} h&&(!double.IsFinite(h)||h<1))throw new ArgumentException("Invalid geometry");if(Controls()[c.Name] is not JsonObject item)throw new KeyNotFoundException(c.Name);item["Left"]=c.X;item["Top"]=c.Y;if(c.Width is {} width)item["Width"]=width;if(c.Height is {} height)item["Height"]=height;}});
+ public void ResetTo(FrontedLayout layout)=>Apply(()=>{data=JsonNode.Parse(layout.Raw.GetRawText())!.AsObject();});
+ public void RemoveMany(IEnumerable<string> names)=>Apply(()=>{foreach(string name in names.Distinct(StringComparer.Ordinal))if(!Controls().Remove(name))throw new KeyNotFoundException(name);});
  public void Remove(string name)=>Apply(()=>{if(!Controls().Remove(name))throw new KeyNotFoundException(name);});
  public void Duplicate(string name,string newName)=>Apply(()=>{
   if(Controls().ContainsKey(newName)||string.IsNullOrWhiteSpace(newName))throw new ArgumentException("Name already exists.");
