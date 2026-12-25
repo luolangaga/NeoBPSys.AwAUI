@@ -97,11 +97,12 @@ public sealed partial class MainView
    edit.Add(Field("另存新文件",file,s=>file=s));edit.Add(Button("保存行为",()=>Attempt(()=>{var p=owner?.OriginalTourActive==true?Path.Combine(owner.originalTourScratch!,key+"-"+Guid.NewGuid().ToString("N")+".behaviors.json"):Path.GetFullPath(file);if(!p.EndsWith(".behaviors.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("行为文件扩展名应为 .behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(p)!);doc.SaveNew(p);saved(p);status.Value="已另存："+p;file=Path.Combine(Path.GetDirectoryName(p)!,key+"-"+Guid.NewGuid().ToString("N")[..8]+".behaviors.json");})));
    Node Panel(IEnumerable<Node> list,double width)=>new Div{Style=FormattableString.Invariant($"background:white;padding:10px;border-radius:7px;width:{width}px;overflow:auto;height:590px;"),Children=[Column(list.ToArray())]};
    return new Div{Style="display:flex;flex-direction:column;gap:10px;padding:14px;background:#edf1f5;width:100%;height:100%;",Children=[
-    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),TourTarget(Button("节点画布",OpenGraphCanvas),"BehaviorOpenGraphCanvas"),TourTarget(Button("帮助",()=>status.Value="选择控件与行为，切换图并用节点画布拖拽连接；右侧编辑节点参数。"),"BehaviorHelpButton"),..graphButtons]),
+    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),TourTarget(Button("节点画布",OpenNativeAnimationEditorEntry),"BehaviorOpenGraphCanvas"),TourTarget(Button("帮助",()=>status.Value="选择控件与行为，切换图并用节点画布拖拽连接；右侧编辑节点参数。"),"BehaviorHelpButton"),..graphButtons]),
     TourTarget(Row(Panel(choices,220),TourTarget(Panel(items,240),"BehaviorList"),Panel(nodeChoices,230),TourTarget(Panel(edit,360),"BehaviorActionEditor")),"BehaviorPanel"),Label(status.Value),owner?.BuildOriginalTourStep(Root)??new Fragment([])]};
   }
  }
 }
+
 
 
 
