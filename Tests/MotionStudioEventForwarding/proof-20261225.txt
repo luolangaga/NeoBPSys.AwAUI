@@ -1,0 +1,33 @@
+D:\NeoBPSysMigrationScratch\motion\BehaviorEventsProof\Fixture.cs(13,10): warning CS0649: 浠庢湭瀵瑰瓧娈碘€淢ainView.frontChanged鈥濊祴鍊硷紝瀛楁灏嗕竴鐩翠繚鎸佸叾榛樿鍊?null [D:\NeoBPSysMigrationScratch\motion\BehaviorEventsProof\BehaviorEventsProof.csproj]
+PASS 1 empty live runtime has no countdown subscribers
+PASS 2 without subscriptions countdown schedules no Web task
+PASS 3 existing timer state update retained
+PASS 4 enabled and disabled triggers indexed correctly
+PASS 5 loop start/stop both indexed
+PASS 6 no synthetic Pick/Swap duplicate triggers
+PASS 7 actual domain ban reaches native graph with Camp/Index filter
+PASS 8 actual domain selection reaches native graph with Camp/Index filter
+PASS 9 typed ban payload forwarded once
+PASS 10 typed selected payload forwarded once
+PASS 11 selection does not double-dispatch transition queue events
+PASS 12 real guidance start/state/step reach original runtime
+PASS 13 complete guidance step payload
+PASS 14 separate real guidance stop and cancel both reach native runtime
+PASS 15 complete original stop/cancel payload
+PASS 16 real shared service native graph SharedData.GameProgressChanged
+PASS 17 real shared service native graph SharedData.BanCountChanged
+PASS 18 real shared service native graph SharedData.IsTraitVisibleChanged
+PASS 19 real shared service native graph SharedData.IsMapV2BreathingChanged
+PASS 20 real shared service native graph SharedData.IsMapV2CampVisibleChanged
+PASS 21 real shared service native graph SharedData.TeamSwapped
+PASS 22 real shared service native graph SharedData.CountDownValueChanged
+PASS 23 real shared service native graph SharedData.IsBo3ModeChanged
+PASS 24 real shared service native graph SharedData.PickedMapChanged
+PASS 25 real shared service native graph SharedData.MapV2BannedChanged
+PASS 26 real shared service native graph MapV2.PickingBorderStateChanged
+PASS 27 typed countdown payload
+PASS 28 real new-game event reaches runtime
+PASS 29 explicit safe game snapshot no reflection or path data
+PASS 30 disposed live runtime removes subscription
+PASS 31 stopped outputs countdown no new dispatch tasks
+FINISHED 31
