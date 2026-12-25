@@ -42,7 +42,7 @@ public sealed partial class MainView : Component
     internal static string AssetRoot=>ResolveFolder("Assets");
     public MainView(){
        ImageHelper.ResourceRoot=ResourceRoot;
-       LoadSettings();RestoreFrontPackage();locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);
+       LoadSettings();LoadExtensionSettings();RestoreFrontPackage();locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);
        shared=new PortableSharedDataService(settings,ResourceRoot,action=>Root?.Host?.Dispatcher?.Post(action),Report);
        characterTransitions=new PortableFrontedCharacterTransitionQueue(shared,RunQueuedCharacterTransitionAsync,ResolveActiveCharacterBehaviorGuid,action=>{if(Root?.Host?.Dispatcher is {} dispatcher)dispatcher.Post(action);else action();},ex=>Report(ex.Message));
        characterTransitions.Changed+=()=>frontChanged?.Invoke();
@@ -96,7 +96,7 @@ public sealed partial class MainView : Component
        ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();
     }
     protected override void OnUnmount(){
-       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
+       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
        if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;}
        if(HostWindow is {} win){win.NonClientHitTest=null;win.ClosingRequested-=OnPrimaryClosingRequested;}
        ImageHelper.DispatchToUi=null;
@@ -104,16 +104,16 @@ public sealed partial class MainView : Component
     void ResizeLayout(UIRoot root){if(root.Host is not {} host)return;var size=host.Window.ClientSize;
        int w=(int)Math.Round(size.Width),h=(int)Math.Round(size.Height);if(w>0&&h>0){if(viewportW.Value!=w)viewportW.Value=w;if(viewportH.Value!=h)viewportH.Value=h;}}
     WindowHitTestKind TitleHitTest(Point point){
+       var size=HostWindow?.Host?.Window.ClientSize;double clientWidth=size is {} live&&live.Width>0?live.Width:viewportW.Peek();double clientHeight=size is {} current&&current.Height>0?current.Height:viewportH.Peek();
        if(HostWindow?.IsMaximized!=true){
-         bool l=point.X<6,r=point.X>=viewportW.Value-6,t=point.Y<6,b=point.Y>=viewportH.Value-6;
+         bool l=point.X<6,r=point.X>=clientWidth-6,t=point.Y<6,b=point.Y>=clientHeight-6;
          if(t)return l?WindowHitTestKind.ResizeNorthWest:r?WindowHitTestKind.ResizeNorthEast:WindowHitTestKind.ResizeNorth;
          if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;
          if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;
        }
        if(!modalOpen.Value&&point.Y<35)
        {
-          if(TitleToolbarHit(point)||point.X>=viewportW.Value-108)return WindowHitTestKind.Client;
-          if(titleToolbarRef.Current is null&&point.X>=viewportW.Value-212)return WindowHitTestKind.Client;
+          if(TitleToolbarHit(point)||point.X>=clientWidth-209)return WindowHitTestKind.Client;
           return WindowHitTestKind.Caption;
        }
        return WindowHitTestKind.Client;
@@ -138,8 +138,8 @@ public sealed partial class MainView : Component
        if(asset.OverlayPath is {} overlay&&File.Exists(overlay))children.Add(new Image{Source=ImageSource.FromFile(overlay),Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;"});
        return new Div{Style=$"position:relative;width:{w}px;height:{h}px;flex-shrink:0;overflow:hidden;",Children=[..children]};
     }
-    static string IconGlyph(string key)=>key switch {"home"=>"\uE80F","team"=>"\uE716","map"=>"\uE707","banhun"=>"\uE711","bansur"=>"\uE711","pick"=>"\uE73E","talent"=>"\uE734","score"=>"\uECA7","data"=>"\uE9D9","front"=>"\uE7F4","smartbp"=>"\uE721","settings"=>"\uE713",_=>"\uE946"};
-    static readonly (string Id,string Label)[] Navigation=[("home","启动页"),("team","队伍信息"),("map","地图禁选"),("banhun","禁用监管者"),("bansur","禁用求生者"),("pick","选择角色"),("talent","天赋特质"),("smartbp","智慧 BP"),("front","前台管理"),("score","比分"),("data","赛后数据"),("settings","设置")];
+    static string IconGlyph(string key)=>key switch {"home"=>"\uE80F","team"=>"\uE716","map"=>"\uE707","banhun"=>"\uE711","bansur"=>"\uE711","pick"=>"\uE73E","talent"=>"\uE734","score"=>"\uECA7","data"=>"\uE9D9","front"=>"\uE7F4","smartbp"=>"\uE721","extensions"=>"\uE74C","settings"=>"\uE713",_=>"\uE946"};
+    static readonly (string Id,string Label)[] Navigation=[("home","启动页"),("team","队伍信息"),("map","地图禁选"),("banhun","禁用监管者"),("bansur","禁用求生者"),("pick","选择角色"),("talent","天赋特质"),("smartbp","智慧 BP"),("extensions","扩展"),("front","前台管理"),("score","比分"),("data","赛后数据"),("settings","设置")];
     AwA.FluentUI.NavigationViewItem[]? navItems;
     protected override Node Build(){
        _=revision.Value;var isModalOpen=modalOpen.Value;var pageId=page.Value;var usePageAnimation=pageAnimations.Value;var width=viewportW.Value;var height=viewportH.Value;
@@ -158,7 +158,7 @@ public sealed partial class MainView : Component
     Node TitleToolbar()=>new Div
     {
       Id="TitleChromeActions",Ref=titleToolbarRef,
-      Style="height:35px;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:0;z-index:1;",
+      Style="height:35px;width:101px;min-width:101px;flex-shrink:0;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:0;z-index:1;",
       Children=[titleThemeSwitch??=new TitleThemeSwitch(this),
         new AwA.FluentUI.Button{Id="TitlePinButton",Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=12}],AriaLabel="窗口置顶",Class="fwtb-button",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()}]
     };
@@ -199,7 +199,7 @@ public sealed partial class MainView : Component
     }
     Node PageContent(string id)=>id switch {
        "team"=>TeamPage(),"map"=>MapPage(),"banhun"=>BanPage(Camp.Hun),"bansur"=>BanPage(Camp.Sur),"pick"=>PickPage(),
-       "talent"=>TalentPage(),"score"=>ScorePage(),"data"=>GameDataPage(),"front"=>FrontPage(),"smartbp"=>SmartBpPage(),"settings"=>SettingsPage(),_=>HomePage()
+       "talent"=>TalentPage(),"score"=>ScorePage(),"data"=>GameDataPage(),"front"=>FrontPage(),"smartbp"=>SmartBpPage(),"extensions"=>ExtensionsPage(),"settings"=>SettingsPage(),_=>HomePage()
     };
     Node HomePage()=>Box("home-layout",
        Styled("hero",$"height:{Math.Max(120,(viewportW.Value-(pane.Value?200:48))*289d/810d).ToString(CultureInfo.InvariantCulture)}px;",new Image{Source=ImageSource.FromFile(Path.Combine(AssetRoot,"HomePageHeader.png")),Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;"},

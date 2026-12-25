@@ -39,9 +39,10 @@ sealed class TitleThemeSwitch(MainView owner):Component
         var stars=new Div{Class="nt-stars",Children=[..Stars.Select(x=>SvgAt(Star,x.X,x.Y,x.S,x.S,"nt-star"+x.Key))]};
         var moon=new Div{Class="nt-moon",Children=[Disk(5,15,10,10,"#9A9FB2"),Disk(12,5,6,6,"#9A9FB2"),Disk(20,18,7,7,"#9A9FB2")]};
         var thumb=new Div{Class="nt-thumb",Children=[moon,new Div{Class="nt-shine"}]};
-        return new Div{Id="TitleThemeTrack",Class="nt-track fwtb-button"+(d?" nt-dark":" nt-light")+(e?" nt-open":" nt-fold")+(toggleGeneration>0?" nt-toggled":""),Attributes={{"role","switch"},{"aria-checked",d?"true":"false"},{"aria-label","Theme"},{"tabindex","0"}},OnPointerEnter=_=>Hover(),OnPointerLeave=_=>Leave(),OnPointerDown=e=>e.StopPropagation(),OnClick=e=>{e.StopPropagation();Toggle();},
+        var foldedDisk=new Div{Class="nt-closed-icon",Children=[new Div{Class="nt-closed-craters",Children=[Disk(5,15,10,10,"#9A9FB2"),Disk(12,5,6,6,"#9A9FB2"),Disk(20,18,7,7,"#9A9FB2")]},new Div{Class="nt-shine"}]};
+        return new global::AwAUI.UI.Button{Id="TitleThemeTrack",Class="nt-track fwtb-button"+(d?" nt-dark":" nt-light")+(e?" nt-open":" nt-fold")+(toggleGeneration>0?" nt-toggled":""),Attributes={{"role","switch"},{"aria-checked",d?"true":"false"},{"aria-label","Theme"},{"tabindex","0"}},OnPointerEnter=_=>Hover(),OnPointerLeave=_=>Leave(),OnClick=e=>{e.StopPropagation();Toggle();},
             Children=[new Div{Class="nt-inner",Children=[stars,SvgAt(Cloud1,2,2,101,47,"nt-cloud1"),SvgAt(Cloud2,2,8,100,40,"nt-cloud2"),
-                    Disk(0,-19.5,79,79,"#ffffff11","nt-glow1"),Disk(0,-13.5,67,67,"#ffffff22","nt-glow2"),Disk(0,-7.5,55,55,"#ffffff22","nt-glow3"),thumb]}]};
+                    Disk(0,-19.5,79,79,"#ffffff11","nt-glow1"),Disk(0,-13.5,67,67,"#ffffff22","nt-glow2"),Disk(0,-7.5,55,55,"#ffffff22","nt-glow3"),thumb]},new Div{Class="nt-closed",Children=[foldedDisk]}]};
     }
     static readonly StyleSheet Sheet=StyleSheet.Parse(Css);
     public const string Css="""
@@ -49,11 +50,19 @@ sealed class TitleThemeSwitch(MainView owner):Component
 .nt-track.fwtb-button {position:relative;margin:0 10px 0 0;padding:0;min-width:0;min-height:0;border:0;background:transparent;box-shadow:none; width:22.55px;height:22px;flex:none;border-radius:11px;overflow:hidden;cursor:pointer;transition:width 500ms cubic-bezier(.42,0,.58,1);}
 .nt-track.fwtb-button.nt-light.nt-fold{width:23.1px;}
 .nt-track.fwtb-button.nt-open{width:55px;}
-.nt-inner {position:absolute;width:55px;height:22px;background:#4685C0;border-radius:11px;overflow:hidden;transition:transform 500ms cubic-bezier(.42,0,.58,1),background-color 600ms ease-out;}
+.nt-inner {position:absolute;width:55px;height:22px;background:#4685C0;border-radius:11px;overflow:hidden;transition:transform 500ms cubic-bezier(.42,0,.58,1),background-color 600ms ease-out,opacity 200ms ease-out;}
 .nt-track.fwtb-button:hover,.nt-track.fwtb-button:active{background:transparent;}
 .nt-dark .nt-inner{background:#171E33;}
 .nt-open .nt-inner{box-shadow:inset 0 0 0 .4px #5c6170aa,inset 0 .6px 1.4px #0005;}
 .nt-dark.nt-fold .nt-inner{transform:translateX(-32.45px);}
+.nt-fold .nt-inner{opacity:0;}
+.nt-closed{position:absolute;left:0;top:0;width:22.55px;height:22px;border-radius:11px;background:#4685C0;opacity:1;transition:opacity 200ms ease-out;background-color 600ms;}
+.nt-dark .nt-closed{background:#171E33;}
+.nt-open .nt-closed{opacity:0;pointer-events:none;}
+.nt-closed-icon{position:absolute;left:2.2px;top:1.925px;width:18.15px;height:18.15px;border-radius:50%;overflow:hidden;background:#F3C62B;box-shadow:1px 1px 3px #2229;}
+.nt-dark .nt-closed-icon{background:#C4C9D4;}
+.nt-closed-craters{position:absolute;inset:0;opacity:0;transition:opacity 200ms ease-out;}
+.nt-dark .nt-closed-craters{opacity:1;}
 .nt-stars{position:absolute;inset:0;transform:translateY(-19.8px);transition:transform 600ms cubic-bezier(.42,0,.58,1),opacity 600ms ease-out;}
 .nt-dark .nt-stars{transform:translateY(0);}
 .nt-cloud1,.nt-cloud2,.nt-glow1,.nt-glow2,.nt-glow3{transition:transform 600ms cubic-bezier(.42,0,.58,1),opacity 600ms ease-out;}
@@ -67,8 +76,8 @@ sealed class TitleThemeSwitch(MainView owner):Component
 .nt-dark .nt-glow3{transform:translateX(24.75px);}
 .nt-thumb{position:absolute;width:18.15px;height:18.15px;left:0;top:1.925px;border-radius:50%;overflow:hidden;background:#F3C62B;box-shadow:1px 1px 3px #2229;transform:translateX(2.2px);transition:transform 600ms cubic-bezier(.42,0,.58,1),opacity 600ms ease-out;}
 .nt-dark .nt-thumb{transform:translateX(34.65px);background:#C4C9D4;}
-.nt-dark.nt-toggled .nt-thumb{animation:nt-to-moon 1500ms both;}
-.nt-light.nt-toggled .nt-thumb{animation:nt-to-sun 1500ms both;}
+.nt-dark.nt-open.nt-toggled .nt-thumb{animation:nt-to-moon 1500ms both;}
+.nt-light.nt-open.nt-toggled .nt-thumb{animation:nt-to-sun 1500ms both;}
 @keyframes nt-to-moon{0%{transform:translateX(2.2px);animation-timing-function:cubic-bezier(.42,0,.58,1)}40%{transform:translateX(36.3px);animation-timing-function:ease-out}100%{transform:translateX(34.65px)}}
 @keyframes nt-to-sun{0%{transform:translateX(34.65px);animation-timing-function:cubic-bezier(.42,0,.58,1)}40%{transform:translateX(1.1px);animation-timing-function:ease-out}100%{transform:translateX(2.2px)}}
 .nt-moon{position:absolute;inset:0;border-radius:50%;background:#C4C9D4;transform:translateX(18.7px);transition:transform 600ms cubic-bezier(.42,0,.58,1),opacity 600ms ease-out;}
