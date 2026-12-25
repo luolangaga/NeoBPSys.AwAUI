@@ -69,7 +69,7 @@ public sealed partial class MainView
         var (packageId,step)=tourSteps[tourIndex];
         var owner=tourCatalog?.Packages.FirstOrDefault(p=>p.Id==packageId)?.Owner??"MainWindow";
         CloseModal();
-        if(step.TargetKind!="Navigation"&&TourPage(owner,step.Target) is {} target){if(target=="front")frontManageTab.Value=step.Target is "LayoutPackageList" or "ActiveLayoutPackagePanel"?1:0;if(owner=="RegionEditorWindow")showOcrRegions.Value=true;Go(target);}
+        if(step.TargetKind!="Navigation"&&TourPage(owner,step.Target) is {} target){if(target=="front")frontManageTab.Value=step.Target is "LayoutPackageList" or "ActiveLayoutPackagePanel"?1:0;if(owner=="RegionEditorWindow")showOcrRegions.Value=true;Go(target,animate:false);}
         tourSpotlightOpen.Value=true;
         Root?.RequestAfterLayout(()=>{if(Root is {} root)OnTourLayoutCompleted(root);});
     }
@@ -95,6 +95,7 @@ public sealed partial class MainView
         while(pending.Count>0)
         {
             var element=pending.Pop();
+            if(element.HasClass("fw-page-exit"))continue;
             if(predicate(element))return element;
             foreach(var child in element.Children.Reverse())pending.Push(child);
         }

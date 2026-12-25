@@ -86,7 +86,7 @@ public sealed partial class MainView : Component
       }catch(Exception ex){dispatcher.Post(()=>Report(ex.Message));}
       finally{dispatcher.Post(()=>pinInFlight=false);}
     }
-    void Go(string target){page.Value=target;notice.Value="";}
+    void Go(string target,bool animate=true){GoBackendFrame(target,animate);notice.Value="";}
     void ShowModal(Func<Node> content){CaptureClassicModalOwner();modalContent=content;if(modalOpen.Peek())revision.Value++;else modalOpen.Value=true;}
     void CloseModal(){modalOpen.Value=false;Root?.Host?.Dispatcher?.Post(ProcessPendingBpuiActivation);}
     void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(TourTarget(Btn("取消",CloseModal),"ConfirmCancelButton"),TourTarget(Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"),"ConfirmAcceptButton"))));
@@ -138,7 +138,7 @@ public sealed partial class MainView : Component
     AwA.FluentUI.NavigationViewItem[]? navItems;
     protected override Node Build(){
        _=revision.Value;var isModalOpen=modalOpen.Value;var pageId=page.Value;var usePageAnimation=pageAnimations.Value;var width=viewportW.Value;var height=viewportH.Value;
-       Div? content=ClassicStartupRequested?null:Box(pageId=="home"?"content home-content":("content "+(pageId=="map"?"map-content ":pageId=="settings"?"settings-content ":"")+(usePageAnimation?"page-in":"")),PageContent());if(content is not null)content.Key="backend-page:"+pageId;
+       Node? content=ClassicStartupRequested?null:BackendFrame();
        var children=ClassicStartupRequested?new List<Node>{TitleBar(),BuildClassicPrimaryShell()}:new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content!)};
        if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(ClassicStartupRequested?1:2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,IsOpenChanged=open=>{if(!open)notice.Value="";}});
        if(ShouldRenderPrimaryModal&&modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=isModalOpen,IsOpenChanged=open=>modalOpen.Value=open,Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
@@ -186,7 +186,7 @@ public sealed partial class MainView : Component
       if(guidance.IsGuidanceStarted){nodes.Add(Btn("上一步",()=>_ = RunGuidance(-1)));nodes.Add(TourTarget(Btn("下一步",()=>_ = RunGuidance(1)),"NextGuidanceStepButton"));nodes.Add(TourTarget(Btn("结束引导",()=>guidance.StopGuidance()),"StopGameGuidanceButton"));}
       return Box("global",nodes.ToArray());
     }
-    Node PageContent()=>page.Value switch {
+    Node PageContent(string id)=>id switch {
        "team"=>TeamPage(),"map"=>MapPage(),"banhun"=>BanPage(Camp.Hun),"bansur"=>BanPage(Camp.Sur),"pick"=>PickPage(),
        "talent"=>TalentPage(),"score"=>ScorePage(),"data"=>GameDataPage(),"front"=>FrontPage(),"smartbp"=>SmartBpPage(),"settings"=>SettingsPage(),_=>HomePage()
     };
