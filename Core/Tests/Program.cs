@@ -416,6 +416,57 @@ Run("Validated original team import keeps away identity, default color and malfo
         bool rejected=false;try{service.PrepareImportAsync(path,target).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);Assert.Equal("Imported",target.Name);Assert.Equal(4,target.SurMemberList.Count);
     }finally{Directory.Delete(root,true);}
 });
+Run("Historical archive restores side, swapped actual roster members, player data and deferred global bans",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-history-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        string assets=Path.Combine(AppContext.BaseDirectory,"fixtures");
+        using var shared=new PortableSharedDataService(new Settings(),assets);
+        using var score=new PortableMatchScoreService(shared);
+        var home=shared.HomeTeam;var away=shared.AwayTeam;
+        home.Name="Home historical";away.Name="Away historical";
+        for(int i=0;i<4;i++){var m=away.SurMemberList[i];m.Name="Away S"+i;m.GameId="AS"+i;Assert.True(away.MemberOnField(m));m.IsOnField=true;}
+        var hunter=home.HunMemberList[0];hunter.Name="Home Hunter";hunter.GameId="HH";Assert.True(home.MemberOnField(hunter));hunter.IsOnField=true;
+        var game=shared.CurrentGame;game.Swap();game.GameProgress=GameProgress.Game3SecondHalf;game.SwapMembersInPlayers(0,3);
+        var character=shared.SurCharaDict.Values.First(c=>!string.IsNullOrWhiteSpace(c.ImageFileName));
+        var previous=shared.SurCharaDict.Values.First(c=>!string.IsNullOrWhiteSpace(c.ImageFileName)&&c.ImageFileName!=character.ImageFileName);
+        game.SurPlayerList[0].Character=character;game.SurPlayerList[0].Data.DecodingProgress="112";game.HunPlayer.Data.Knockdowns="9";
+        away.GlobalBannedSurList[8]=previous;away.GlobalBannedSurRecordList[8]=character;
+        score.SetCurrentHalfResult(GameResult.Escape3);
+        string file=Path.Combine(root,"fixture.json");File.WriteAllText(file,GameJson.WriteGame(game));
+        var raw=GameJson.ReadGame(File.ReadAllText(file));Assert.Equal("AS3",raw.SurPlayerList[0].Member.GameId);Assert.Equal(previous.ImageFileName,raw.SurTeam.GlobalBannedSurList[8]!.ImageFileName);Assert.Equal(character.ImageFileName,raw.SurTeam.GlobalBannedSurRecordList[8]!.ImageFileName);
+        shared.CurrentGame.Swap();shared.NewGame();Assert.True(ReferenceEquals(home,shared.CurrentGame.SurTeam));
+        var oldGame=shared.CurrentGame;var oldMember=oldGame.SurPlayerList[0].Member;
+        shared.ImportGameAsync(file).GetAwaiter().GetResult();var restored=shared.CurrentGame;
+        Assert.True(ReferenceEquals(away,restored.SurTeam));Assert.True(ReferenceEquals(home,restored.HunTeam));Assert.Equal(Camp.Sur,away.Camp);Assert.Equal(Camp.Hun,home.Camp);
+        Assert.Equal("AS3",restored.SurPlayerList[0].Member.GameId);Assert.True(ReferenceEquals(away.SurMemberList[3],restored.SurPlayerList[0].Member));
+        Assert.True(ReferenceEquals(character,restored.SurPlayerList[0].Character));Assert.Equal("112",restored.SurPlayerList[0].Data.DecodingProgress);Assert.Equal("9",restored.HunPlayer.Data.Knockdowns);
+        Assert.Equal(previous.ImageFileName,away.GlobalBannedSurList[8]!.ImageFileName);Assert.True(ReferenceEquals(character,away.GlobalBannedSurRecordList[8]));
+        Assert.Equal(TeamType.AwayTeam,score.CurrentHalf!.SurTeamTypeWhenRecorded);Assert.Equal(3,score.CurrentHalf!.AwayMinorScore);
+        var guid=restored.Guid;shared.NewGame();Assert.True(guid!=shared.CurrentGame.Guid);Assert.True(ReferenceEquals(character,away.GlobalBannedSurList[8]));
+        // Old game subscription detached; subsequent team roster changes no longer mutate it.
+        var retired=restored.SurPlayerList[0].Member;away.MemberOffField(away.SurMemberList[0]);away.SurMemberList[0].IsOnField=false;
+        Assert.True(ReferenceEquals(retired,restored.SurPlayerList[0].Member));
+        // Invalid duplicate team identity must fail without replacing target state.
+        var invalid=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();invalid["HunTeam"]!["TeamType"]="AwayTeam";File.WriteAllText(file,invalid.ToJsonString());
+        var before=shared.CurrentGame;bool rejected=false;try{shared.ImportGameAsync(file).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);Assert.True(ReferenceEquals(before,shared.CurrentGame));
+    }finally{Directory.Delete(root,true);}
+});
+Run("BO3 overtime archive records explicit mode across BO5 alias and retains legacy compatibility",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-bomode-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        using var shared=new PortableSharedDataService(new Settings(),Path.GetTempPath());using var score=new PortableMatchScoreService(shared);
+        shared.IsBo3Mode=true;shared.CurrentGame.GameProgress=GameProgress.Game3OvertimeFirstHalf;score.SetCurrentHalfResult(GameResult.Escape4);
+        string file=Path.Combine(root,"bo3.json");File.WriteAllText(file,GameJson.WriteGame(shared.CurrentGame));
+        var standalone=GameJson.ReadGame(File.ReadAllText(file));Assert.Equal(true,standalone.ArchivedIsBo3Mode);Assert.Equal(GameResult.Escape4,standalone.MatchScore.CurrentHalf!.Result);
+        shared.IsBo3Mode=false;shared.NewGame();Assert.False(shared.IsBo3Mode);
+        shared.ImportGameAsync(file).GetAwaiter().GetResult();Assert.True(shared.IsBo3Mode);Assert.Equal(GameResult.Escape4,score.CurrentHalf!.Result);
+        Assert.Equal(null,shared.CurrentGame.MatchScore.GetHalf(GameProgress.Game4FirstHalf,false)!.Result);
+        shared.NewGame();Assert.Equal(true,shared.CurrentGame.ArchivedIsBo3Mode);
+        // A v3 archive without mode cannot distinguish aliases; preserve operator-selected mode rather than inventing one.
+        var json=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();json.Remove("ArchivedIsBo3Mode");File.WriteAllText(file,json.ToJsonString());
+        shared.IsBo3Mode=false;shared.ImportGameAsync(file).GetAwaiter().GetResult();Assert.False(shared.IsBo3Mode);
+    }finally{Directory.Delete(root,true);}
+});
 Console.WriteLine($"CORE_RESULT {pass} PASS / {fail} FAIL");
 return fail == 0 ? 0 : 1;
 

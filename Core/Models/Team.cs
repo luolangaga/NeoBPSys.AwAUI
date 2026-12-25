@@ -61,8 +61,7 @@ public partial class Team : ObservableObjectBase
     public Camp? Camp
     {
         get => _camp;
-        set => SetPropertyWithAction(ref _camp, value,
-            _ => UpdateGlobalBanFromRecord());
+        set => SetProperty(ref _camp, value);
     }
 
     /// <summary>
@@ -175,13 +174,13 @@ public partial class Team : ObservableObjectBase
     /// 全局被禁用的求生者记录
     /// </summary>
     [FrontedBindingIgnore]
-    public ObservableCollection<Character?> GlobalBannedSurRecordList { get; }
+    [JsonInclude] public ObservableCollection<Character?> GlobalBannedSurRecordList { get; }
 
     /// <summary>
     /// 全局被禁用的监管者记录
     /// </summary>
     [FrontedBindingIgnore]
-    public ObservableCollection<Character?> GlobalBannedHunRecordList { get; }
+    [JsonInclude] public ObservableCollection<Character?> GlobalBannedHunRecordList { get; }
 
     /// <summary>
     /// 将非空的暂存记录覆盖到当前生效的全局禁选列表
@@ -298,7 +297,9 @@ public partial class Team : ObservableObjectBase
         ObservableCollection<Character?>? globalBannedHunList = null,
         ObservableCollection<Character?>? globalBannedSurList = null,
         string? colorHex = null,
-        TeamType teamType = TeamType.HomeTeam)
+        TeamType teamType = TeamType.HomeTeam,
+        ObservableCollection<Character?>? globalBannedSurRecordList = null,
+        ObservableCollection<Character?>? globalBannedHunRecordList = null)
     {
         TeamType = teamType;
         _colorHex = ColorHelper.NormalizeHexOrDefault(colorHex, GetDefaultColorHex(teamType));
@@ -325,6 +326,13 @@ public partial class Team : ObservableObjectBase
             [.. Enumerable.Range(0, AppConstants.GlobalBanHunCount).Select<int, Character?>(_ => null)];
         GlobalBannedSurRecordList =
             [.. Enumerable.Range(0, AppConstants.GlobalBanSurCount).Select<int, Character?>(_ => null)];
+
+        if(globalBannedSurRecordList is not null)
+            for(int i=0;i<Math.Min(GlobalBannedSurRecordList.Count,globalBannedSurRecordList.Count);i++)
+                GlobalBannedSurRecordList[i]=globalBannedSurRecordList[i];
+        if(globalBannedHunRecordList is not null)
+            for(int i=0;i<Math.Min(GlobalBannedHunRecordList.Count,globalBannedHunRecordList.Count);i++)
+                GlobalBannedHunRecordList[i]=globalBannedHunRecordList[i];
 
         foreach (var m in SurMemberList.Where(m => m.IsOnField))
             MemberOnField(m);

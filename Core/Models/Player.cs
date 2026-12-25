@@ -99,6 +99,12 @@ public partial class Player : ObservableObjectBase
         }
     }
 
+    internal void DetachLiveSubscriptions()
+    {
+        UnsubscribeMember(Member);
+        if(Character is not null) Character.PropertyChanged-=OnCharacterPropertyChanged;
+    }
+
     private void OnCharacterPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (string.IsNullOrEmpty(args.PropertyName)

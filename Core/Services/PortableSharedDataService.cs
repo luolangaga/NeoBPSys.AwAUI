@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using neo_bpsys_wpf.Core;
 using neo_bpsys_wpf.Core.Enums;
@@ -50,7 +50,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
         HomeTeam = new Team(Camp.Sur, TeamType.HomeTeam);
         AwayTeam = new Team(Camp.Hun, TeamType.AwayTeam);
 
-        _currentGame = new Game(HomeTeam, AwayTeam, GameProgress.Free);
+        _currentGame = new Game(HomeTeam, AwayTeam, GameProgress.Free,archivedIsBo3Mode:false);
 
         var comparer = StringComparer.Create(Settings.CultureInfo, false);
         SurCharaDict = new SortedDictionary<string, Character>(comparer);
@@ -160,7 +160,10 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
             var oldGameProgress = _currentGame.GameProgress;
             var isMapV2BannedChanged = IsMapV2BannedChanged(_currentGame, value);
             UnsubscribeCurrentGameRelatedEvents(_currentGame);
+            _currentGame.DetachLiveSubscriptions();
             _currentGame = value;
+            if(value.ArchivedIsBo3Mode is bool mode) IsBo3Mode=mode;
+            else value.ArchivedIsBo3Mode=IsBo3Mode;
             SubscribeCurrentGameRelatedEvents(CurrentGame);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentGame)));
             CurrentGameChanged?.Invoke(this, EventArgs.Empty);
@@ -205,7 +208,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
         var matchScore = CurrentGame.MatchScore.Clone();
 
         CurrentGame =
-            new Game(surTeam, hunTeam, gameProgress, pickedMap, bannedMap, mapV2Dictionary, matchScore: matchScore);
+            new Game(surTeam, hunTeam, gameProgress, pickedMap, bannedMap, mapV2Dictionary, matchScore: matchScore,archivedIsBo3Mode:IsBo3Mode);
 
         _notice?.Invoke($"New game: {CurrentGame.Guid}");
     }
@@ -214,7 +217,12 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
     {
         try
         {
-            var json = await File.ReadAllTextAsync(filePath);
+            string json;
+            await using(var input=new FileStream(Path.GetFullPath(filePath),FileMode.Open,FileAccess.Read,FileShare.Read,81920,true))
+            {
+                if(input.Length<=0||input.Length>16*1024*1024)throw new InvalidDataException("Game record is empty or too large.");
+                using var reader=new StreamReader(input);json=await reader.ReadToEndAsync();
+            }
             await RunOnOwnerAsync(() => {
             var hasSerializedMatchScore = HasSerializedMatchScore(json);
             var legacyScoreSnapshot = LegacyScoreSnapshot.FromJson(json);
@@ -225,6 +233,21 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
 
             var importedGame = JsonSerializer.Deserialize(json, new GameJsonContext(options).Game)
                                ?? throw new InvalidOperationException("Failed to deserialize game data.");
+
+            try {
+            if(importedGame.SurTeam.TeamType==importedGame.HunTeam.TeamType||
+                !Enum.IsDefined(importedGame.SurTeam.TeamType)||!Enum.IsDefined(importedGame.HunTeam.TeamType)||
+                !Enum.IsDefined(importedGame.GameProgress))throw new InvalidDataException("Invalid team identity or progress.");
+            static void ValidateRoster(Team team)
+            {
+                if(team.SurMemberList.Count is <4 or >256||team.HunMemberList.Count is <1 or >256||
+                   team.SurMemberList.Any(m=>m is null||m.Camp!=Camp.Sur)||team.HunMemberList.Any(m=>m is null||m.Camp!=Camp.Hun)||
+                   team.SurMemberList.Count(m=>m.IsOnField)>4||team.HunMemberList.Count(m=>m.IsOnField)>1)
+                    throw new InvalidDataException("Invalid game roster.");
+            }
+            ValidateRoster(importedGame.SurTeam);ValidateRoster(importedGame.HunTeam);
+            // Validate and clone before modifying the permanent Home/Away team objects.
+            var importedMatchScore = importedGame.MatchScore.Clone();
 
             // 更新队伍信息
             if (importedGame.SurTeam.TeamType == TeamType.HomeTeam)
@@ -242,19 +265,9 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
             HomeTeam.ClearGlobalBanRecords();
             AwayTeam.ClearGlobalBanRecords();
 
-            if (HomeTeam.Camp == AwayTeam.Camp) throw new OperationCanceledException("Invalid game record");
-
-            Team surTeam, hunTeam;
-            if (HomeTeam.Camp == Camp.Sur)
-            {
-                surTeam = HomeTeam;
-                hunTeam = AwayTeam;
-            }
-            else
-            {
-                surTeam = AwayTeam;
-                hunTeam = HomeTeam;
-            }
+            // The historical survivor/hunter assignment is authoritative, not whatever the operator currently has selected.
+            Team surTeam=importedGame.SurTeam.TeamType==TeamType.HomeTeam?HomeTeam:AwayTeam;
+            Team hunTeam=importedGame.HunTeam.TeamType==TeamType.HomeTeam?HomeTeam:AwayTeam;
 
             foreach (var pair in CurrentGame.MapV2Dictionary)
             {
@@ -272,7 +285,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
                 pair.Value.OperationTeam = importedMapV2.OperationTeam;
             }
 
-            var importedMatchScore = importedGame.MatchScore.Clone();
+
             var shouldKeepLegacyScoreMirror = !hasSerializedMatchScore || !HasRecordedMatchScore(importedMatchScore);
             if (shouldKeepLegacyScoreMirror && legacyScoreSnapshot.HasScore)
             {
@@ -285,7 +298,14 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
                 importedGame.SurPlayersData, importedGame.HunPlayerData,
                 NormalizeBanList(importedGame.CurrentSurBannedList),
                 NormalizeBanList(importedGame.CurrentHunBannedList),
-                importedMatchScore, importedGame.BpSlotCommitState);
+                importedMatchScore, importedGame.BpSlotCommitState,importedGame.ArchivedIsBo3Mode);
+
+
+            // Restore the deferred picks after constructing the historical game (effective bans remain historical).
+            for(int n=0;n<surTeam.GlobalBannedSurRecordList.Count;n++)surTeam.GlobalBannedSurRecordList[n]=importedGame.SurTeam.GlobalBannedSurRecordList[n];
+            for(int n=0;n<surTeam.GlobalBannedHunRecordList.Count;n++)surTeam.GlobalBannedHunRecordList[n]=importedGame.SurTeam.GlobalBannedHunRecordList[n];
+            for(int n=0;n<hunTeam.GlobalBannedSurRecordList.Count;n++)hunTeam.GlobalBannedSurRecordList[n]=importedGame.HunTeam.GlobalBannedSurRecordList[n];
+            for(int n=0;n<hunTeam.GlobalBannedHunRecordList.Count;n++)hunTeam.GlobalBannedHunRecordList[n]=importedGame.HunTeam.GlobalBannedHunRecordList[n];
 
             if (shouldKeepLegacyScoreMirror)
             {
@@ -293,6 +313,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
             }
 
             _notice?.Invoke($"Game imported successfully: {filePath}");
+            } finally { importedGame.DetachLiveSubscriptions(); }
             });
         }
         catch (Exception ex)
@@ -669,6 +690,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
             if (_isBo3Mode == value) return;
             var oldValue = _isBo3Mode;
             _isBo3Mode = value;
+            CurrentGame.ArchivedIsBo3Mode=value;
             WeakReferenceMessenger.Default.Send(new PropertyChangedMessage<bool>(this, nameof(IsBo3Mode), oldValue,
                 value));
             IsBo3ModeChanged?.Invoke(this, EventArgs.Empty);
@@ -867,5 +889,6 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
         _timer.Dispose();
         Settings.PropertyChanged -= OnSettingsPropertyChanged;
         UnsubscribeCurrentGameRelatedEvents(CurrentGame);
+        CurrentGame.DetachLiveSubscriptions();
     }
 }

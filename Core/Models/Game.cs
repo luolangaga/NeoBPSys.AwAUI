@@ -73,6 +73,11 @@ public partial class Game : ObservableObjectBase
     /// </summary>
     public MatchScoreState MatchScore { get; }
 
+    /// <summary>Optional archive metadata: BO3 overtime and BO5 game 4 share legacy enum values.</summary>
+    [FrontedBindingIgnore]
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ArchivedIsBo3Mode { get; set; }
+
     #endregion
 
     #region 角色禁用
@@ -132,7 +137,7 @@ public partial class Game : ObservableObjectBase
         ObservableCollection<Character?>? currentSurBannedList = null,
         ObservableCollection<Character?>? currentHunBannedList = null,
         MatchScoreState? matchScore = null,
-        BpSlotCommitStateSet? bpSlotCommitState = null)
+        BpSlotCommitStateSet? bpSlotCommitState = null, bool? archivedIsBo3Mode = null)
     {
         //基本信息初始化
         Guid = guid == Guid.Empty ? Guid.NewGuid() : guid;
@@ -142,15 +147,16 @@ public partial class Game : ObservableObjectBase
         SurTeam.Camp = Camp.Sur;
         HunTeam = hunTeam;
         HunTeam.Camp = Camp.Hun;
+        ArchivedIsBo3Mode=archivedIsBo3Mode;
         MatchScore = matchScore ?? MatchScoreState.CreateDefault();
-        MatchScore.Recalculate(isBo3Mode: false);
+        MatchScore.Recalculate(isBo3Mode: archivedIsBo3Mode ?? false);
         //初始化对局进度
         GameProgress = gameProgress;
         MatchScore.RefreshCurrentDisplay(
             gameProgress,
             SurTeam.TeamType,
             HunTeam.TeamType,
-            isBo3Mode: false);
+            isBo3Mode: archivedIsBo3Mode ?? false);
         BpSlotCommitState = bpSlotCommitState is not null &&
                             bpSlotCommitState.GameGuid == Guid &&
                             bpSlotCommitState.GameProgress == gameProgress
@@ -170,6 +176,8 @@ public partial class Game : ObservableObjectBase
         LoadMembers();
 
         //恢复Player数据
+        RestoreSavedSurvivorOrder(surPlayersData);
+
         if (surPlayersData != null)
         {
             for (var i = 0; i < 4 && i < surPlayersData.Count; i++)
@@ -201,8 +209,8 @@ public partial class Game : ObservableObjectBase
         ];
 
         //填充全局禁选列表
-        SurTeam.UpdateGlobalBanFromRecord();
-        HunTeam.UpdateGlobalBanFromRecord();
+        if(guid==Guid.Empty) SurTeam.UpdateGlobalBanFromRecord();
+        if(guid==Guid.Empty) HunTeam.UpdateGlobalBanFromRecord();
 
         //初始化地图信息
         if (pickedMap != null) PickedMap = pickedMap;
@@ -256,6 +264,45 @@ public partial class Game : ObservableObjectBase
 
         //监管者
         HunPlayer.Member = HunTeam.HunMemberOnField ?? new Member(Camp.Hun);
+    }
+
+    // The saved Player.Member is the slot order, not necessarily Team roster insertion order.
+    // Match actual on-field roster instances by stable game ID, or exact name/photo tuple.
+    private void RestoreSavedSurvivorOrder(IReadOnlyList<Player>? saved)
+    {
+        if(saved is null)return;
+        var available=SurTeam.SurMemberOnFieldCollection.OfType<Member>().ToList();
+        var assigned=new Member?[SurPlayerList.Count];
+        for(int i=0;i<assigned.Length&&i<saved.Count;i++)
+        {
+            var member=saved[i]?.Member;
+            if(member is null||member.Camp!=Camp.Sur)continue;
+            if(string.IsNullOrWhiteSpace(member.GameId)&&string.IsNullOrWhiteSpace(member.Name)&&string.IsNullOrWhiteSpace(member.ImageUri)&&!member.IsOnField)continue;
+            var match=available.Where(candidate=>!string.IsNullOrWhiteSpace(member.GameId)
+                ? string.Equals(candidate.GameId,member.GameId,StringComparison.Ordinal)
+                : string.Equals(candidate.Name,member.Name,StringComparison.Ordinal)&&string.Equals(candidate.ImageUri,member.ImageUri,StringComparison.Ordinal)).ToList();
+            if(match.Count==1){assigned[i]=match[0];available.Remove(match[0]);}
+        }
+        // If an old schema has no member identity, retain deterministic roster order.
+        // Do not duplicate already allocated members or trust a detached saved object.
+        for(int i=0;i<assigned.Length;i++)
+        {
+            if(assigned[i] is null && available.Count>0&& (saved.Count<=i||saved[i]?.Member is { } member&&(member.IsOnField||!string.IsNullOrWhiteSpace(member.Name)||!string.IsNullOrWhiteSpace(member.GameId)||!string.IsNullOrWhiteSpace(member.ImageUri))))
+            {assigned[i]=available[0];available.RemoveAt(0);}
+        }
+        for(int i=0;i<assigned.Length;i++)
+        {
+            if(assigned[i] is null && available.Count>0){assigned[i]=available[0];available.RemoveAt(0);}
+            SurPlayerList[i].Member=assigned[i]??new Member(Camp.Sur);
+        }
+    }
+
+    internal void DetachLiveSubscriptions()
+    {
+        SurTeam.MemberOnFieldChanged-=OnMemberOnFieldChanged;
+        HunTeam.MemberOnFieldChanged-=OnMemberOnFieldChanged;
+        foreach(var player in SurPlayerList) player.DetachLiveSubscriptions();
+        HunPlayer.DetachLiveSubscriptions();
     }
 
     private void OnMemberOnFieldChanged(object? sender, EventArgs args) => LoadMembers();
@@ -384,6 +431,8 @@ public partial class Game : ObservableObjectBase
     public void Swap()
     {
         (SurTeam.Camp, HunTeam.Camp) = (HunTeam.Camp, SurTeam.Camp);
+        SurTeam.UpdateGlobalBanFromRecord();
+        HunTeam.UpdateGlobalBanFromRecord();
         (SurTeam, HunTeam) = (HunTeam, SurTeam);
         TeamSwapped?.Invoke(this, EventArgs.Empty);
         LoadMembers();
