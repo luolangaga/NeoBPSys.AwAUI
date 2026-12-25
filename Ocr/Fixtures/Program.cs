@@ -34,7 +34,7 @@ var parser=new SmartBpOcrRegionParser(resolver);
 var bp=parser.ParseDetailed(SmartBpRecognitionRegion.RightTop,[L("记者",190,50),L("画家",570,50)],regionWidth:1000);
 Check(bp.Result.Slots.Count==4&&bp.Result.Slots[0].CharacterName=="记者"&&bp.Result.Slots[2].CharacterName=="画家"&&bp.Result.Slots[1].SlotState==SmartBpRecognizedSlotState.Unknown,"fixed slots, missing slot not shifted");
 Check(SmartBpNativeService.ReadDefaultLayout().Regions.Count==7,"original 7 OCR regions");
-StabilityFixture.Test(Check);
+StabilityFixture.Test(Check);HistoryProfileFixture.Test(Check);
 if(args.Contains("--capture-self")) WindowCaptureFixture.Test(Check);
 if(args.Length==2&&args[0]=="--wgc-self") WindowCaptureFixture.Test(Check,args[1]);
 if(args.Length>=2&&!args[0].StartsWith("--"))

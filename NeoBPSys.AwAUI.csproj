@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems><RestoreAdditionalProjectSources>$(MSBuildProjectDirectory)/vendor/local-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;UI/**/*.cs;Plugins/WebRenderer/WebBridge.cs"/>
+    <Compile Include="Program.cs;UI/**/*.cs;Announcements/**/*.cs;Plugins/WebRenderer/WebBridge.cs"/>
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.6"/>
     <PackageReference Include="Luolan.AwA.FluentUI" Version="0.1.0-preview.4-local.20261225"/> <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.6"/>
     <ProjectReference Include="Core/Core.csproj" Condition="Exists('Core/Core.csproj')"/>
@@ -21,6 +21,7 @@
     <Content Include="reference/neo-bpsys-wpf/GameRule.json" Link="GameRule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>  <Content Include="Plugins/WebRenderer/artifacts/publish/**/*" Link="WebRenderer/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="LICENSE;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
+
 
 
 

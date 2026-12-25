@@ -1,0 +1,122 @@
+[
+  {
+    "Page": "home",
+    "Pass": true,
+    "ReadyMs": 886,
+    "WorkingSet": 177340416,
+    "Hwnd": {
+      "value": 2562102
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "team",
+    "Pass": true,
+    "ReadyMs": 560,
+    "WorkingSet": 150687744,
+    "Hwnd": {
+      "value": 10229610
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "map",
+    "Pass": true,
+    "ReadyMs": 673,
+    "WorkingSet": 176771072,
+    "Hwnd": {
+      "value": 10295146
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "banhun",
+    "Pass": true,
+    "ReadyMs": 733,
+    "WorkingSet": 158441472,
+    "Hwnd": {
+      "value": 10360682
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "bansur",
+    "Pass": true,
+    "ReadyMs": 749,
+    "WorkingSet": 135970816,
+    "Hwnd": {
+      "value": 10426218
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "pick",
+    "Pass": true,
+    "ReadyMs": 936,
+    "WorkingSet": 139497472,
+    "Hwnd": {
+      "value": 10491754
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "talent",
+    "Pass": true,
+    "ReadyMs": 811,
+    "WorkingSet": 146096128,
+    "Hwnd": {
+      "value": 10557290
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "score",
+    "Pass": true,
+    "ReadyMs": 646,
+    "WorkingSet": 144830464,
+    "Hwnd": {
+      "value": 10622826
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "data",
+    "Pass": true,
+    "ReadyMs": 534,
+    "WorkingSet": 152760320,
+    "Hwnd": {
+      "value": 10688362
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "front",
+    "Pass": true,
+    "ReadyMs": 535,
+    "WorkingSet": 154914816,
+    "Hwnd": {
+      "value": 10753898
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "smartbp",
+    "Pass": true,
+    "ReadyMs": 516,
+    "WorkingSet": 149053440,
+    "Hwnd": {
+      "value": 10819434
+    },
+    "ExitCode": null
+  },
+  {
+    "Page": "settings",
+    "Pass": true,
+    "ReadyMs": 758,
+    "WorkingSet": 166195200,
+    "Hwnd": {
+      "value": 10884970
+    },
+    "ExitCode": null
+  }
+]

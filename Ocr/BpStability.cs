@@ -16,6 +16,10 @@ public sealed class BpStableEvidenceTracker(int requiredFrames=3)
     {
         var text=string.Join("\n",evidence.Text.Where(e=>e.Key is SmartBpRecognitionRegion.PhaseTop or SmartBpRecognitionRegion.TopCenterStatus or SmartBpRecognitionRegion.TopLeftStatus)
             .SelectMany(e=>e.Value.Lines).Where(x=>x.Confidence>=.65).Select(x=>SmartBpOcrTextResolver.NormalizeForMatch(x.Text)));
+        var top=evidence.Text.Where(k=>k.Key is SmartBpRecognitionRegion.TopCenterStatus or SmartBpRecognitionRegion.TopLeftStatus).SelectMany(k=>k.Value.Lines).Where(l=>l.Confidence>=.8).ToArray();
+        var lifecycle=new SmartBpLifecycleStatusDetector().Detect(top);var post=SmartBpPostBpStatusDetector.Detect(top);
+        if((post.IsPostBp&&post.Score>=.90)||(lifecycle.Category==SmartBpLifecycleCategory.TransitionToAreaSelection&&lifecycle.Score>=.90))
+            return new(BpGateKind.PostBp,null,true,"Original lifecycle/post-BP detector: strong status anchor.");
         bool Has(params string[] hints)=>hints.Any(h=>text.Contains(SmartBpOcrTextResolver.NormalizeForMatch(h),StringComparison.Ordinal));
         if(Has("对局中","密码机尚未破译","地窖未刷新","监管者投降","监管者选择区域中","求生者选择区域中","即将进入区域选择","区域选择","等待游戏开始","加载中","正在加载"))
             return new(BpGateKind.PostBp,null,true,"Post-BP game/area/load state.");

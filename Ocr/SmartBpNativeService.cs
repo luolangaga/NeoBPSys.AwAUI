@@ -24,6 +24,8 @@ public sealed class SmartBpNativeService
     private readonly ILocalOcr _engine;
     private readonly SmartBpOcrRegionParser _parser;
     private readonly SmartBpRecognitionLayoutProfile _layout;
+    readonly Dictionary<SmartBpRecognitionRegion,(int W,int H,string Hash,OcrTextBlockResult Evidence)> regionCache=[];
+    public int RegionCacheHits {get;private set;}
     public SmartBpNativeService(ILocalOcr engine,ISmartBpOcrTextResolver? resolver=null,SmartBpRecognitionLayoutProfile? layout=null)
     {
        _engine=engine??throw new ArgumentNullException(nameof(engine));
@@ -77,6 +79,8 @@ public sealed class SmartBpNativeService
         token.ThrowIfCancellationRequested();
         var r=Region(frame,region);
         var local=frame.Crop(r);
+        string fingerprint=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(local.Gray));
+        if(regionCache.TryGetValue(region,out var cached)&&cached.W==local.Width&&cached.H==local.Height&&cached.Hash==fingerprint){text[region]=cached.Evidence;RegionCacheHits++;continue;}
         var result=await _engine.RecognizeAsync(local,11,false,token).ConfigureAwait(false);
         // Ban labels often appear in one merged OCR line; independently recognize each fixed visual column.
         int count=region==SmartBpRecognitionRegion.RightTop?4:region==SmartBpRecognitionRegion.LeftTop?2:0;
@@ -104,8 +108,12 @@ public sealed class SmartBpNativeService
           }
           result=new(evidence,string.Join("\n",evidence.Select(x=>x.Text)),result.Provider);
         }
-        text[region]=result;
+        regionCache[region]=(local.Width,local.Height,fingerprint,result);text[region]=result;
       }
+      var lifecycle=new SmartBpLifecycleStatusDetector().Detect(text[SmartBpRecognitionRegion.TopCenterStatus].Lines);
+      diagnostics.AddRange(lifecycle.Diagnostics);
+      var post=SmartBpPostBpStatusDetector.Detect(text[SmartBpRecognitionRegion.TopLeftStatus].Lines.Concat(text[SmartBpRecognitionRegion.TopCenterStatus].Lines).ToArray());
+      diagnostics.Add($"post-bp: {post.Phase}; {post.Score:0.00}; {post.Reason}");
       var phaseRegion=Region(frame,SmartBpRecognitionRegion.PhaseTop);
       var phase=SmartBpOcrPhaseClassifier.Classify(text[SmartBpRecognitionRegion.PhaseTop].Lines,phaseRegion.Width,diagnostics).Phase;
       context??=new SmartBpOcrFieldParseContext{AuthoritativePhase=phase,IsGlobalSnapshot=true};

@@ -8,8 +8,8 @@ using neo_bpsys_wpf.Core.Models;
 using neo_bpsys_wpf.Core.Models.ScoreSystem;
 using System.Globalization;
 using F = AwA.FluentUI;
-using DG = AwAUI.Controls.DataGrid;
-using System.Diagnostics.CodeAnalysis;
+
+
 
 namespace NeoBPSys.AwAUI;
 
@@ -223,8 +223,6 @@ public sealed partial class MainView
         string HomeMinorScoreText,string AwayMinorScoreText,string HomeTotalMinorScoreText,string AwayTotalMinorScoreText,bool IsCurrentProgress);
     int scoreTableVersion;
     void ResetScoreTableSort(){scoreTableVersion++;Refresh();}
-    // Native Grid sorts by the explicit ten known public properties. These properties are retained for AOT only.
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties,typeof(DataScoreRow))]
     Node DataStandardTable()
     {
         int totalHome=0,totalAway=0;
@@ -239,21 +237,18 @@ public sealed partial class MainView
                     half.Result is {} result?DataScoreResults.First(x=>x.Result==result).Label:"-",CampFor(TeamType.HomeTeam),CampFor(TeamType.AwayTeam),
                     half.HomeDisplayText,half.AwayDisplayText,totalHome.ToString(),totalAway.ToString(),current));
             }
-        DG.DataGridTemplateColumn Column(string header,int width,string sort,Func<DataScoreRow,string> formatter)=>new(){
-            Header=AppLocale.Text(header),Width=DG.DataGridLength.Pixel(width),SortMemberPath=sort,CanUserSort=true,IsReadOnly=true,
-            CellTemplate=item=>item is DataScoreRow row?new Text(AppLocale.Text(formatter(row))){Style=row.IsCurrentProgress?"font-weight:600;":""}:new Text("")
-        };
+        AotTableColumn<DataScoreRow> Column(string header,int width,Func<DataScoreRow,string> format,bool numeric=false)
+            =>new(AppLocale.Text(header),width,r=>AppLocale.Text(format(r)),numeric?r=>int.TryParse(format(r),out int value)?value:(IComparable?)null:null);
         return DataCard(DataStack(DataRow(Tx("比分预览表","title"),Btn("恢复默认排序",ResetScoreTableSort)),
-            new F.TableView{
-                Key="score-table-"+scoreTableVersion,ItemsSource=rows,IsReadOnly=true,CanSortColumns=true,IsVirtualized=true,RowHeight=40,HeaderHeight=40,Style="min-height:320px;width:100%;",
-                SelectionMode=DG.SelectionMode.Single,HeadersVisibility=DG.DataGridHeadersVisibility.Column,
-                RowKey=obj=>obj is DataScoreRow row?row.GameLabel+row.HalfLabel:obj,
+            new AotTypedTable<DataScoreRow>{
+                Key="score-table-"+scoreTableVersion,Rows=rows,Dark=dark.Value,ViewHeight=320,IsHighlighted=r=>r.IsCurrentProgress,
+                RowKey=r=>r.GameLabel+r.HalfLabel,
                 Columns=[
-                    Column("场次",90,nameof(DataScoreRow.GameLabel),r=>r.GameLabel),Column("半场",80,nameof(DataScoreRow.HalfLabel),r=>r.HalfLabel),
-                    Column("状态",80,nameof(DataScoreRow.RowStatusText),r=>r.RowStatusText),Column("结果",80,nameof(DataScoreRow.ResultText),r=>r.ResultText),
-                    Column("主队阵营",110,nameof(DataScoreRow.HomeCampText),r=>r.HomeCampText),Column("客队阵营",110,nameof(DataScoreRow.AwayCampText),r=>r.AwayCampText),
-                    Column("主队小比分",120,nameof(DataScoreRow.HomeMinorScoreText),r=>r.HomeMinorScoreText),Column("客队小比分",120,nameof(DataScoreRow.AwayMinorScoreText),r=>r.AwayMinorScoreText),
-                    Column("主队总小比分",120,nameof(DataScoreRow.HomeTotalMinorScoreText),r=>r.HomeTotalMinorScoreText),Column("客队总小比分",120,nameof(DataScoreRow.AwayTotalMinorScoreText),r=>r.AwayTotalMinorScoreText)
+                    Column("场次",90,r=>r.GameLabel),Column("半场",80,r=>r.HalfLabel),
+                    Column("状态",80,r=>r.RowStatusText),Column("结果",80,r=>r.ResultText),
+                    Column("主队阵营",110,r=>r.HomeCampText),Column("客队阵营",110,r=>r.AwayCampText),
+                    Column("主队小比分",120,r=>r.HomeMinorScoreText,true),Column("客队小比分",120,r=>r.AwayMinorScoreText,true),
+                    Column("主队总小比分",120,r=>r.HomeTotalMinorScoreText,true),Column("客队总小比分",120,r=>r.AwayTotalMinorScoreText,true)
                 ]}));
     }
     Node ScorePage()
@@ -381,6 +376,8 @@ public sealed partial class MainView
           new F.ToggleSwitch{IsOn=traitVisible.Value,OnContent=AppLocale.Text("启用"),OffContent=AppLocale.Text("启用"),IsOnChanged=v=>{traitVisible.Value=v;Refresh();}},
           traitVisible.Value?DataWrap(DataTraits.Select(t=>DataTalentToggle(t.Label,$"trait/{(dark.Value?"white":"black")}/{t.Type}.png",game.HunPlayer.Trait.TraitName==t.Type,()=>game.HunPlayer.Trait=new Trait(t.Type))).ToArray()):new F.Border())));
 }
+
+
 
 
 

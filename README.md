@@ -15,14 +15,14 @@ https://github.com/PLFJY/neo-bpsys-wpf/ ，锁定提交 `27d200c337f938e8930b343
 源代码优先迁移阶段；状态不能等同于全部功能已经实机验收。
 | 原版功能 | 迁移模块 | 当前证明与限制 |
 |---|---|---|
-| 队伍、阵营换边、角色、地图BP、全局禁选、本局显式空槽 | Core、UI/BpPages.cs、MatchDataPages | 真实原版核心 Windows AOT 测试 36/36；UI 逐项实机、极端比赛边界仍待 |
+| 队伍、阵营换边、角色、地图BP、全局禁选、本局显式空槽 | Core、UI/BpPages.cs、MatchDataPages | 真实原版核心 Windows AOT 测试 38/38；UI 逐项实机、极端比赛边界仍待 |
 | BO3/BO5 与自由局计分、历史文件、天赋及赛后数据 | Core/Services、MatchDataPages、ClassicModePages | 26/26 UI领域动作回归；经典窗口和真正完整流程仍待 |
 | GameRule.json 导播计时与步骤 | PortableSharedDataService、PortableGameGuidanceService | 真实源规则、状态与导航接入；完整比赛端到端仍待 |
 | 原版8种前台窗口、V3 layout和原图 | Frontend、FrontedEditorPage、FrontedBindingsExtensions | 原版 41/41解析/包编辑测试；精确像素、DPI和实时动画仍需实机 |
 | 原版三套前台行为图 | FrontedBehaviorRuntime + 原生视觉适配、WebStreamPage | 解释器 Windows AOT 15/15；真正视觉/重连仍待 |
-| 前台布局自定义、资源、保存、V3 bpui import/export | FrontedDesignerDocument / FrontedPackage / FrontedEditorPage | 已接原生编辑器，legacy旧版包迁移、完整绑定/行为图编辑器还未最终验收 |
-| WebRenderer | Plugins/WebRenderer + WebStreamPage | 19/19 Native AOT HTTP/WS/IPC，75/75原React；8套原版布局、13张图片真实加载；未做真实OBS/LAN |
-| SmartBP 与赛后OCR | Ocr/、SmartBpPage | Windows Native AOT 真识别39/40，画家槽漏识别；自动三帧一致只填Pending，合成离屏窗口，未操作真实比赛 |
+| 前台布局自定义、资源、保存、V3 bpui import/export | FrontedDesignerDocument / FrontedPackage / FrontedEditorPage | 已接原生编辑器，legacy真实8布局转译、原版221映射，38/38；8/8实际包导入；完整绑定/行为图编辑器还未最终验收 |
+| WebRenderer | Plugins/WebRenderer + WebStreamPage | 19/19 Native AOT HTTP/WS/IPC，75/75原React，22/22真实Core+sidecar端到端；8套原版布局、13张图片真实加载；未做真实OBS/LAN |
+| SmartBP 与赛后OCR | Ocr/、SmartBpPage | Windows Native AOT 窗口/稳定性40/40，真实引擎40/42，两个模型样本固定槽漏识别；自动三帧一致只填Pending，合成离屏窗口，未操作真实比赛 |
 | 多语言、配置、主题、经典模式 | AppLocale、FrontAndSettings、ClassicModePages | 复用原版 resx 与本机 FluentUI；所有文本/主题/字体界面验收待做 |
 | 第三方动态外部插件 | 已按委托方授权剔除 | 不保留旧ABI/插件市场，不可误认为插件仍兼容 |
 
@@ -31,4 +31,15 @@ AppData 使用独立 `NeoBPSys.AwAUI`，不指向原版。只导入明确选定�
 内部 `--self-test` 运行已迁移的页面业务动作回归。
 `--capture-test --page home` 用于独立、不激活的窗口烟雾测试，不连接外部比赛、OBS 或游戏。
 尚未完整迁移/验收的功能、真实输入和媒体输出不得标记为已完成；后续应按上表逐项实机回归。
+
+
+
+## 隔离验收及完整源审计
+- 核心：design/core-migration-matrix.tsv（383个原始C#文件），含170 Core services、82 abstractions、59 host services、72 viewmodels。附 design/core-migration-matrix.md。
+- 界面：design/ui-migration-matrix.tsv（原始83个XAML逐文件覆盖；没有声称逐页pixel验收通过）。
+- SmartBP：design/smartbp-migration-matrix.tsv（46服务逐项标记实际覆盖和剩余差异）。
+- 审计生成之后继续迁入原版公告/更新元数据15/15合成Native AOT、BPUI激活可选注册、多包创建/复制/第9自定义窗/PNG+TTF导入/导出/归档/行为编辑16/16、原始教程52包96步骤+29首启流程、七区原生区域编辑/历史佐证/源生成快照等。对应矩阵需要随验收逐次更新。
+- 最新零IL告警AOT安全候选，12/12真实后台页面离屏启动并保持响应，534–936ms 为HWND就绪时间，不是渲染帧率。第一轮三页BP失败因原角色JSON字典键才是名称，已修复并重测。
+- 原版本V3.2.7真实独立WPF编译+19张192DPI有效基准图：design/WpfReferenceCapture/profile-b7714d39dcfd4090a501b5435ddfde50/capture；旧AwA同尺寸实际A/B度量：design/AwAReferenceCapture/comparison-old；首轮被splash覆盖的后台截图不用作基准。最新对比正在继续。像素级尚未验收。
+- 动态外部插件为明确授权删除；原WPF更新包不能作为本迁移版安装更新。未配置迁移版独立可信更新源时只显示未发布状态，不联网。
 

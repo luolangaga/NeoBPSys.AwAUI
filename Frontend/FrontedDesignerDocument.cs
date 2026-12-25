@@ -27,7 +27,7 @@ public sealed class FrontedDesignerDocument
   Controls()[newName]=copy;
  });
  public void Add(string name,JsonObject content)=>Apply(()=>{
-  if(string.IsNullOrWhiteSpace(name)||Controls().ContainsKey(name))throw new ArgumentException("Name already exists.");Controls()[name]=content.DeepClone();
+  if(string.IsNullOrWhiteSpace(name)||Controls().ContainsKey(name))throw new ArgumentException("Name already exists.");var copy=content.DeepClone().AsObject();if(copy["BehaviorGuid"] is null)copy["BehaviorGuid"]=Guid.NewGuid().ToString();Controls()[name]=copy;
  });
  public void EnableBo3(bool enabled)=>Apply(()=>{
   var canvas=data["CanvasSettings"]!.AsObject();canvas["EnableBoModeStates"]=enabled;
@@ -39,4 +39,5 @@ public sealed class FrontedDesignerDocument
  public void Redo(){if(redo.TryPop(out var next)){undo.Push(data.ToJsonString());data=JsonNode.Parse(next)!.AsObject();}}
  public void SaveNew(string path){var json=data.ToJsonString(new JsonSerializerOptions{WriteIndented=true});using var s=new FileStream(path,FileMode.CreateNew,FileAccess.Write);using var w=new StreamWriter(s);w.Write(json);}
 }
+
 

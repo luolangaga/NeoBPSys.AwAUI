@@ -91,15 +91,6 @@ public sealed partial class SmartBpOcrTextResolver : ISmartBpOcrTextResolver
     private static partial Regex NonWordRegex();
 }
 
-internal static class SmartBpBusinessStateParser
-{
-    public static bool IsUnselected(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return true;
-        var s=value.Trim();
-        return s=="未选择"||s.Equals("unknown",StringComparison.OrdinalIgnoreCase)||s.Equals("null",StringComparison.OrdinalIgnoreCase);
-    }
-}
 internal static class SmartBpOcrBpRecognitionService
 {
     public static string ToRegionId(SmartBpRecognitionRegion region)=>region switch

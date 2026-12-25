@@ -26,9 +26,12 @@ public sealed partial class MainView
    });
    dispatcher?.Post(()=>{
     packageDir.Value=migrated.Root;PersistFrontPackage();InvalidateWebLayout();Refresh();
+    var diagnosticPath=Path.Combine(migrated.OutputDirectory,"FrontedLayouts","conversion-diagnostics.json");
+    if(File.Exists(diagnosticPath)){using var document=System.Text.Json.JsonDocument.Parse(File.ReadAllText(diagnosticPath));var entries=document.RootElement.EnumerateArray().Select(d=>new ValidationDetailsItem("提示","LEGACY_CONVERSION","","",d.ValueKind==System.Text.Json.JsonValueKind.String?d.GetString()??"":d.GetRawText())).ToArray();if(entries.Length>0)OpenValidationDetails(entries);}
     Report("旧版布局已转换并激活；原配置未修改，新配置副本在 "+migrated.ConfigPath+"。下次打开前台窗口生效。");
    });
   }catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("旧版布局迁移失败："+ex.Message));}
  }
 }
+
 

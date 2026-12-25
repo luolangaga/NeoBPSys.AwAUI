@@ -14,4 +14,5 @@
     <PackageReference Include="F23.StringSimilarity" Version="7.0.1" />
   </ItemGroup>
 <ItemGroup><EmbeddedResource Include="LegacyBlueprintTable.json" LogicalName="NeoBPSys.LegacyBlueprintTable.json" /></ItemGroup>
+<ItemGroup><EmbeddedResource Include="ProductTourCatalog.json" LogicalName="NeoBPSys.ProductTourCatalog.json" /></ItemGroup>
 </Project>

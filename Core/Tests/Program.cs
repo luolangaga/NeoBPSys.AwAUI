@@ -276,6 +276,40 @@ Run("Original v2 blueprint conversion outputs eight real v3 layouts and hashed B
         if(Environment.GetEnvironmentVariable("NEO_LEGACY_FIXTURE_EXPORT") is string export && export.Length>0){Directory.CreateDirectory(export);File.Copy(Path.Combine(fronted,"converted.bpui"),Path.Combine(export,"converted-fixture.bpui"),true);File.Copy(Path.Combine(fronted,"conversion-diagnostics.json"),Path.Combine(export,"conversion-diagnostics.json"),true);}
     } finally { Directory.Delete(root,true); }
 });
+Run("Original tutorial registry texts, first-run flow, completion and isolated sandbox",()=>{
+    var catalog=PortableTourCatalog.Load();
+    Assert.Equal(52,catalog.Packages.Length);Assert.Equal(96,catalog.Packages.Sum(p=>p.Steps.Length));Assert.Equal(29,catalog.Flow.Length);
+    Assert.Equal(3,catalog.Texts.Count);
+    foreach(var lang in new[]{"zh-CN","en-US","ja-JP"})
+    {
+        Assert.Equal(528,catalog.Texts[lang].Count);
+        foreach(var p in catalog.Packages)foreach(var step in p.Steps)
+        {
+            if(step.TitleKey.Length>0)Assert.True(catalog.Resolve(lang,step.TitleKey)!=step.TitleKey);
+            if(step.TextKey.Length>0)Assert.True(catalog.Resolve(lang,step.TextKey)!=step.TextKey);
+        }
+    }
+    Assert.True(catalog.ExpandFirstRun().Count>25);
+    string root=Path.Combine(Path.GetTempPath(),"neo-tour-fixture-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var store=new PortableTourStateStore(Path.Combine(root,"TutorialState.json"));
+        var state=store.LoadAsync().GetAwaiter().GetResult();
+        state.Progress[catalog.FlowId]=3;state.ReviewedFlows.Add(catalog.FlowId);
+        state.CompletedPackages[catalog.Packages[0].Id]=new(){Version=1,CompletionKind=PortableTourCompletionKind.Completed};
+        store.SaveAsync(state).GetAwaiter().GetResult();
+        state=store.LoadAsync().GetAwaiter().GetResult();Assert.Equal(3,state.Progress[catalog.FlowId]);Assert.True(state.ReviewedFlows.Contains(catalog.FlowId));
+        Assert.Equal(PortableTourCompletionKind.Completed,state.CompletedPackages[catalog.Packages[0].Id].CompletionKind);
+        store.ResetAsync().GetAwaiter().GetResult();Assert.Equal(0,store.LoadAsync().GetAwaiter().GetResult().CompletedPackages.Count);
+        using var live=new PortableSharedDataService(new Settings(),Path.GetTempPath());
+        var liveGuid=live.CurrentGame.Guid;live.HomeTeam.Name="Live Match";
+        using var sandbox=new PortableTutorialSandbox(Path.Combine(AppContext.BaseDirectory,"fixtures"),Path.Combine(AppContext.BaseDirectory,"GameRule.fixture.json"));
+        Assert.True(sandbox.PracticeAsync("TeamNameConfirmed").GetAwaiter().GetResult());Assert.True(sandbox.PracticeAsync("TeamJsonImported.Home").GetAwaiter().GetResult());
+        Assert.True(sandbox.PracticeAsync("GameProgressSelected.Bo1FirstHalf").GetAwaiter().GetResult());Assert.True(sandbox.PracticeAsync("GameGuidanceStarted").GetAwaiter().GetResult());
+        Assert.True(sandbox.PracticeAsync("GuidanceNextClicked").GetAwaiter().GetResult());Assert.True(sandbox.PracticeAsync("PickSurvivorSlotsCompleted").GetAwaiter().GetResult());
+        Assert.True(sandbox.PracticeAsync("ScoreChanged").GetAwaiter().GetResult());Assert.False(sandbox.PracticeAsync("DesignerV3.Opened").GetAwaiter().GetResult());
+        Assert.Equal("Live Match",live.HomeTeam.Name);Assert.Equal(liveGuid,live.CurrentGame.Guid);Assert.Equal(GameProgress.Free,live.CurrentGame.GameProgress);
+    }finally{Directory.Delete(root,true);}
+});
 Console.WriteLine($"CORE_RESULT {pass} PASS / {fail} FAIL");
 return fail == 0 ? 0 : 1;
 

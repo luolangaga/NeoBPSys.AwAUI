@@ -92,12 +92,12 @@ public sealed partial class MainView
     {
         if(ocrBusy.Value||selectedGameWindow is not {} window)return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;ocrUndo.Clear();string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
         ocrStatus.Value="正在监视选定窗口；识别结果等待核对。";
         smartBpEvidence=null;
         try{
             await Task.Run(async()=>{
-                using var engine=CreateSelectedOcrEngine(models,lang,lib);var service=new SmartBpNativeService(engine);
+                using var engine=CreateSelectedOcrEngine(models,lang,lib);var service=new SmartBpNativeService(engine,layout:layout);
                 using var wgcSource=useWgc?new WgcSelectedWindowFrameSource(window):null;
                 ISelectedFrameSource source=wgcSource is null?new ExplicitWindowFrameSource(window):wgcSource;ulong? previous=null;var tracker=new BpStableEvidenceTracker();SmartBpEvidence? cached=null;
                 while(!cancellation.IsCancellationRequested)
@@ -110,7 +110,7 @@ public sealed partial class MainView
                     if(changed){cached=await service.RecognizeBpAsync(frame,token:cancellation.Token);previous=hash;}
                     var evidence=cached!;
                     // Each capture is a new observation, even when pixel fingerprint matches a previously OCR'd frame.
-                    var operations=tracker.Observe(evidence);var gate=tracker.Gate;
+                    var operations=tracker.Observe(evidence);var gate=tracker.Gate;var frameSequence=history.Add(frame,evidence,DateTimeOffset.UtcNow);
                     Root?.Host?.Dispatcher?.Post(async()=>{
                         if(cancellation.IsCancellationRequested)return;
                         if(!ReferenceEquals(game,sourceGame)||game.GameProgress!=sourceProgress||!ReferenceEquals(game.SurTeam,surTeam)||!ReferenceEquals(game.HunTeam,hunTeam)){
@@ -118,6 +118,7 @@ public sealed partial class MainView
                         smartBpEvidence=evidence;ocrSourceGame=sourceGame;ocrSourceProgress=sourceProgress;ocrSourceSurTeam=surTeam;ocrSourceHunTeam=hunTeam;
                         ocrGateText.Value=gate.Kind+" · "+(gate.EligibleRegion is {} r?BpRegionLabel(r):"禁止自动写入");
                         foreach(var operation in operations){if(cancellation.IsCancellationRequested)break;try{await ApplyStableBpOperation(operation);}catch(Exception error){ocrAutoApply.Value=false;Report("自动BP写入停止："+error.Message);break;}}
+                        try{await RefreshHistoricalReview(frameSequence,cancellation.Token);}catch(OperationCanceledException){}catch(Exception ex){Report("历史补帧暂停："+ex.Message);}
                         if(changed||operations.Count>0){ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");Refresh();}
                     });
                     if(gate.Stop){Root?.Host?.Dispatcher?.Post(()=>{ocrStatus.Value="已进入游戏阶段，已自动停止 BP 识别。";ocrAutoApply.Value=false;});break;}
@@ -154,11 +155,11 @@ public sealed partial class MainView
     {
         if(ocrBusy.Value||string.IsNullOrWhiteSpace(ocrImagePath.Value))return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
         smartBpEvidence=null;ocrStatus.Value="正在本地识别，等待真实 OCR 结果…";
         try{
             var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib);
-                return await new SmartBpNativeService(engine).RecognizeBpAsync(new ExplicitFileFrameSource(path),token:cancellation.Token);
+                return await new SmartBpNativeService(engine,layout:layout).RecognizeBpAsync(new ExplicitFileFrameSource(path),token:cancellation.Token);
             },cancellation.Token);
             Root?.Host?.Dispatcher?.Post(()=>{if(cancellation.IsCancellationRequested)return;
                 smartBpEvidence=evidence;ocrSourceGame=sourceGame;ocrSourceProgress=sourceProgress;ocrSourceSurTeam=surTeam;ocrSourceHunTeam=hunTeam;ocrStatus.Value="识别完成。只有明确检测的候选项可由导播确认后写入。";Refresh();
@@ -205,6 +206,7 @@ public sealed partial class MainView
                 Tx(ocrGateText.Value,"subtitle"),
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };
+        nodes.Add(SmartBpRegionEditorCard());nodes.Add(SmartBpHistoryCard());
         if(smartBpEvidence is {} evidence){
             nodes.Add(Card("阶段识别",Tx(evidence.Phase,"heading"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));
             foreach(var part in evidence.Regions){

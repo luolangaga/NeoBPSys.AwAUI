@@ -1,0 +1,48 @@
+原始文件	现实现	缺失	必要适配	未测
+GameDataCellOcrCandidateSelector.cs	Ocr/GameDataCellOcrCandidateSelector.cs 原版候选算法	无	几何/namespace	原始多变体真实截图
+GameDataCellVisualAnalyzer.cs	暂无	OpenCV 形状、视觉格检测	OpenCV无WPF的静态AOT算法	赛后复杂图表
+GameDataTableOcrParser.cs	Ocr/GameDataTableOcrParser.cs 原版几何表格解析	复杂OCR误分列恢复	WPF Rect转值类型	真实赛后截图
+OcrService.cs	Ocr/NativeTesseract.cs ILocalOcr	原多模型统一供应商列表	原生C API替代托管接口	真比赛
+PaddleOcrProvider.Downloads.cs	未保留供应商	自动模型下载	独立AOT原生Paddle或替代模型	下载
+PaddleOcrProvider.Helpers.cs	未保留供应商	原辅助函数	需要选择是否内置另一原生OCR	模型
+PaddleOcrProvider.Loading.cs	未保留供应商	模型加载	同上	模型
+PaddleOcrProvider.ModelManagement.cs	内置Tesseract模型校验	Paddle模型管理	可选质量模型管理	在线模型
+PaddleOcrProvider.Recognition.cs	Ocr/NativeTesseract.cs 替代真实识别	Paddle专属识别	统一ILocalOcr	复杂OCR精度
+PaddleOcrProvider.Recovery.cs	Ocr/NativeTesseract.cs 异常关闭释放	Paddle专属恢复	原生运行库错误处理	设备模型故障
+PostGameOcrEngine.cs	Ocr/SmartBpNativeService.cs 部分保留原ROI及全图回退、实际识别	视觉格再识别	原生图像算法	真实赛后
+PostGameOcrModels.cs	Ocr/Contracts.cs 迁移关键模型	原所有引擎专属选项	值类型/静态JSON	全部格式
+RapidOcrNetProvider.cs	Ocr/NativeTesseract.cs 替代	RapidOnnx引擎	若复用需验证AOT支持、不删核心识别	精度
+SelectedOcrService.cs	Ocr/NativeTesseract.cs + UI/SmartBpPage.cs	多引擎供应商切换	静态工厂	实际设备
+SmartBpOcrModelRegistry.cs	内置运行库及模型校验	远程模型注册表	固定已校验模型分发	更新
+SmartBpParallelDownload.cs	内置无网运行	并行下载	可选包独立验证和缓存	弱网
+SmartBpSceneDefinitionBase.cs	Ocr/BpStability.cs 关键场景语义	原场景框架全部类型	静态枚举/原生页面	真实场景
+SmartBpService.cs	Ocr/SmartBpNativeService.cs + UI/SmartBpPage.cs 静态工作流	全部场景分类和引导编排	宿主原生服务	完整赛事
+TesseractOcrProvider.cs	Ocr/NativeTesseract.cs 原版同版本C API	原Tesseract包装层故意不采用	Native AOT原生调用	真实赛事
+Recognition/RapidOcrModelServices.cs	内置原生模型	原Rapid模型管理	可选模型供应商	远程模型
+Recognition/RecognitionServices.cs	Ocr/Contracts.cs, Frame.cs, SmartBpNativeService.cs	部分接口	静态服务适配	全部场景
+Recognition/SmartBpAutoRecognitionCoordinator.cs	UI/SmartBpPage.cs 持久WGC捕获/区域增量、稳定写入、历史自动补帧和可选引导同步	完整原多分支编排	宿主Guidance与历史证据	真实赛事整程
+Recognition/SmartBpAutomaticMapping.cs	Ocr/BpStability.cs 阶段到固定区域	完整Action+Indexes工作流映射	Core Guide Snapshot适配	全部赛制
+Recognition/SmartBpAutomaticParser.cs	Ocr/SmartBpNativeService.cs 及实际区域解析	原映射和分配时序	逐业务字段静态服务	玩家分配
+Recognition/SmartBpBusinessStateFormatter.cs	Ocr/SmartBpBusinessStateFormatter.cs 原业务快照及文本、UI本地导入查看/导出	原全部调试附属日志	静态JSON	真实OCR快照导出交互
+Recognition/SmartBpBusinessStateParser.cs	Ocr/SmartBpBusinessStateParser.cs 原完整校验/固定4/2/4/1槽及阶段集合、source-generated AOT JSON	导入不恢复内部置信元数据（原忽略字段）	静态JSON sourcegen	全部原格式
+Recognition/SmartBpCandidateOperationBuilder.cs	Ocr/BpStability.cs 稳定候选操作	分配、空位特殊策略	保持Pending保护/人工确认	真实赛事
+Recognition/SmartBpCatchUpTriggerEvaluator.cs	Ocr/BpHistoricalFrameReview.cs 工作流实际步骤/角色槽决策	原精确桥接回退/全序列纠正	Core Guide Snapshot	全部赛制
+Recognition/SmartBpDebugLog.cs	UI证据展示、诊断测试输出	原持久调试日志	隐私隔离/显式导出	日志
+Recognition/SmartBpDetectedOperationApplier.cs	UI/SmartBpPage.cs 调用宿主selection service	原引导事件组合	宿主回调及事务撤销	全流程
+Recognition/SmartBpHistoricalFrameReviewService.cs	Ocr/BpHistoricalFrameReview.cs 同一会话有界16帧/32MB，历史三帧稳定证据、UI真实内存预览	原按工作流代表帧二次OCR及CommittedEmpty更正（刻意保守）	静态灰度帧和宿主Guidance	真赛事
+Recognition/SmartBpLifecycleStatusDetector.cs	Ocr/SmartBpLifecycleStatusDetector.cs 原纯文本算法完整迁入	原图像辅助判断	WPF依赖移除	真实赛事
+Recognition/SmartBpOcrBpRecognitionService.cs	Ocr/SmartBpNativeService.cs 七区裁剪、角色及阶段	原多图预处理与多模型	原生OcrFrame	真赛事精度
+Recognition/SmartBpOcrContactSheetBuilder.cs	Ocr/SmartBpOcrContactSheet.cs 原版24px padding布局及像素复制；区域编辑器真实OCR拼接调试	原多色彩辅助	纯图像算法	实际赛事拼接
+Recognition/SmartBpOcrContactSheetMapper.cs	Ocr/SmartBpOcrContactSheet.cs 真实几何框定位、裁剪/还原	原边缘细节差异	原生Rect	真实赛事拼接
+Recognition/SmartBpOcrPhaseClassifier.cs	原算法 Ocr/SmartBpOcrPhaseClassifier.cs	无	原生OCR几何	场景精度
+Recognition/SmartBpOcrRegionParser.cs	原算法 Ocr/SmartBpOcrRegionParser.cs	部分原调优	核心可移植解析	复杂场景
+Recognition/SmartBpOcrSnapshotDeltaRecognitionService.cs	SmartBpNativeService.cs 七区独立SHA256 OCR缓存	原预处理变体增量识别	逐区域缓存	实际游戏性能
+Recognition/SmartBpPostBpStatusDetector.cs	Ocr/SmartBpLifecycleStatusDetector.cs 原纯文本模糊/关键词/辅助证据检测完整	真实图像辅助识别，与OCR置信联动阈值不同	纯文本检测	错误阶段
+Recognition/SmartBpProgressServices.cs	UI状态与停止	原进度事件契约	宿主UI Dispatcher	持续监视
+Recognition/SmartBpRecognitionDebugMode.cs	UI/SmartBpRegionEditor.cs 实际本地图预览拖动、精确百分比、七区配置、拼接真实OCR调试；历史帧查看	原所有debug选项	显式文件源	UI实测
+Recognition/SmartBpRecognitionSettingsService.cs	UI/SmartBpRegionEditor.cs + Ocr/SmartBpRegionProfileCodec.cs 原版兼容配置导入/另存/恢复，持续和单帧识别应用	原全部程序级设置持久化	静态JSON	UI实测
+Recognition/SmartBpReconciliationService.cs	UI/SmartBpHistoryPage.cs 当前/前序Pending补帧与可选引导同步、人工回看撤销	原全量强制同步/回退语义	宿主Guidance与事务	全部赛制
+Recognition/SmartBpRegionSnapshotServices.cs	SmartBpNativeService.cs 七区独立SHA256缓存及原始证据	原独立缓存快照出口	OcrFrame	快速切阶段
+Recognition/SmartBpSceneGateService.cs	Ocr/BpStability.cs 关键场景规则	部分原Guidance联动	纯文本及Core snapshot	真赛事
+Recognition/TesseractDataAssetManager.cs	Ocr/Runtime 内置模型、NativeTesseract文件验证	在线自动下载	固定官方模型及显式本地路径	换模型
+

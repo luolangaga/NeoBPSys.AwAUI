@@ -28,6 +28,26 @@ public static class FrontedPackageExport
   }
   if(builtinBehaviorPath is not null&&File.Exists(builtinBehaviorPath))zip.CreateEntryFromFile(builtinBehaviorPath,"FrontedBehaviors/"+window+".behaviors.json",CompressionLevel.Optimal);
  }
+
+ public static void SaveAllNew(string archivePath,FrontedPackage package,Func<string,FrontedLayout> getLayout,Func<string,string?> getBehavior)
+ {
+  using var file=new FileStream(archivePath,FileMode.CreateNew,FileAccess.Write);
+  using var zip=new ZipArchive(file,ZipArchiveMode.Create);
+  void Put(string path,string text){using var writer=new StreamWriter(zip.CreateEntry(path,CompressionLevel.Optimal).Open());writer.Write(text);}
+  Put("manifest.json",package.Manifest.GetRawText());
+  var reserved=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"manifest.json"};
+  foreach(var window in package.Windows)
+  {
+   reserved.Add(window.Path);Put(window.Path,getLayout(window.Window).Raw.GetRawText());
+   var rel="FrontedBehaviors/"+window.Window+".behaviors.json";var path=getBehavior(window.Window);
+   if(path!=null&&File.Exists(path)){reserved.Add(rel);zip.CreateEntryFromFile(path,rel,CompressionLevel.Optimal);}
+  }
+  var options=new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint};
+  foreach(var path in Directory.EnumerateFiles(package.Root,"*",options)){
+   var rel=Path.GetRelativePath(package.Root,path).Replace('\\','/');
+   if(reserved.Contains(rel))continue;
+   if(rel.StartsWith("FrontedLayouts/",StringComparison.Ordinal)||rel.StartsWith("FrontedBehaviors/",StringComparison.Ordinal)||rel.StartsWith("resources/",StringComparison.Ordinal)||rel.StartsWith("preview/",StringComparison.Ordinal))zip.CreateEntryFromFile(path,rel,CompressionLevel.Optimal);
+  }
+ }
+
 }
-
-

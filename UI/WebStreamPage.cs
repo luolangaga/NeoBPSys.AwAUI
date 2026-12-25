@@ -89,12 +89,8 @@ public sealed partial class MainView
                 var keys=WindowTypes.Select(w=>w.Key).Concat(package?.Windows.Select(w=>w.Window)??Array.Empty<string>()).Distinct(StringComparer.Ordinal);
                 foreach(var key in keys)
                 {
-                                        if(package is not null&&!package.Windows.Any(w=>w.Window.Equals(key,StringComparison.Ordinal)))
-                    {
-                        specs.Add(new(key,WindowTypes.FirstOrDefault(w=>w.Key==key).Title??key,null));
-                        continue;
-                    }
-                    var layout=LoadEditedLayout(key,package);
+                                        var effectivePackage=EffectivePackageForKey(key,package);
+                    var layout=LoadEditedLayout(key,effectivePackage);
                     webLayouts.Add((key,layout));
                     var raw=JsonNode.Parse(layout.Raw.GetRawText())!.AsObject();
                     // Explicit BO3 projection makes the browser match the native effective layout.
@@ -105,7 +101,7 @@ public sealed partial class MainView
                         raw["CanvasSettings"]!["EnableBoModeStates"]=false;
                     }
                     JsonObject? behavior=null;
-                    var behaviorFile=EditedBehaviorPath(key,package);
+                    var behaviorFile=EditedBehaviorPath(key,effectivePackage);
                     if(key.IndexOfAny(Path.GetInvalidFileNameChars())<0&&File.Exists(behaviorFile))behavior=JsonNode.Parse(File.ReadAllText(behaviorFile)) as JsonObject;
                     if(behavior is not null)webBehaviors.Add(behavior);
                     specs.Add(new(key,layout.DisplayName(locale.Value.Replace('-','_')),raw,behavior));
@@ -283,4 +279,5 @@ public sealed partial class MainView
         }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
     }
 }
+
 

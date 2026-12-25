@@ -38,6 +38,7 @@ public sealed partial class FrontedCanvas : Component
  public double InitialHeight{get;set;}
  public Action<string>? UnsupportedControl {get;set;}
  public Action<string>? OnError {get;set;}
+ public Action<string>? FontRegistered {get;set;}
  public bool TrackWindowSize {get;set;}=true;
  readonly State<int> revision=new(0);
  readonly State<double> width=new(0),height=new(0);
@@ -77,9 +78,9 @@ public sealed partial class FrontedCanvas : Component
   if(Root?.TextEngine?.Fonts is not {} fonts)return;
   // Resource root is the app's original Resources directory; local assets stay in the reference tree.
   var fontDir=Path.Combine(Path.GetDirectoryName(Resources.ResourceRoot)??Resources.ResourceRoot,"Assets","Fonts");
-  if(!Directory.Exists(fontDir))return;
-  foreach(var f in Directory.EnumerateFiles(fontDir,"*.ttf").Take(64))
-  try{fonts.Register(FontSource.FromFile(f));}catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException){OnError?.Invoke("Font: "+Path.GetFileName(f));}
+  var fontDirs=new List<string>{fontDir};if(Resources.PackageRoot is {} packageRoot)fontDirs.Add(Path.Combine(packageRoot,"resources","fonts"));
+  foreach(var f in fontDirs.Where(Directory.Exists).SelectMany(d=>Directory.EnumerateFiles(d)).Where(p=>new[]{".ttf",".otf",".ttc"}.Contains(Path.GetExtension(p),StringComparer.OrdinalIgnoreCase)).Take(128))
+  try{fonts.Register(FontSource.FromFile(f));FontRegistered?.Invoke(f);}catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException){OnError?.Invoke("Font: "+Path.GetFileName(f));}
  }
  protected override Node Build()
  {
@@ -157,8 +158,9 @@ public sealed partial class FrontedCanvas : Component
    case "Text":
    case "LocalizedText":
    case "MapNameText":
+    return RenderText(c.Name,r,c.Type=="MapNameText"?Bindings.GetMapNameText(r):FrontedText.Resolve(r,Bindings),placement,v);
    case "GameProgressText":
-    return RenderText(c.Name,r,c.Type switch{"GameProgressText"=>Bindings.GetGameProgressText(r),"MapNameText"=>Bindings.GetMapNameText(r),_=>FrontedText.Resolve(r,Bindings)},placement,v);
+    return RenderProgressText(c.Name,r,Bindings.GetGameProgressText(r),placement,v);
    case "Image":
    case "BorderedImage":
     return RenderImage(c,placement,v);
@@ -262,8 +264,8 @@ public sealed partial class FrontedCanvas : Component
  }
  Node MapText(string key,string text,JsonElement r,string prefix,string placement,FrontedViewport v)
  {
-  double font=r.Num(prefix+"FontSize",16);if(font<=0)font=16;font*=Math.Min(v.ScaleX,v.ScaleY);
-  return new Div{Key=key,Style=placement+"display:flex;align-items:center;justify-content:center;",Children=[new Text(text){Style=F($"font-size:{font}px;font-family:{SafeFont(r.Str(prefix+"FontFamily"))};color:{ResolveColor(r,prefix+"Color")};text-align:center;")}]};
+  double font=r.Num(prefix+"FontSize",0);if(font<=0)font=prefix=="MapName"?14:prefix=="CampName"?20:16;font*=Math.Min(v.ScaleX,v.ScaleY);
+  return new Div{Key=key,Style=placement+"display:flex;align-items:center;justify-content:center;"+(prefix=="MapName"?"background-color:#000;border-radius:4px;":""),Children=[new Text(text){Style=F($"font-size:{font}px;font-family:{SafeFont(r.Str(prefix+"FontFamily")??(prefix=="MapName"?"HYDiWRGJ":"Arial"))};color:{ResolveColor(r,prefix+"Color")};text-align:center;")}]};
  }
  Node RenderScoreRow(FrontedControl c,string placement,FrontedViewport v)
  {
@@ -307,10 +309,25 @@ public sealed partial class FrontedCanvas : Component
    Width=(float)((c.Width??0)*v.ScaleX),Height=(float)((c.Height??0)*v.ScaleY),Style=placement+"object-fit:fill;"+F($"border-radius:{raw.Num("RadiusX")*v.ScaleX}px;")};
  }
 
+
+ Node RenderProgressText(string key,JsonElement r,string text,string placement,FrontedViewport v)
+ {
+  int mode=(int)r.Num("DisplayMode",0);if(mode!=6&&mode!=9&&mode!=2&&mode!=3&&mode!=4&&mode!=5&&mode!=10)return RenderText(key,r,text,placement,v);
+  // Original RibbonGameOnly: display Game group without half text; default CJK upright.
+  if(mode==6||mode==3){
+   foreach(string suffix in new[]{"第一半场","第二半场","上半场","下半场","FIRST HALF","SECOND HALF","First Half","Second Half"})text=text.Replace(suffix,"",StringComparison.OrdinalIgnoreCase);
+   text=text.Trim();
+  }
+  double font=Math.Max(1,r.Num("FontSize",16))*Math.Min(v.ScaleX,v.ScaleY);
+  string color=ResolveColor(r,"Color","ColorBindingPath","#fff"),weight=r.Str("FontWeight") is "Bold"?"700":r.Str("FontWeight") is "SemiBold"?"600":"400";
+  bool cjk=text.Any(c=>c>='\u2e80'&&c<='\uffef');
+  var style=F($"font-family:{SafeFont(r.Str("FontFamily"))};font-size:{font}px;font-weight:{weight};color:{color};text-align:center;line-height:{font*1.25}px;");
+  Node[] children=cjk||r.Num("LatinVerticalMode")==1?text.EnumerateRunes().Select(ch=>(Node)new Text(ch.ToString()){Style=style}).ToArray():
+   [new Text(text){Style=style+F($"transform:rotate({(r.Num("VerticalDirection")==2?90:-90)}deg);white-space:nowrap;")}];
+  return new Div{Key=key,Style=placement+"display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;"+F($"gap:{r.Num("VerticalTextSpacing")*v.ScaleY}px;"),Children=[..children]};
+ }
+
 }
-
-
-
 
 
 

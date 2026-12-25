@@ -20,17 +20,18 @@ public sealed partial class MainView
   try{
    var doc=new FrontedBehaviorDocument(EditedBehaviorPath(key,package),key);
    var window=new Window(new WindowOptions{Title="前台行为图 — "+key,Size=new Size(1180,720),Resizable=true});
-   window.Content=new BehaviorEditor(doc,key,path=>{
+   window.Content=new BehaviorEditor(doc,LoadEditedLayout(key,package),key,path=>{
     var index=OverrideIndex(OverrideScope(key+".behaviors",package?.PackageId));Directory.CreateDirectory(Path.GetDirectoryName(index)!);File.WriteAllText(index,path);
     InvalidateWebLayout();Report("已保存行为图；重新打开前台窗口应用。");
    });window.Show();
   }catch(Exception ex){Report("行为图打开失败："+ex.Message);}
  }
- sealed class BehaviorEditor(FrontedBehaviorDocument doc,string key,Action<string> saved):Component
+ sealed class BehaviorEditor(FrontedBehaviorDocument doc,FrontedLayout layout,string key,Action<string> saved):Component
  {
   readonly State<int> revision=new(0);readonly State<int> setIndex=new(0),behaviorIndex=new(0),nodeIndex=new(0);
   readonly State<string> graphName=new("Graph"),status=new("");
   string propertyName="",propertyValue="",nodeX="0",nodeY="0";
+  string controlName="",newBehaviorName="新行为",newKind="OneShot",newEvent="Guidance.StepChanged",newNodeType="action.animateProperty",sourceNode="",sourcePort="Out",targetPort="In",triggerName="Trigger",triggerJson="{}";
   string file=Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".behaviors.json");
   protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#24292f;"};
@@ -50,6 +51,11 @@ public sealed partial class MainView
    var graph=behavior?[graphName.Value];var nodes=graph?["Nodes"] as JsonArray;var edges=graph?["Connections"] as JsonArray;var node=At(nodes,nodeIndex.Value);
    var choices=new List<Node>{Label("控件行为")};
    if(sets!=null)for(int i=0;i<sets.Count;i++){int index=i;var s=sets[i];choices.Add(Button(s?["DisplayName"]?.ToString()??s?["BehaviorGuid"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{setIndex.Value=index;behaviorIndex.Value=0;nodeIndex.Value=0;}),index==setIndex.Value));}
+   choices.Add(Field("控件名称",controlName,s=>controlName=s));
+   choices.Add(Field("行为名称",newBehaviorName,s=>newBehaviorName=s));
+   choices.Add(Field("OneShot / Loop / Transition",newKind,s=>newKind=s));
+   choices.Add(Field("事件类型",newEvent,s=>newEvent=s));
+   choices.Add(Button("新增控件行为",()=>Attempt(()=>{var control=layout.Controls.FirstOrDefault(c=>c.Name==controlName)??throw new InvalidDataException("控件不存在");doc.AddBehavior(control.Raw.Str("BehaviorGuid")??"",control.Name,newBehaviorName,newKind,newEvent);})));
    var items=new List<Node>{Label("行为与触发器")};
    if(behaviors!=null)for(int i=0;i<behaviors.Count;i++){int index=i;var b=behaviors[i];items.Add(Button(b?["Name"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{behaviorIndex.Value=index;nodeIndex.Value=0;}),index==behaviorIndex.Value));}
    if(behavior!=null){
@@ -57,11 +63,23 @@ public sealed partial class MainView
     items.Add(Button(enabled?"已启用 · 点击停用":"已停用 · 点击启用",()=>Attempt(()=>doc.SetEnabled(setIndex.Value,behaviorIndex.Value,!enabled))));
     foreach(var name in new[]{"Trigger","StartTrigger","StopTriggers","TransitionTrigger"})if(behavior[name]!=null)items.Add(Label(name+": "+behavior[name]!.ToJsonString()));
    }
+   items.Add(Field("Trigger / StartTrigger / StopTriggers / TransitionTrigger",triggerName,s=>triggerName=s));
+   items.Add(Field("触发器 JSON",triggerJson,s=>triggerJson=s));
+   items.Add(Button("编辑触发器",()=>Attempt(()=>doc.SetTrigger(setIndex.Value,behaviorIndex.Value,triggerName,JsonNode.Parse(triggerJson)))));
    var graphButtons=new[]{"Graph","StartGraph","LoopGraph","StopGraph","ExitGraph","EnterGraph"}.Where(n=>behavior?[n]!=null).Select(n=>Button(n,()=>Reactive.Batch(()=>{graphName.Value=n;nodeIndex.Value=0;}),n==graphName.Value)).ToArray();
    var nodeChoices=new List<Node>{Label("运行节点 — "+(nodes?.Count??0)+"；连接 "+(edges?.Count??0))};
    if(nodes!=null)for(int i=0;i<nodes.Count;i++){int index=i;var n=nodes[i]!;
     nodeChoices.Add(Button(n["NodeType"]?.ToString()??index.ToString(),()=>SelectNode(index,n),index==nodeIndex.Value));
    }
+   nodeChoices.Add(Field("节点类型",newNodeType,s=>newNodeType=s));
+   nodeChoices.Add(Button("新增节点",()=>Attempt(()=>doc.AddNode(setIndex.Value,behaviorIndex.Value,graphName.Value,newNodeType,600,400))));
+   nodeChoices.Add(Button("移除所选节点",()=>Attempt(()=>doc.RemoveNode(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value))));
+   nodeChoices.Add(Button("将所选节点设为连线起点",()=>{sourceNode=node?["NodeId"]?.ToString()??"";revision.Value++;}));
+   nodeChoices.Add(Label("起点 "+sourceNode));
+   nodeChoices.Add(Field("起点端口 (Out / True / False / Branch2…)",sourcePort,s=>sourcePort=s));
+   nodeChoices.Add(Field("目标端口 (In)",targetPort,s=>targetPort=s));
+   nodeChoices.Add(Button("连接到所选节点",()=>Attempt(()=>doc.Connect(setIndex.Value,behaviorIndex.Value,graphName.Value,sourceNode,sourcePort,node?["NodeId"]?.ToString()??"",targetPort))));
+   if(edges!=null)for(int i=0;i<edges.Count;i++){int index=i;var edge=edges[i];nodeChoices.Add(Button("断开 "+edge?["SourcePort"]+"→"+edge?["TargetPort"]+" #"+i,()=>Attempt(()=>doc.Disconnect(setIndex.Value,behaviorIndex.Value,graphName.Value,index))));}
    var edit=new List<Node>{Label("节点属性"),Label(node?["NodeType"]?.ToString()??"未选择节点")};
    if(node?["Properties"] is JsonObject props)foreach(var prop in props){
     string k=prop.Key,value=prop.Value?.ToJsonString()??"null";edit.Add(Button(k+" = "+value,()=>{propertyName=k;propertyValue=value;revision.Value++;}));
@@ -78,6 +96,7 @@ public sealed partial class MainView
   }
  }
 }
+
 
 
 
