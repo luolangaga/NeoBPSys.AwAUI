@@ -29,6 +29,19 @@ protected override string? GlobalStyleSheet => """
 .app-dark .nav-item:hover{background-color:#ffffff0d}
 .app-dark .nav-item-active{background-color:#ffffff13}
 .content{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow-y:auto;padding:12px 18px 18px 6px;gap:10px}
+.front-content{padding:0;overflow:hidden;gap:0}
+.front-tab-host{display:flex;flex-direction:column;flex:1;min-height:0;padding-top:77px}
+.front-tab-host .fl-nav-top{height:44px;min-height:44px;padding:2px 8px 4px;gap:4px;overflow:hidden;border-bottom:1px solid #ffffff10}
+.front-tab-host .fl-nav-top .fl-nav-row{height:39px;min-height:39px;padding:0 16px;gap:8px;border-radius:6px}
+.front-tab-host .fl-nav-top .fl-nav-row.fl-active{background:#0000000a}
+.app-dark .front-tab-host .fl-nav-top .fl-nav-row.fl-active{background:#2b2b2b}
+.front-tab-host .fl-nav-underline{left:18px;right:18px}
+.front-tab-panel{min-height:0;flex:1;display:flex;flex-direction:column;overflow-y:auto}
+.front-all{border-radius:8px}
+.front-group-title{font-size:16px;font-weight:600}
+.front-window-kind{font-size:14px;color:#646464}
+.app-dark .front-window-kind{color:#c5c5c5}
+.front-win-card>.title{white-space:nowrap;font-size:18px;font-weight:600}
 .page-in{animation:page-in 180ms cubic-bezier(.1,.9,.2,1)}
 @keyframes page-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0px)}}
 .btn{min-height:32px;display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;padding:5px 11px;border-radius:4px;border:1px solid #d0d0d0;background-color:#fefefe;color:#222;transition:background-color 100ms ease}

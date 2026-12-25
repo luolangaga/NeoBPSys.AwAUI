@@ -44,7 +44,7 @@ public sealed partial class MainView
         protected override Node Build()
         {
             _=owner.revision.Value;_ =owner.locale.Value;_ =owner.dark.Value;
-            var body=Box(id=="home"?"content home-content":"content "+(id=="map"?"map-content":id=="settings"?"settings-content":""),
+            var body=Box(id=="home"?"content home-content":"content "+(id=="map"?"map-content":id=="settings"?"settings-content":id=="front"?"front-content":""),
                 owner.PageContent(id));
             body.Id="Backend+"+id;
             return body;

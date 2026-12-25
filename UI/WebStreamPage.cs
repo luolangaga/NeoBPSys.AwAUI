@@ -94,7 +94,7 @@ public sealed partial class MainView
         Interlocked.Exchange(ref webClientCount,0);
         webUiRevision.Value++;
     }
-    void InvalidateWebLayout(){webMode="";OnWebFrontChanged();}
+    void InvalidateWebLayout(){cachedActiveWindows=null;webMode="";OnWebFrontChanged();}
     void OnWebFrontChanged()
     {
         if(webStream?.IsRunning!=true||webQueued)return;
