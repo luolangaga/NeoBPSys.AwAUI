@@ -83,6 +83,42 @@ public sealed class SmartBpNativeService
         string fingerprint=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(local.Gray));
         if(regionCache.TryGetValue(region,out var cached)&&cached.W==local.Width&&cached.H==local.Height&&cached.Hash==fingerprint){text[region]=cached.Evidence;RegionCacheHits++;continue;}
         var result=await _engine.RecognizeAsync(local,11,false,token).ConfigureAwait(false);
+        if(_engine is NativeTesseractOcr&&region is (SmartBpRecognitionRegion.LeftBottom or SmartBpRecognitionRegion.RightBottom))
+        {
+            int maxLabels=region==SmartBpRecognitionRegion.LeftBottom?4:1;
+            var labels=BpFlatLabelSegments.FindRows(local,3,maxLabels,out bool invertRows);
+            if(labels.Count>0)
+            {
+                var selected=new List<OcrTextLine>();
+                var camp=region==SmartBpRecognitionRegion.LeftBottom?Camp.Sur:Camp.Hun;
+                foreach(var item in labels)
+                {
+                    var crop=local.Crop(item.Area);if(invertRows)crop=crop.Invert();
+                    var variants=new List<OcrTextLine>();
+                    async Task ReadVariant(OcrFrame input,int scale,int psm)
+                    {
+                        var r=await _engine.RecognizeAsync(input,psm,false,token).ConfigureAwait(false);
+                        if(r.Lines.Count!=1)return;
+                        var l=r.Lines[0];int w=Math.Max(1,l.BoundingBox.Width/scale),h=Math.Max(1,l.BoundingBox.Height/scale);
+                        variants.Add(l with{BoundingBox=new(item.Area.X+l.BoundingBox.X/scale,item.Area.Y+l.BoundingBox.Y/scale,w,h),
+                           CenterX=item.Area.X+l.CenterX/scale,CenterY=item.Area.Y+l.CenterY/scale});
+                    }
+                    await ReadVariant(crop,1,7);
+                    bool Exact(OcrTextLine l)=>_resolver.ResolveCharacterFromLine(l.Text,camp,-1,l.Provider).IsAutoApplySafe||SmartBpBusinessStateParser.IsUnselected(l.Text);
+                    bool Strong()=>variants.Any(l=>l.Confidence>=.90&&(item.Row!=0||Exact(l)));
+                    if(!Strong())await ReadVariant(crop.ScaleNearest(2),2,7);
+                    if(!Strong())await ReadVariant(crop.Threshold(150).ScaleNearest(2),2,13);
+                    var ordered=variants.OrderByDescending(l=>item.Row==0&&Exact(l)).ThenByDescending(l=>l.Confidence).ToArray();
+                    if(ordered.Length==0)continue;
+                    var best=ordered[0];
+                    // Competing actual canonical labels in the same physical segment are ambiguous.
+                    if(item.Row==0&&Exact(best)&&ordered.Skip(1).Any(l=>Exact(l)&&SmartBpOcrTextResolver.NormalizeForMatch(l.Text)!=SmartBpOcrTextResolver.NormalizeForMatch(best.Text)&&Math.Abs(best.Confidence-l.Confidence)<.08))continue;
+                    selected.Add(best);
+                }
+                if(selected.Count>0){result=new(selected,string.Join("\n",selected.Select(l=>l.Text)),result.Provider);regionCache[region]=(local.Width,local.Height,fingerprint,result);text[region]=result;continue;}
+            }
+        }
+
         // Ban labels often appear in one merged OCR line; independently recognize each fixed visual column.
         int count=region==SmartBpRecognitionRegion.RightTop?4:region==SmartBpRecognitionRegion.LeftTop?2:0;
         if(count>0)
@@ -109,9 +145,10 @@ public sealed class SmartBpNativeService
                  }
                  int start=complete.Count;
                  await AddVariant(crop,1,7);
-                 bool Strong()=>complete.Skip(start).Any(l=>l.Confidence>=.80&&_resolver.ResolveCharacterFromLine(l.Text,camp,-1,l.Provider).IsAutoApplySafe);
+                 bool Strong()=>complete.Skip(start).Any(l=>l.Confidence>=.90&&_resolver.ResolveCharacterFromLine(l.Text,camp,-1,l.Provider).IsAutoApplySafe);
                  if(!Strong())await AddVariant(crop.ScaleNearest(2),2,7);
                  if(!Strong())await AddVariant(crop.Threshold(150).ScaleNearest(2),2,13);
+                 if(!Strong())await AddVariant(crop.ScaleNearest(3),3,8);
               }
               if(complete.Count>0){
                   result=new(complete,string.Join("\n",complete.Select(x=>x.Text)),result.Provider);

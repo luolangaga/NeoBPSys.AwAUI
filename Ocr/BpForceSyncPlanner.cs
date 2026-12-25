@@ -56,7 +56,7 @@ public static class BpForceSyncPlanner
     {
        var messages=new List<string>();var operations=new List<BpSyncOperation>();var slots=host.Slots.ToDictionary(s=>(s.Region,s.Index));var target=ObservedTarget(host,evidence);
        var gate=BpStableEvidenceTracker.Classify(evidence);
-       if(gate.Kind is BpGateKind.Rules or BpGateKind.Lobby or BpGateKind.Transition or BpGateKind.PostBp)
+       if(gate.Kind is BpGateKind.Unknown or BpGateKind.TalentLocked or BpGateKind.Rules or BpGateKind.Lobby or BpGateKind.Transition or BpGateKind.PostBp)
            return new(host,evidence.Phase,sequence,[],null,["Scene explicitly outside character BP; force sync held."]);
        foreach(var r in Order){
           var desired=new Dictionary<int,(string? Name,SmartBpRecognizedPlayerCharacterSlot Evidence)>();

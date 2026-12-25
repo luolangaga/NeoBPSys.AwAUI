@@ -111,7 +111,7 @@ public sealed partial class MainView
             await Task.Run(async()=>{
                 using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);var service=new SmartBpNativeService(engine,layout:layout);
                 using var wgcSource=useWgc?new WgcSelectedWindowFrameSource(window):null;
-                ISelectedFrameSource source=wgcSource is null?new ExplicitWindowFrameSource(window):wgcSource;ulong? previous=null;var tracker=new BpStableEvidenceTracker();SmartBpEvidence? cached=null;
+                ISelectedFrameSource source=wgcSource is null?new ExplicitWindowFrameSource(window):wgcSource;ulong? previous=null;var automaticSession=new BpAutomaticObservationSession();SmartBpEvidence? cached=null;
                 while(!cancellation.IsCancellationRequested)
                 {
                     OcrFrame frame;
@@ -122,7 +122,7 @@ public sealed partial class MainView
                     if(changed){cached=await service.RecognizeBpAsync(frame,token:cancellation.Token);previous=hash;}
                     var evidence=cached!;
                     // Each capture is a new observation, even when pixel fingerprint matches a previously OCR'd frame.
-                    var operations=tracker.Observe(evidence);var gate=tracker.Gate;var frameSequence=history.Add(frame,evidence,DateTimeOffset.UtcNow);
+                    var gate=BpStableEvidenceTracker.Classify(evidence);var frameSequence=history.Add(frame,evidence,DateTimeOffset.UtcNow);
                     await ForceOnOwnerAsync(async()=>{
                         if(cancellation.IsCancellationRequested||!ReferenceEquals(bpCancellation,cancellation))return false;
                         UpdateCaptureFrame(frame);
@@ -130,9 +130,9 @@ public sealed partial class MainView
                             ocrAutoApply.Value=false;cancellation.Cancel();ocrStatus.Value="对局或队伍已变更，持续识别已停止。";return false;}
                         smartBpEvidence=evidence;ocrSourceGame=sourceGame;ocrSourceProgress=sourceProgress;ocrSourceSurTeam=surTeam;ocrSourceHunTeam=hunTeam;
                         ocrGateText.Value=gate.Kind+" · "+(gate.EligibleRegion is {} r?BpRegionLabel(r):"禁止自动写入");
-                        foreach(var operation in operations){if(cancellation.IsCancellationRequested)break;try{await ApplyStableBpOperation(operation);}catch(Exception error){ocrAutoApply.Value=false;Report("自动BP写入停止："+error.Message);break;}}
+                        int operationCount=await ProcessStableObservationAsync(automaticSession,evidence,frameSequence,cancellation.Token);
                         try{await RefreshHistoricalReview(frameSequence,cancellation.Token);}catch(OperationCanceledException){}catch(Exception ex){Report("历史补帧暂停："+ex.Message);}
-                        if(changed||operations.Count>0)ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");
+                        if(changed||operationCount>0)ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");
                         smartBpHistoryRevision.Value++;return true;
                     }).WaitAsync(cancellation.Token);
                     if(gate.Stop){Root?.Host?.Dispatcher?.Post(()=>{ocrStatus.Value="已进入游戏阶段，已自动停止 BP 识别。";ocrAutoApply.Value=false;});break;}
@@ -219,7 +219,7 @@ public sealed partial class MainView
             Card("持续监视选定的游戏窗口",Tx(selectedWindowName.Value,"subtitle"),
                 SmartBpCaptureControls(),
                 Row(Btn(ocrUseWgc.Value?"捕获：Windows Graphics Capture":"捕获：PrintWindow",()=>{if(!ocrBusy.Value)ocrUseWgc.Value=!ocrUseWgc.Value;})),
-                Row(Btn(ocrAutoApply.Value?"自动填充：已启用":"启用稳定自动填充",()=>{if(ocrAutoApply.Value){ocrAutoApply.Value=false;return;}Confirm("启用自动 BP","只在明确识别的阶段、连续三帧均可信时填入待提交空槽。不会清除或覆盖已提交结果，不会切局。",()=>ocrAutoApply.Value=true);}),Btn("撤销最后一项自动填充",UndoLastOcr)),
+                Row(TourTarget(Btn(ocrAutoApply.Value?"自动填充：已启用":"启用稳定自动填充",()=>{if(ocrAutoApply.Value){ocrAutoApply.Value=false;return;}Confirm("启用自动 BP","只在明确识别的阶段、连续三帧均可信时填入待提交空槽。不会清除或覆盖已提交结果，不会切局。",()=>ocrAutoApply.Value=true);}),"SmartBpAutoApplyToggle"),Btn("撤销最后一项自动填充",UndoLastOcr)),
                 Tx(ocrGateText.Value,"subtitle"),
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };

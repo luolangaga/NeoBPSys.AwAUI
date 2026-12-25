@@ -36,7 +36,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         {
             SmartBpRecognitionRegion.RightTop => ParseBanRegion(lines, Camp.Sur, "banned_sur", 4, diagnostics, regionWidth),
             SmartBpRecognitionRegion.LeftTop => ParseBanRegion(lines, Camp.Hun, "banned_hun", 2, diagnostics, regionWidth),
-            SmartBpRecognitionRegion.LeftBottom => ParseSurvivorPickRegion(lines, diagnostics, parseContext),
+            SmartBpRecognitionRegion.LeftBottom => ParseSurvivorPickRegion(lines, diagnostics, parseContext, regionWidth),
             SmartBpRecognitionRegion.RightBottom => ParseHunterPickRegion(lines, diagnostics),
             _ => new SmartBpFocusedBusinessExtractionResult()
         };
@@ -71,18 +71,14 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         {
             var ordered = group
                 .OrderByDescending(item => item.Character.IsAutoApplySafe)
-                .ThenByDescending(item => item.Character.ResolvedCharacterName is not null
-                    ? item.Character.Confidence
-                    : item.Line.Confidence)
+                .ThenByDescending(item => item.Character.ResolvedCharacterName is not null ? Math.Min(item.Character.Confidence,item.Line.Confidence) : item.Line.Confidence)
                 .ToArray();
             var best = ordered[0];
-            var bestScore = best.Character.ResolvedCharacterName is not null ? best.Character.Confidence : best.Line.Confidence;
+            var bestScore = best.Character.ResolvedCharacterName is not null ? Math.Min(best.Character.Confidence,best.Line.Confidence) : best.Line.Confidence;
             var conflicting = ordered.Skip(1).Any(item =>
                 !string.Equals(item.Character.ResolvedCharacterName, best.Character.ResolvedCharacterName, StringComparison.Ordinal) ||
                 item.IsExplicitEmpty != best.IsExplicitEmpty);
-            var secondScore = ordered.Skip(1).Select(item => item.Character.ResolvedCharacterName is not null
-                    ? item.Character.Confidence
-                    : item.Line.Confidence)
+            var secondScore = ordered.Skip(1).Select(item => item.Character.ResolvedCharacterName is not null ? Math.Min(item.Character.Confidence,item.Line.Confidence) : item.Line.Confidence)
                 .DefaultIfEmpty(0)
                 .Max();
             if (conflicting && (!best.Character.IsAutoApplySafe || bestScore - secondScore < .08))
@@ -133,7 +129,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
     private SmartBpFocusedBusinessExtractionResult ParseSurvivorPickRegion(
         IReadOnlyList<OcrTextLine> lines,
         ICollection<string> diagnostics,
-        SmartBpOcrFieldParseContext? parseContext = null)
+        SmartBpOcrFieldParseContext? parseContext = null,double regionWidth=0)
     {
         var slots = DefaultPlayerSlots(4);
         var layoutLines = lines
@@ -155,7 +151,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         }
 
         // 结构化行分类：噪声 / character / player-id / talent。
-        var (xMin, xMax) = ResolveXRange(layoutLines);
+        var (xMin, xMax) = regionWidth>0?(regionWidth*.16,regionWidth*.81):ResolveXRange(layoutLines);
         var scoredRows = rows.Select((row, index) => ScoreRow(row, index, xMin, xMax)).ToArray();
         AddRowClassificationDiagnostics(scoredRows, diagnostics);
 
@@ -169,27 +165,51 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         diagnostics.Add($"picked_sur selected character row={characterRowScored.PhysicalIndex}; player-id row={playerRowScored?.PhysicalIndex ?? -1}");
 
         // 分配 character slots。
-        var characterCenters = GetPickedSurCharacterCenters(characterRowScored);
+        // Use fixed profile slot centers from the original 16:9 survivor region. A partial OCR
+        // row must not infer its own x-range and move a visible third label into slot zero.
+        // The normalized offsets remain valid for the profile's full relative crop.
+        double[]? profileCenters=regionWidth>0?[regionWidth*.16,regionWidth*.377,regionWidth*.594,regionWidth*.81]:null;
+        var characterCenters = profileCenters ?? GetPickedSurCharacterCenters(characterRowScored);
         var slotCenters = characterCenters ?? BuildSlotCentersFromXRange(xMin, xMax, slots.Count);
         var characterItems = characterRowScored.Lines.OrderBy(line => line.CenterX).ToArray();
-        var assignedCharacterSlots = new HashSet<int>();
-        foreach (var item in characterItems)
+        if(profileCenters!=null)
         {
-            if (assignedCharacterSlots.Count >= slots.Count)
-                break;
-            var slotIndex = characterCenters != null
-                ? FindNearestSlot(item.CenterX, slotCenters)
-                : ResolveSurvivorSlotIndex(item.CenterX, xMin, xMax, slots.Count);
-            if (assignedCharacterSlots.Contains(slotIndex))
-                slotIndex = Enumerable.Range(0, slots.Count)
-                    .Where(index => !assignedCharacterSlots.Contains(index))
-                    .OrderBy(index => Math.Abs(item.CenterX - slotCenters[index]))
-                    .First();
-            ApplyPickedSurCharacterSlot(slots[slotIndex], item, diagnostics);
-            assignedCharacterSlots.Add(slotIndex);
+            var groups=characterItems.Select(item=>(Item:item,Index:FindNearestSlot(item.CenterX,profileCenters)))
+                .Where(x=>Math.Abs(x.Item.CenterX-profileCenters[x.Index])<=regionWidth*.105)
+                .GroupBy(x=>x.Index);
+            foreach(var group in groups)
+            {
+                // Reject conflicting labels at one physical slot; do not move their OCR
+                // fragments into a different, empty slot.
+                var candidates=group.Select(x=>(x.Item,Resolution:resolver.ResolveCharacterFromLine(x.Item.Text,Camp.Sur,group.Key,x.Item.Provider)))
+                    .Where(x=>x.Resolution.ResolvedCharacterName!=null||SmartBpBusinessStateParser.IsUnselected(x.Item.Text)).ToArray();
+                if(candidates.Length==0)continue;
+                var ordered=candidates.OrderByDescending(x=>Math.Min(x.Item.Confidence,x.Resolution.Confidence)).ToArray();
+                var best=ordered[0];
+                if(ordered.Skip(1).Any(x=>x.Resolution.ResolvedCharacterName!=best.Resolution.ResolvedCharacterName||
+                    SmartBpBusinessStateParser.IsUnselected(x.Item.Text)!=SmartBpBusinessStateParser.IsUnselected(best.Item.Text)))
+                {
+                    diagnostics.Add($"picked_sur[{group.Key}] conflicting labels retained as Unknown.");
+                    continue;
+                }
+                ApplyPickedSurCharacterSlot(slots[group.Key],best.Item,diagnostics);
+            }
+        }
+        else
+        {
+            // Existing manual parse without profile geometry cannot guarantee slot positions.
+            // Preserve original view behavior but never mark inferred partial slots auto-safe.
+            var assigned=new HashSet<int>();
+            foreach(var item in characterItems)
+            {
+                var slotIndex=FindNearestSlot(item.CenterX,slotCenters);
+                if(!assigned.Add(slotIndex))continue;
+                ApplyPickedSurCharacterSlot(slots[slotIndex],item,diagnostics);
+                if(characterCenters==null)slots[slotIndex].IsAutoApplySafe=false;
+            }
         }
 
-        // 分配 player IDs。
+
         if (playerRowScored != null)
         {
             if (characterCenters != null)
