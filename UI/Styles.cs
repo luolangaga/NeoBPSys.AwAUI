@@ -96,6 +96,9 @@ protected override string? GlobalStyleSheet => """
 .data-stat-card .afu-edit{min-height:35px;}
 .data-stat-card .afu-input{height:33px;}
 .data-stat-card .afu-edit:not(:focus-within){border-bottom-color:var(--ControlStrokeColorDefaultBrush,var(--aw-border));}
+.talent-name .afu-edit{min-height:35px;}
+.talent-name .afu-input{height:33px;}
+.talent-name .afu-edit:not(:focus-within){border-bottom-color:var(--ControlStrokeColorDefaultBrush,var(--aw-border));}
 """;
 }
 

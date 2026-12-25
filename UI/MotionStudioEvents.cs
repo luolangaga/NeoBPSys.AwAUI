@@ -29,7 +29,7 @@ public sealed partial class MainView {
   shared.GameProgressChanged+=(_,_)=>{Refresh();PublishMotionEvent("SharedData.GameProgressChanged",()=>new Dictionary<string,object?>{["GameProgress"]=game.GameProgress.ToString()});};
   shared.IsBo3ModeChanged+=(_,_)=>{isBo3.Value=shared.IsBo3Mode;Refresh();PublishMotionEvent("SharedData.IsBo3ModeChanged",()=>new Dictionary<string,object?>{["IsBo3Mode"]=shared.IsBo3Mode});};
   shared.BanCountChanged+=(_,e)=>{Refresh();PublishMotionEvent("SharedData.BanCountChanged",()=>new Dictionary<string,object?>{["ListName"]=e.BanListName.ToString(),["Count"]=e.Index});};
-  shared.IsTraitVisibleChanged+=(_,_)=>PublishMotionEvent("SharedData.IsTraitVisibleChanged",()=>new Dictionary<string,object?>{["IsTraitVisible"]=shared.IsTraitVisible});
+  shared.IsTraitVisibleChanged+=(_,_)=>{Refresh();PublishMotionEvent("SharedData.IsTraitVisibleChanged",()=>new Dictionary<string,object?>{["IsTraitVisible"]=shared.IsTraitVisible});};
   shared.TeamSwapped+=(_,_)=>PublishMotionEvent("SharedData.TeamSwapped",()=>new Dictionary<string,object?>());
   shared.IsMapV2BreathingChanged+=(_,_)=>PublishMotionEvent("SharedData.IsMapV2BreathingChanged",()=>new Dictionary<string,object?>{["IsMapV2Breathing"]=shared.IsMapV2Breathing});
   shared.IsMapV2CampVisibleChanged+=(_,_)=>PublishMotionEvent("SharedData.IsMapV2CampVisibleChanged",()=>new Dictionary<string,object?>{["IsMapV2CampVisible"]=shared.IsMapV2CampVisible});

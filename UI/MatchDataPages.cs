@@ -17,8 +17,6 @@ namespace NeoBPSys.AwAUI;
 
 public sealed partial class MainView
 {
-    readonly State<bool> traitVisible = new(true);
-    public bool MatchTraitVisible => traitVisible.Value;
     readonly Dictionary<Team,string> dataTeamNameDrafts=new(),dataTeamColorDrafts=new();
     static string CampLabel(Camp? camp)=>camp==Camp.Sur?"求生者":camp==Camp.Hun?"监管者":"—";
     static string TeamLabel(TeamType? type)=>type==TeamType.HomeTeam?"主队":type==TeamType.AwayTeam?"客队":"—";
@@ -384,52 +382,4 @@ public sealed partial class MainView
         nodes.Add(GameDataAutoFillCard(true,!GameDataAutoFillAtTop));
         return new F.StackPanel(nodes.ToArray()){Spacing=10,Style=embedded?"":"margin-top:-8px;"};
     }
-    Node DataTalentToggle(string label,string file,bool selected,Action change)
-    {
-        return new F.ToggleButton{
-            Children=[new F.StackPanel(DataFluentImage(Path.Combine(ResourceRoot,file.Replace('/',Path.DirectorySeparatorChar)),50,50),
-                Tx(label)){Spacing=5,Style="align-items:center;"}],Style="margin:0 10px 10px 0;",
-            IsChecked=selected,IsCheckedChanged=value=>{if(value==true){change();Refresh();}}
-        };
-    }
-    Node DataTalents(Player p,bool hunter)
-    {
-        var t=p.Talent;
-        Node Toggle(string label,string file,bool value,Action action)=>new F.ToggleButton{
-            IsChecked=value,Style="width:50px;height:50px;padding:4px;",
-            AriaLabel=label,Children=[DataFluentImage(Path.Combine(ResourceRoot,"talent",hunter?"hun":"sur",dark.Value?"white":"black",file+".png"),26,26)],
-            IsCheckedChanged=v=>{if(v!=value){action();Refresh();}}
-        };
-        Node top,left,right,bottom;
-        if(hunter)
-        {
-            top=Toggle("禁闭空间","ConfinedSpace",t.ConfinedSpace,()=>t.ConfinedSpace=!t.ConfinedSpace);
-            left=Toggle("张狂","Insolence",t.Insolence,()=>t.Insolence=!t.Insolence);
-            right=Toggle("底牌","TrumpCard",t.TrumpCard,()=>t.TrumpCard=!t.TrumpCard);
-            bottom=Toggle("挽留","Detention",t.Detention,()=>t.Detention=!t.Detention);
-        }
-        else
-        {
-            top=Toggle("飞轮效应","FlywheelEffect",t.FlywheelEffect,()=>t.FlywheelEffect=!t.FlywheelEffect);
-            left=Toggle("膝跳反射","KneeJerkReflex",t.KneeJerkReflex,()=>t.KneeJerkReflex=!t.KneeJerkReflex);
-            right=Toggle("回光返照","BorrowedTime",t.BorrowedTime,()=>t.BorrowedTime=!t.BorrowedTime);
-            bottom=Toggle("化险为夷","TideTurner",t.TideTurner,()=>t.TideTurner=!t.TideTurner);
-        }
-        return new F.StackPanel(DataReadOnly(p.Character?.Name??"","角色名称","width:180px;height:34px;margin:10px 0;"),
-            new F.StackPanel(top,new F.StackPanel(left,right){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=60},bottom){
-                Style="align-items:center;margin:10px;"}){Width=180,Style="margin:0 10px 10px 0;"};
-    }
-    static readonly (TraitType Type,string Label)[] DataTraits=[(TraitType.Listen,"聆听"),(TraitType.Abnormal,"失常"),(TraitType.Excitement,"兴奋"),(TraitType.Patroller,"巡视者"),(TraitType.Teleport,"传送"),(TraitType.Peeper,"窥视者"),(TraitType.Blink,"闪现"),(TraitType.Warp,"移形")];
-    Node TalentPage()=>DataWrap(
-        DataCard(DataStack(Tx("求生者天赋","title"),DataWrap(game.SurPlayerList.Select(p=>DataTalents(p,false)).ToArray()))),
-        DataCard(DataStack(Tx("监管者天赋","title"),DataTalents(game.HunPlayer,true))),
-        DataCard(DataStack(Tx("监管者辅助特质","title"),
-          new F.ToggleSwitch{IsOn=traitVisible.Value,OnContent=AppLocale.Text("启用"),OffContent=AppLocale.Text("启用"),IsOnChanged=v=>{traitVisible.Value=v;Refresh();}},
-          traitVisible.Value?DataWrap(DataTraits.Select(t=>DataTalentToggle(t.Label,$"trait/{(dark.Value?"white":"black")}/{t.Type}.png",game.HunPlayer.Trait.TraitName==t.Type,()=>game.HunPlayer.Trait=new Trait(t.Type))).ToArray()):new F.Border())));
 }
-
-
-
-
-
-

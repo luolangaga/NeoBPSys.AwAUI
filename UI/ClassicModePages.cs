@@ -43,7 +43,7 @@ public sealed partial class MainView
             TourTarget(Btn(isPrimary?"下次启动现代后台":"切换现代后台",()=>ClassicSwitchToModern(isPrimary)),"ClassicSwitchModern")){Spacing=8,Style="margin-top:10px;"}));
         var center=Column(ClassicBanCards(Camp.Hun),ClassicBanCards(Camp.Sur),ClassicPickCard());
         var left=Column(management,MapPage(),Expand("禁用数量控制",classicBanExpanded,ClassicBanCount));
-        var right=Column(ClassicScoreControl(),Expand("天赋",classicTalentExpanded,TalentPage),Expand("赛后数据",classicGameDataExpanded,()=>GameDataPage(true)),Expand("全局禁用记录",classicGlobalRecordExpanded,ClassicGlobalRecord));
+        var right=Column(ClassicScoreControl(),Expand("天赋",classicTalentExpanded,()=>TalentPageCore(true)),Expand("赛后数据",classicGameDataExpanded,()=>GameDataPage(true)),Expand("全局禁用记录",classicGlobalRecordExpanded,ClassicGlobalRecord));
         return Styled("column","width:100%;height:100%;overflow:hidden;",
             GlobalStrip(),new F.Grid(F.Grid.At(left,0,0),F.Grid.At(center,0,1),F.Grid.At(right,0,2)){
                 ColumnDefinitions="360,*,380",ColumnSpacing=10,Style="flex:1;min-height:0;margin:0 10px;"},
