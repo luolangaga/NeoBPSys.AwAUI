@@ -102,7 +102,7 @@ public sealed partial class MainView : Component
          if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;
          if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;
        }
-       if(!modalOpen.Value&&point.Y<35)
+       if(!modalOpen.Value&&!primaryExitDialogOpen.Value&&point.Y<35)
        {
           if(TitleToolbarHit(point)||point.X>=clientWidth-209)return WindowHitTestKind.Client;
           return WindowHitTestKind.Caption;
@@ -138,6 +138,7 @@ public sealed partial class MainView : Component
        var children=ClassicStartupRequested?new List<Node>{TitleBar(),BuildClassicPrimaryShell()}:new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content!)};
        if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(ClassicStartupRequested?1:2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,IsOpenChanged=open=>{if(!open)notice.Value="";}});
        if(ShouldRenderPrimaryModal&&modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=isModalOpen,IsOpenChanged=open=>{if(!open)OnPostGameModalClosed();modalOpen.Value=open;},Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
+       children.Add(PrimaryExitDialog());
        children.Add(BuildTourSpotlight());
        return Styled(dark.Value?"app app-dark":"app",$"width:{width}px;height:{height}px;",children.ToArray());
     }

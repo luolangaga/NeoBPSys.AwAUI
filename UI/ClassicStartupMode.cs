@@ -116,15 +116,32 @@ public sealed partial class MainView
         e.Cancel=true;primaryUserCloseRequests++;
         RequestPrimaryExit();
     }
+    readonly State<bool> primaryExitDialogOpen=new(false);
     void RequestPrimaryExit()
     {
-        if(modalOpen.Peek())return;
-        ShowModal(()=>Box("column",Tx("退出","heading"),Tx("是否确认退出？"),
-            Row(TourTarget(Btn("取消",CloseModal),"PrimaryExitCancel"),
-                TourTarget(Btn("确认",()=>{primaryExitConfirmed=true;CloseModal();HostWindow?.Close();},"btn btn-primary"),"PrimaryExitConfirm"))));
-        // Primary exit must not open a dialog in an active secondary window.
-        classicModalOwner=null;
+        if(modalOpen.Peek()||primaryExitDialogOpen.Peek()||primaryExitConfirmed)return;
+        CancelPostGameRecognition();
+        // Always target the primary shell; never reuse a secondary classic modal owner.
+        primaryExitDialogOpen.Value=true;
     }
+    Node PrimaryExitDialog()=>new AwA.FluentUI.ContentDialog
+    {
+        Id="NativePrimaryExitDialog",
+        IsOpen=primaryExitDialogOpen.Value,
+        IsOpenChanged=open=>primaryExitDialogOpen.Value=open,
+        Title=AppLocale.Key("Warning","警告"),
+        Content=Tx(AppLocale.Key("AreYouSureYouWantToExit","是否确认退出？")),
+        PrimaryButtonText=AppLocale.Key("Confirm","确认"),
+        CloseButtonText=AppLocale.Key("Cancel","取消"),
+        DefaultButton=AwA.FluentUI.ContentDialogButton.Primary,
+        IsLightDismissEnabled=false,
+        Closed=result=>{
+            if(result!=AwA.FluentUI.ContentDialogResult.Primary){Root?.Host?.Dispatcher?.Post(ProcessPendingBpuiActivation);return;}
+            if(primaryExitConfirmed)return;
+            primaryExitConfirmed=true;
+            Root?.Host?.Dispatcher?.Post(()=>HostWindow?.Close());
+        }
+    };
     [LibraryImport("user32.dll",EntryPoint="EnumWindows")]
     private static unsafe partial int ClassicEnumWindows(delegate* unmanaged[Stdcall]<nint,nint,int> callback,nint state);
     [LibraryImport("user32.dll",EntryPoint="GetWindowThreadProcessId")]
@@ -188,7 +205,7 @@ public sealed partial class MainView
             }
             void Click(string id)
             {
-                var ui=Root!;var target=FindTourElement(ui.RootElement,e=>e.Id==id)??throw new InvalidOperationException("Native target missing: "+id);
+                var ui=Root!;var target=FindTourElement(ui.RootElement,e=>id=="PrimaryExitConfirm"?e.HasClass("af-dialog-command")&&e.GetAttribute("aria-label")==AppLocale.Key("Confirm","确认"):id=="PrimaryExitCancel"?e.HasClass("af-dialog-command")&&e.GetAttribute("aria-label")==AppLocale.Key("Cancel","取消"):e.Id==id)??throw new InvalidOperationException("Native target missing: "+id);
                 var bounds=target.GetBoundingClientRect();var center=new Point(bounds.X+bounds.Width/2,bounds.Y+bounds.Height/2);
                 bool match=false;
                 foreach(float x in new[]{.5f,.2f,.8f})
@@ -254,15 +271,15 @@ public sealed partial class MainView
                 });
                 await Do(PostOwnPrimaryUserCloseProof);await Task.Delay(450);
                 await Do(()=>{
-                    Check(primaryUserCloseRequests==1&&modalOpen.Peek()&&FindTourElement(Root!.RootElement,e=>e.Id=="PrimaryExitConfirm") is not null,"actual own HWND WM_CLOSE raises UserClosing and shows exit confirmation instead of closing");
+                    Check(primaryUserCloseRequests==1&&primaryExitDialogOpen.Peek()&&FindTourElement(Root!.RootElement,e=>e.HasClass("af-dialog-command")&&e.GetAttribute("aria-label")==AppLocale.Key("Confirm","确认")) is not null,"actual own HWND WM_CLOSE raises UserClosing and shows exit confirmation instead of closing");
                     SaveTourProofImage(Root!,Path.Combine(root,tag+"-exit-confirmation.png"));
                     Click("PrimaryExitCancel");
                 });
                 await Task.Delay(400);
-                await Do(()=>Check(!modalOpen.Peek()&&HostWindow?.Host is not null,"actual Cancel leaves the primary window running"));
+                await Do(()=>Check(!primaryExitDialogOpen.Peek()&&HostWindow?.Host is not null,"actual Cancel leaves the primary window running"));
                 await Do(PostOwnPrimaryUserCloseProof);await Task.Delay(450);
                 await Do(()=>{
-                    Check(primaryUserCloseRequests==2&&modalOpen.Peek(),"second native close request again asks confirmation");
+                    Check(primaryUserCloseRequests==2&&primaryExitDialogOpen.Peek(),"second native close request again asks confirmation");
                     HostWindow!.Closed+=_=>{
                         if(primaryExitConfirmed&&primaryProgrammaticCloseObserved)
                         {
