@@ -45,6 +45,7 @@ public sealed class LegacyUserDataMigrationService
   if(Directory.Exists(Path.Combine(oldData,"SmartBp")))categories.Add("智慧 BP 配置");
   if(File.Exists(Path.Combine(oldData,"PluginStatus.json"))||Directory.Exists(Path.Combine(oldData,"PluginConfigs")))categories.Add("插件配置");
   if(File.Exists(Path.Combine(oldData,"TutorialState.json")))categories.Add("产品导览完成状态");
+  if(Directory.Exists(Path.Combine(oldData,"Plugins","3DViewerIDV")))categories.Add("3DViewerIDV 场景与模型设置");
   if(Directory.Exists(oldData)&&categories.Count==0)categories.Add("旧版应用数据");
   if(Directory.Exists(oldOut))categories.Add("比赛档案、队伍文件和导出资源");
   return new(categories.Count>0,File.Exists(marker),categories);
@@ -129,7 +130,7 @@ public sealed class LegacyUserDataMigrationService
    if(Path.GetExtension(path).Equals(".json",cmp)&&length>MaxJsonBytes){notes.Add("Oversized JSON retained at source: "+kind+"/"+Rel(root,path));return;}
    bytes+=length;list.Add(new(kind,Rel(root,path),path,length));
   }
-  void Walk(string kind,string root,string folder){
+  void Walk(string kind,string root,string folder,Func<string,bool>? whitelist=null){
    if(!Directory.Exists(folder))return;
    if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0){notes.Add("Skipped link: "+kind+"/"+Rel(root,folder));return;}
    Guard(folder);var stack=new Stack<string>();stack.Push(folder);
@@ -139,7 +140,7 @@ public sealed class LegacyUserDataMigrationService
      token.ThrowIfCancellationRequested();var attr=File.GetAttributes(path);
      if((attr&FileAttributes.ReparsePoint)!=0){notes.Add("Skipped link: "+kind+"/"+Rel(root,path));continue;}
      if((attr&FileAttributes.Directory)!=0){stack.Push(path);continue;}
-     if(Passive(path))Add(kind,root,path);else notes.Add("Skipped executable/unknown data: "+kind+"/"+Rel(root,path));
+     if(whitelist?.Invoke(Rel(root,path))??Passive(path))Add(kind,root,path);else notes.Add("Skipped executable/unknown data: "+kind+"/"+Rel(root,path));
     }
    }
   }
@@ -151,17 +152,51 @@ public sealed class LegacyUserDataMigrationService
    }
    foreach(var folder in new[]{"FrontedLayouts","FrontedLayoutPackages","SmartBp","PluginConfigs"})Walk("Data",oldData,Safe(oldData,folder));
    if(Directory.Exists(Safe(oldData,"Plugins")))notes.Add("Dynamic plugin DLLs excluded.");
+   var plugins=Safe(oldData,"Plugins");
+   var viewer=Safe(oldData,"Plugins/3DViewerIDV");
+   if(Directory.Exists(plugins)&&(File.GetAttributes(plugins)&FileAttributes.ReparsePoint)!=0)notes.Add("Skipped plugin root link.");
+   else if(Directory.Exists(viewer)){
+    if((File.GetAttributes(viewer)&FileAttributes.ReparsePoint)!=0)notes.Add("Skipped 3DViewer link.");
+    else{
+     var oldPort=Path.Combine(viewer,"Settings.json");
+     if(File.Exists(oldPort)&&(File.GetAttributes(oldPort)&FileAttributes.ReparsePoint)==0)Add("Data",oldData,oldPort);
+     var web=Path.Combine(viewer,"wwwroot");
+     if(Directory.Exists(web)){
+      if((File.GetAttributes(web)&FileAttributes.ReparsePoint)!=0)notes.Add("Skipped 3DViewer wwwroot link.");
+      else{
+       foreach(var name in new[]{"viewer_settings.json","keyframe_animations.json","theatre_state.json","custom_scales.json"}){
+        var file=Path.Combine(web,name);if(File.Exists(file)&&(File.GetAttributes(file)&FileAttributes.ReparsePoint)==0)Add("Data",oldData,file);
+       }
+       var scene=Path.Combine(web,"assets","scene.glb");
+       if(File.Exists(scene)&&(File.GetAttributes(scene)&FileAttributes.ReparsePoint)==0&&(File.GetAttributes(Path.GetDirectoryName(scene)!)&FileAttributes.ReparsePoint)==0)Add("Data",oldData,scene);
+       foreach(var folder in new[]{"hunters","survivors","scenes"})Walk("Data",oldData,Path.Combine(web,folder),Viewer3DLegacyMigration.IsAllowed);
+      }
+     }
+    }
+   }
   }
   Walk("Output",oldOut,oldOut);return list;
  }
  static bool Passive(string p)=>Path.GetExtension(p).ToLowerInvariant() is ".json" or ".bpui" or ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".ico" or ".tif" or ".tiff" or ".svg" or ".ttf" or ".otf" or ".woff" or ".woff2" or ".onnx" or ".traineddata" or ".txt" or ".csv" or ".zip" or ".7z" or ".mp4" or ".webm" or ".wav" or ".ogg" or ".mp3";
  async Task<List<Planned>> PrepareTargets(string raw,string scratch,string id,List<Source> sources,List<string> notes,CancellationToken token){
-  List<Planned> plan=[];string rawData=Safe(raw,"Data");
+  List<Planned> plan=[];var viewerPlans=new Dictionary<string,(int Priority,Planned Plan)>(comparer);string rawData=Safe(raw,"Data");
   foreach(var item in sources){
    var src=Safe(raw,item.Kind+"/"+item.Relative);
    if(item.Kind=="Output"){plan.Add(new("Output",item.Relative,src));continue;}
    plan.Add(new("Data",ControlDirectory+"/Originals/"+item.Relative,src));
    string rel=item.Relative.Replace('\\','/');
+   if(Viewer3DLegacyMigration.TryGetTarget(rel,out var viewerTarget)){
+    try{
+     if(Viewer3DLegacyMigration.Validate(src,rel)){
+      // Prefer valid current scene1 over valid default alias, then legacy mirror.
+      int priority=rel.Contains("/scenes/scene1/",StringComparison.OrdinalIgnoreCase)?3:rel.Contains("/scenes/default/",StringComparison.OrdinalIgnoreCase)?2:1;
+      if(!viewerPlans.TryGetValue(viewerTarget,out var previous)||priority>previous.Priority){
+       if(previous.Plan is not null)notes.Add("Earlier 3DViewer mirror retained as original: "+previous.Plan.Source);
+       viewerPlans[viewerTarget]=(priority,new("Data",viewerTarget,src));
+      }else notes.Add("Earlier 3DViewer mirror retained as original: "+rel);
+     }
+    }catch(Exception ex)when(ex is InvalidDataException or JsonException or IOException or ArgumentException or OverflowException){notes.Add("3DViewer retained as original, not activated: "+rel+" ("+ex.Message+")");}
+   }
    if(rel.Equals("TutorialState.json",cmp))
    {
     try{
@@ -182,6 +217,7 @@ public sealed class LegacyUserDataMigrationService
     }catch(Exception ex)when(ex is JsonException or InvalidDataException or IOException or ArgumentException){notes.Add("Invalid old OCR region profile retained as original.");}
    }
   }
+  plan.AddRange(viewerPlans.Values.Select(x=>x.Plan));
   string config=Safe(rawData,"Config.json");bool legacyV2=false;
   if(File.Exists(config))try{
    var json=await File.ReadAllTextAsync(config,token);var v=SettingsConfigVersionHelper.InspectJson(json);
@@ -199,7 +235,7 @@ public sealed class LegacyUserDataMigrationService
     if(File.Exists(statusFile))try{
      using var status=JsonDocument.Parse(await File.ReadAllTextAsync(statusFile,token));
      if(status.RootElement.TryGetProperty("PluginEnabledStatus",out var flags)&&flags.ValueKind==JsonValueKind.Object){
-      foreach(var pair in new[]{("top.plfjy.bpsys.TeamJsonMaker","ExtensionTeamJsonMakerEnabled"),("neo_bpsys_wpf.GameStopwatch","ExtensionGameStopwatchEnabled"),("top.plfjy.bpsys.WebRenderer","ExtensionWebRendererEnabled")})
+      foreach(var pair in new[]{("top.plfjy.bpsys.TeamJsonMaker","ExtensionTeamJsonMakerEnabled"),("neo_bpsys_wpf.GameStopwatch","ExtensionGameStopwatchEnabled"),("top.plfjy.bpsys.WebRenderer","ExtensionWebRendererEnabled"),("3DViewerIDV","ExtensionViewer3DEnabled")})
        if(flags.TryGetProperty(pair.Item1,out var value)&&value.ValueKind is JsonValueKind.True or JsonValueKind.False)result[pair.Item2]=value.GetBoolean();
      }
     }catch(JsonException){notes.Add("Invalid plugin-status JSON retained as original.");}

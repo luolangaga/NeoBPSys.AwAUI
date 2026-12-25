@@ -93,7 +93,8 @@ public sealed class Viewer3DService:IAsyncDisposable
       var sc=Safe(data,sceneId=="scene1"?"viewer_settings.json":$"scenes/{sceneId}/settings.json");file=File.Exists(sc)?sc:sceneId=="scene1"?Safe(assets,"viewer_settings.default.json"):null;
     }else if(segments.Length==4&&segments[2]=="assets"&&ModelExtension(segments[3])){var sc=Safe(data,$"scenes/{sceneId}/assets/{segments[3]}");if(File.Exists(sc))file=sc;}
    }
-   }else file=Safe(assets,rel);
+   }else if(rel=="custom_scales.json"){var writable=Safe(data,rel);file=File.Exists(writable)?writable:Safe(assets,rel);}
+   else file=Safe(assets,rel);
    if(file==null||!File.Exists(file)||Mime(file)==null){res.StatusCode=404;return;}
    await Serve(res,file,token,req.HttpMethod=="HEAD");
   }
