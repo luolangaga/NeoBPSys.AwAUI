@@ -12,6 +12,7 @@
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.6"/>
     <PackageReference Include="Luolan.AwA.FluentUI" Version="0.1.0-preview.4-local.20261225"/> <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.6"/>
     <ProjectReference Include="Core/Core.csproj" Condition="Exists('Core/Core.csproj')"/>
+    <ProjectReference Include="Plugins/GameStopwatch/NeoBPSys.GameStopwatch.csproj"/>
     <ProjectReference Include="Ocr/NeoBPSys.Ocr.csproj" Condition="Exists('Ocr/NeoBPSys.Ocr.csproj')"/> <ProjectReference Include="Frontend/Frontend.csproj" Condition="Exists('Frontend/Frontend.csproj')"/>
   </ItemGroup>
   <ItemGroup>
@@ -21,10 +22,3 @@
     <Content Include="reference/neo-bpsys-wpf/GameRule.json" Link="GameRule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>  <Content Include="Plugins/WebRenderer/artifacts/publish/**/*" Link="WebRenderer/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="reference/third_party/7zip/win-x64/7z.exe;reference/third_party/7zip/win-x64/7z.dll;reference/third_party/7zip/win-x64/License.txt" Link="Tools/7Zip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="LICENSE;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
-
-
-
-
-
-
-
