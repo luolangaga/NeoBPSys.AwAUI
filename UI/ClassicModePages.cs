@@ -27,7 +27,7 @@ public sealed partial class MainView
         if(NeoApplication.CaptureTest){options.ShowInTaskbar=false;options.ShowActivated=false;options.CanActivate=false;options.Position=new Point(-7600,-5000);options.StartupLocation=WindowStartupLocation.Manual;}
         var window=new Window(options);
         classicWindows.Add(window);
-        window.Closed+=_=>{classicWindows.Remove(window);if(ReferenceEquals(classicModalOwner,window)){classicModalOwner=null;CloseModal();modalContent=null;Refresh();}};
+        window.Closed+=_=>{OnPostGameClassicWindowClosed(window);classicWindows.Remove(window);if(ReferenceEquals(classicModalOwner,window)){classicModalOwner=null;CloseModal();modalContent=null;Refresh();}};
         window.Content=new ClassicNativeView(this,title,content);
         window.Show();
     }
@@ -133,7 +133,7 @@ public sealed partial class MainView
             return Styled(owner.dark.Value?"app app-dark":"app","width:100%;height:100%;overflow:hidden;",
                 new F.FluentTitleBar{Height=35,Title=AppLocale.Text(title),IsPaneToggleVisible=false,ShowCaptionButtons=true,IconSource=ImageSource.FromFile(Path.Combine(AssetRoot,"icon.png"))},
                 Styled("column","flex:1;min-height:0;overflow:hidden;padding:8px;",render()),
-                ReferenceEquals(owner.classicModalOwner,HostWindow)&&owner.modalContent is {} modal?new F.ContentDialog{IsOpen=open,IsOpenChanged=value=>owner.modalOpen.Value=value,Closed=_=>{if(!owner.modalOpen.Peek()&&ReferenceEquals(owner.classicModalOwner,HostWindow)){owner.classicModalOwner=null;owner.modalContent=null;owner.Refresh();}},Content=modal(),IsLightDismissEnabled=false,Width=600}:new F.Border());
+                ReferenceEquals(owner.classicModalOwner,HostWindow)&&owner.modalContent is {} modal?new F.ContentDialog{IsOpen=open,IsOpenChanged=value=>{if(!value)owner.OnPostGameModalClosed();owner.modalOpen.Value=value;},Closed=_=>{if(!owner.modalOpen.Peek()&&ReferenceEquals(owner.classicModalOwner,HostWindow)){owner.classicModalOwner=null;owner.modalContent=null;owner.Refresh();}},Content=modal(),IsLightDismissEnabled=false,Width=600}:new F.Border());
         }
     }
     void OpenFreeInGameScoreEditor()

@@ -368,7 +368,9 @@ public sealed partial class MainView
         if(showSetting)nodes.Add(new F.ToggleSwitch{Id="GameDataAutoFillTopToggle",IsOn=settings.ShowSmartBpAutoFillOnGameData,
             OnContent=AppLocale.Text("在赛后数据顶部显示识别入口"),OffContent=AppLocale.Text("在赛后数据顶部显示识别入口"),
             IsOnChanged=value=>{settings.ShowSmartBpAutoFillOnGameData=value;PersistSettings();Refresh();}});
-        if(dataOcrRunning.Value)nodes.Add(DataStack(DataRow(new F.ProgressRing{Diameter=16,IsIndeterminate=true},new F.ProgressBar{IsIndeterminate=true,Style="height:6px;flex:1;"}),Tx("正在识别赛后数据","subtitle")));
+        if(dataOcrRunning.Value&&(!showSetting||showScan))nodes.Add(DataStack(
+            DataRow(new F.ProgressRing{Diameter=16,IsIndeterminate=true},new F.ProgressBar{IsIndeterminate=true,Style="height:6px;flex:1;"}),
+            DataRow(Tx("正在识别赛后数据","subtitle"),new F.Button(AppLocale.Text("取消"),_=>{CancelPostGameRecognition(true);Report("已取消赛后数据识别。");}){Id="PostGameCancelRecognition"})));
         return TourTarget(DataCard(DataStack(nodes.ToArray())),showSetting?"GameDataAutoFillBottomCard":"GameDataAutoFillTopCard");
     }
     Node GameDataPage(bool embedded=false)
@@ -381,39 +383,6 @@ public sealed partial class MainView
         nodes.Add(DataWrap(DataStats(game.HunPlayer,true)));
         nodes.Add(GameDataAutoFillCard(true,!GameDataAutoFillAtTop));
         return new F.StackPanel(nodes.ToArray()){Spacing=10,Style=embedded?"":"margin-top:-8px;"};
-    }
-    async Task DataRecognizeImage()
-    {
-        if(dataOcrRunning.Peek()){Report("正在识别赛后数据，请稍候");return;}
-        try
-        {
-            var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择赛后统计图片（PNG/BMP）",AllowMultiple=false});
-            if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
-            Root?.Host?.Dispatcher?.Post(()=>dataOcrRunning.Value=true);
-            var sourceGame=game;
-            Report("正在本地识别赛后数据…");
-            var recognition=await RecognizePostGameSelectedAsync(path,CancellationToken.None);
-            Root?.Host?.Dispatcher?.Post(()=>{
-                if(!ReferenceEquals(game,sourceGame)){Report("当前对局已变化，未应用识别结果");return;}
-                var assignedRows=new HashSet<int>();var assignedPlayers=new HashSet<Player>();
-                ShowModal(()=>Box("column",Tx("识别结果 · 请核对后逐行应用","heading"),
-                    Tx($"已识别 {recognition.Table.Rows.Count} 行 · {recognition.Provider}","subtitle"),
-                    Tx("空白字段不会覆盖现有数据；确认对应选手和阵营后，点击将这一行写入。"),
-                    Box("column",recognition.Table.Rows.Select(r=>(Node)Box("card",RawText(
-                        $"{AppLocale.Text("第")} {r.RowIndex+1} {AppLocale.Text("行")} · {r.PlayerName} {r.CharacterName}","title"),
-                        RawText(string.Join(" / ",r.Values.Select(x=>string.IsNullOrWhiteSpace(x)?"—":x))),
-                        assignedRows.Contains(r.RowIndex)?Tx("已应用 ✓","subtitle"):
-                        Row(game.SurPlayerList.Append(game.HunPlayer).Where(p=>!assignedPlayers.Contains(p)).Select(p=>Btn(
-                            (ReferenceEquals(p,game.HunPlayer)?"监管 ":"求生 ")+MemberLabel(p),()=>{
-                                if(!ReferenceEquals(game,sourceGame)){CloseModal();Report("当前对局已变化，未应用识别结果");return;}
-                                MatchDataActions.ApplyStats(p.Data,ReferenceEquals(p,game.HunPlayer),r.Values);
-                                assignedRows.Add(r.RowIndex);assignedPlayers.Add(p);Refresh();
-                            })).ToArray()))).ToArray()),Btn("完成",CloseModal)));
-                Report(recognition.Table.Rows.Count==0?"未识别到有效统计行，请选择清晰完整的赛后图片":"识别完成，等待手动确认");
-            });
-        }
-        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("OCR 识别失败："+ex.Message));}
-        finally{Root?.Host?.Dispatcher?.Post(()=>dataOcrRunning.Value=false);}
     }
     Node DataTalentToggle(string label,string file,bool selected,Action change)
     {
