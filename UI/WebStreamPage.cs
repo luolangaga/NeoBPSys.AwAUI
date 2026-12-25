@@ -20,6 +20,9 @@ public sealed partial class MainView
     CancellationTokenSource? webStartCancellation;
     readonly List<(string Id,FrontedLayout Layout)> webLayouts=[];
     readonly List<JsonObject> webBehaviors=[];
+    HashSet<string> webSubscribedEvents=new(StringComparer.Ordinal);
+    bool HasWebBehaviorSubscriber(string eventType)=>webStream?.IsRunning==true&&Volatile.Read(ref webClientCount)>0&&Volatile.Read(ref webSubscribedEvents).Contains(eventType);
+    static HashSet<string> CollectWebBehaviorSubscriptions(IEnumerable<JsonObject> docs){var result=new HashSet<string>(StringComparer.Ordinal);void Add(JsonNode? trigger){if(trigger is JsonObject value&&value["EventType"] is JsonValue field&&field.TryGetValue<string>(out var name)&&!string.IsNullOrEmpty(name))result.Add(name);}foreach(var doc in docs)if(doc["ControlBehaviorSets"] is JsonArray sets)foreach(var set in sets)if(set?["Behaviors"] is JsonArray list)foreach(var b in list){if(b is not JsonObject behavior||(behavior["Enabled"] is JsonValue enabled&&enabled.TryGetValue<bool>(out var active)&&!active))continue;switch(behavior["Kind"] is JsonValue kind&&kind.TryGetValue<string>(out var kindText)?kindText:null){case "Loop":Add(behavior["StartTrigger"]);if(behavior["StopTriggers"] is JsonArray stops)foreach(var stop in stops)Add(stop);break;case "Transition":Add(behavior["TransitionTrigger"]);break;case "OneShot":Add(behavior["Trigger"]);break;}}return result;}
     int webClientCount;
     readonly Dictionary<string,(long Stamp,long Length,JsonObject Asset)> webImageCache=new(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim webSend=new(1);
@@ -91,7 +94,7 @@ public sealed partial class MainView
         frontChanged-=OnWebFrontChanged;
         var stream=webStream;webStream=null;
         if(stream is not null){await webSend.WaitAsync();try{await stream.DisposeAsync();}finally{webSend.Release();}}
-        webLayouts.Clear();webBehaviors.Clear();webImageCache.Clear();webLastValues=null;webLastAuthority=null;webMode="";
+        webLayouts.Clear();webBehaviors.Clear();Volatile.Write(ref webSubscribedEvents,new HashSet<string>(StringComparer.Ordinal));webImageCache.Clear();webLastValues=null;webLastAuthority=null;webMode="";
         Interlocked.Exchange(ref webClientCount,0);
         webUiRevision.Value++;
     }
@@ -141,7 +144,7 @@ public sealed partial class MainView
                 await SendWebBootstrapAsync(stream,boot);
                 if(NeoApplication.CaptureTest&&webBootstrapCommitBarrier is {} proofGate){webBootstrapCommitBarrier=null;await proofGate();}
                 if(webStream!=stream)return;
-                webLayouts.Clear();webLayouts.AddRange(nextLayouts);webBehaviors.Clear();webBehaviors.AddRange(nextBehaviors);
+                webLayouts.Clear();webLayouts.AddRange(nextLayouts);webBehaviors.Clear();webBehaviors.AddRange(nextBehaviors);Volatile.Write(ref webSubscribedEvents,CollectWebBehaviorSubscriptions(nextBehaviors));
                 webSequence=0;webLastValues=null;webLastAuthority=null;webMode=mode;webUiRevision.Value++;
             }
             // A save may have completed while the previous bootstrap was awaiting its ACK. Never send current state into a stale layout.
@@ -415,6 +418,8 @@ public sealed partial class MainView
         }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
     }
 }
+
+
 
 
 

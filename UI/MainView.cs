@@ -48,16 +48,7 @@ public sealed partial class MainView : Component
        characterTransitions.Changed+=()=>frontChanged?.Invoke();
        scoreService=new PortableMatchScoreService(shared); selection=new PortableCharacterSelectionService(shared,characterTransitions); archive=new PortableMatchArchiveService(shared);
        guidance=new PortableGameGuidanceService(shared,Path.Combine(Path.GetDirectoryName(ResourceRoot)!,"GameRule.json"),NavigateGuidanceAction,Report,key=>AppLocale.Key(key,key));
-       shared.CountDownValueChanged+=(_,_)=>{timerValue.Value=shared.CountDownRemainingSeconds;frontChanged?.Invoke();};
-       shared.CurrentGameChanged+=(_,_)=>{selectorDrafts.Clear();Refresh();};
-       shared.GameProgressChanged+=(_,_)=>Refresh();
-       shared.IsBo3ModeChanged+=(_,_)=>{isBo3.Value=shared.IsBo3Mode;Refresh();};
-       shared.BanCountChanged+=(_,_)=>Refresh();
-       guidance.GuidanceStateChanged+=(_,_)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().IsStarted?guidance.GetRuntimeSnapshot().CurrentStepIndex:-1;Refresh();};
-       guidance.GuidanceStepChanged+=(_,e)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().CurrentStepIndex;PublishBehavior("Guidance.StepChanged",new Dictionary<string,object?>{["Action"]=e.Action.ToString(),["Indexes"]=e.Index?.ToArray()??Array.Empty<int>(),["PreviousAction"]=e.PreviousAction?.ToString(),["PreviousIndexes"]=e.PreviousIndex?.ToArray()??Array.Empty<int>()});Refresh();};
-       guidance.GuidanceStopped+=(_,_)=>PublishBehavior("Guidance.Stopped",new Dictionary<string,object?>());
-       guidance.GuidanceCancelled+=(_,_)=>PublishBehavior("Guidance.Cancelled",new Dictionary<string,object?>());
-       shared.MapV2PickingBorderStateChanged+=(_,e)=>PublishBehavior("MapV2.PickingBorderStateChanged",new Dictionary<string,object?>{["MapKey"]=e.MapKey,["IsPickingBorderVisible"]=e.IsPickingBorderVisible});
+       SubscribeMotionBehaviorEvents();
        ReloadCharacters();
     }
     void ReloadCharacters(){characters=shared.SurCharaDict.Concat(shared.HunCharaDict).ToDictionary(e=>e.Key,e=>e.Value,StringComparer.Ordinal);}
@@ -258,6 +249,7 @@ public sealed partial class MainView : Component
       try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllBytesAsync(temp,originalBytes);try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
     }
 }
+
 
 
 

@@ -15,6 +15,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     sealed record Run(CancellationTokenSource Cancel,bool Loop);
 
     readonly Entry[] entries;
+    readonly HashSet<string> subscribedEvents=new(StringComparer.Ordinal);
     readonly Dictionary<string,JsonElement[]> parts=new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string,ConcurrentDictionary<string,string>> visuals=new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string,Run> runs=new(StringComparer.OrdinalIgnoreCase);
@@ -28,6 +29,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     static event Action<string,IReadOnlyDictionary<string,object?>,string?>? Published;
     static readonly ConcurrentDictionary<FrontedBehaviorRuntime,byte> ActiveRuntimes=new();
     public static void Publish(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)=>Published?.Invoke(eventType,payload,source);
+    public static bool HasEventSubscribers(string eventType){foreach(var active in ActiveRuntimes)if(active.Key.subscribedEvents.Contains(eventType))return true;return false;}
     public static void StopAllLoops(){foreach(var runtime in ActiveRuntimes.Keys)runtime.StopLoops();}
     void StopLoops(){foreach(var entry in entries.Where(e=>Str(e.Behavior,"Kind")=="Loop")){var context=new Context(entry,new Event("Manual.StopAllLoops",new Dictionary<string,object?>(),"AwAUI"));if(runs.TryGetValue(RunKey(context),out var run)&&run.Loop)StopLoop(context);}}
     public static FrontedBehaviorRuntime Load(string path)=>new(JsonDocument.Parse(File.ReadAllText(path)));
@@ -51,6 +53,8 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         foreach(var entry in entries)
         {
             targets.Add(entry.Guid);
+            var b=entry.Behavior;var kind=Str(b,"Kind");
+            if(kind=="Loop"){AddSubscription(Prop(b,"StartTrigger"));foreach(var stop in Arr(b,"StopTriggers"))AddSubscription(stop);}else if(kind=="Transition")AddSubscription(Prop(b,"TransitionTrigger"));else if(kind=="OneShot")AddSubscription(Prop(b,"Trigger"));
             foreach(var graph in entry.Behavior.EnumerateObject().Where(p=>p.Name.EndsWith("Graph",StringComparison.Ordinal)))
                 foreach(var node in Arr(graph.Value,"Nodes"))
                 {
@@ -62,6 +66,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         }
         Published+=Dispatch;ActiveRuntimes.TryAdd(this,0);
     }
+    void AddSubscription(JsonElement trigger){var eventType=Str(trigger,"EventType");if(!string.IsNullOrEmpty(eventType))subscribedEvents.Add(eventType);}
     static JsonElement Prop(JsonElement e,string name)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(name,out var v)?v:default;
     static string Str(JsonElement e,string name,string fallback="")=>Prop(e,name) is var n&&n.ValueKind!=JsonValueKind.Undefined&&n.ValueKind!=JsonValueKind.Null?n.ToString():fallback;
     static IEnumerable<JsonElement> Arr(JsonElement e,string prop)=>Prop(e,prop) is var a&&a.ValueKind==JsonValueKind.Array?a.EnumerateArray():Enumerable.Empty<JsonElement>();
@@ -100,7 +105,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     }
     public void Dispatch(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)
     {
-        if(disposed)return;
+        if(disposed||!subscribedEvents.Contains(eventType))return;
         var e=new Event(eventType,new Dictionary<string,object?>(payload,StringComparer.OrdinalIgnoreCase),source);
         foreach(var entry in entries)
         {
@@ -372,6 +377,8 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         // All graph JsonElements are held by the runtime and collected on release.
     }
 }
+
+
 
 
 
