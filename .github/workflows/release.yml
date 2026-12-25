@@ -27,6 +27,8 @@ jobs:
     steps:
       - id: filter
         shell: pwsh
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
         run: |
           $all = @(
             @{ key = 'win-x64'; os = 'windows-latest'; rid = 'win-x64'; platform = 'windows' },
@@ -34,7 +36,7 @@ jobs:
             @{ key = 'osx-x64'; os = 'macos-15-intel'; rid = 'osx-x64'; platform = 'macos' },
             @{ key = 'linux-x64'; os = 'ubuntu-latest'; rid = 'linux-x64'; platform = 'linux' }
           )
-          $raw = '${{ github.event_name == "push" && "all" || inputs.platforms }}'
+          $raw = if ($env:GITHUB_EVENT_NAME -eq 'push' -or [string]::IsNullOrWhiteSpace($env:PLATFORMS)) { 'all' } else { $env:PLATFORMS }
           if ([string]::IsNullOrWhiteSpace($raw) -or $raw -eq 'all') { $picked = $all }
           else {
             $keys = $raw.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
@@ -104,8 +106,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & ./artifacts/app/NeoBPSys.AwAUI.exe --self-test
-          if ($LASTEXITCODE -ne 0) { throw "Smoke test failed with exit code $LASTEXITCODE" }
+          # WinExe subsystem executables are not awaited by '&' in PowerShell; use Start-Process -Wait to capture ExitCode reliably.
+          $p = Start-Process -FilePath './artifacts/app/NeoBPSys.AwAUI.exe' -ArgumentList '--self-test' -PassThru -Wait -RedirectStandardOutput './artifacts/self-test.out.log' -RedirectStandardError './artifacts/self-test.err.log'
+          Get-Content './artifacts/self-test.out.log' -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) {
+            Get-Content './artifacts/self-test.err.log' -ErrorAction SilentlyContinue
+            throw "Smoke test failed with exit code $($p.ExitCode)"
+          }
 
       - name: Package release archive
         shell: pwsh
