@@ -19,29 +19,37 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Prepare build matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.filter.outputs.matrix }}
+    steps:
+      - id: filter
+        shell: pwsh
+        run: |
+          $all = @(
+            @{ key = 'win-x64'; os = 'windows-latest'; rid = 'win-x64'; platform = 'windows' },
+            @{ key = 'osx-arm64'; os = 'macos-15'; rid = 'osx-arm64'; platform = 'macos' },
+            @{ key = 'osx-x64'; os = 'macos-15-intel'; rid = 'osx-x64'; platform = 'macos' },
+            @{ key = 'linux-x64'; os = 'ubuntu-latest'; rid = 'linux-x64'; platform = 'linux' }
+          )
+          $raw = '${{ github.event_name == "push" && "all" || inputs.platforms }}'
+          if ([string]::IsNullOrWhiteSpace($raw) -or $raw -eq 'all') { $picked = $all }
+          else {
+            $keys = $raw.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+            $picked = @($all | Where-Object { $keys -contains $_.key })
+          }
+          if ($picked.Count -eq 0) { throw "No platforms matched: $raw" }
+          $json = @{ include = @($picked) } | ConvertTo-Json -Compress
+          "matrix=$json" >> $env:GITHUB_OUTPUT
+
   build:
     name: Publish ${{ matrix.rid }}
-    if: ${{ github.event_name == 'push' || inputs.platforms == 'all' || contains(inputs.platforms, matrix.key) }}
+    needs: prepare
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - key: win-x64
-            os: windows-latest
-            rid: win-x64
-            platform: windows
-          - key: osx-arm64
-            os: macos-15
-            rid: osx-arm64
-            platform: macos
-          - key: osx-x64
-            os: macos-15-intel
-            rid: osx-x64
-            platform: macos
-          - key: linux-x64
-            os: ubuntu-latest
-            rid: linux-x64
-            platform: linux
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     runs-on: ${{ matrix.os }}
 
