@@ -1,0 +1,7 @@
+# Motion Studio built-in extension provenance
+
+- MotionStudioIDV by 4679Ender (https://github.com/4679Ender/MotionStudioIDV), upstream commit `926738c1ae85fd5e3a6a678086693f17167aa1ae`, GPL-3.0. `Source/PresetModels.cs` and `Source/MotionGraphBuilder.cs` preserve the original preset implementation; JSON serialization is ported to source-generated Native AOT metadata. `LICENSE` is the upstream GPL-3.0 text.
+- `Graph/` contains pure-C# graph model contracts from the original neo-bpsys-wpf GPL-3.0 source at commit 27d200c; dynamic JsonStringEnumConverter attributes were replaced by equivalent generic Native AOT converters.
+- `Source/MotionWorkspace.cs` and `Source/MotionHistory.cs` use the migrated application's original JSON contract and preserve unrelated graph/layout fields; no dynamic assembly loading. `Patch/MotionStudioPage.cs` implements native AwAUI/Fluent UI and uses canonical package commit APIs. This is an independent built-in extension, not an original WPF binary/plugin installer.
+- Do not execute the upstream deploy scripts. Backups and params are only stored in the migration app's own builtin extension folder; synthetic preview is isolated from live business state and no events are broadcast globally. Transition preview requires the original real pick/swap workflow, as documented upstream.
+- Tests: source-generated AOT graph/service `artifacts/proof-latest.txt` (85 cases), actual migrated FrontedBehaviorRuntime `../MotionStudioRuntimeIntegration/artifacts/proof.txt` (46 cases), native isolated GUI host `artifacts/ui-proof-*` (16 checks).
