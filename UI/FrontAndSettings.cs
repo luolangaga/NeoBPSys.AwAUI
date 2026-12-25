@@ -102,7 +102,7 @@ public sealed partial class MainView
             title,Tx("v3 窗口","front-window-kind"),
             Styled("row","margin-top:4px;gap:10px;justify-content:center;flex-wrap:nowrap;",start,close));
         if(custom)card.Children.Add(Styled("row","gap:10px;justify-content:center;",Btn("编辑",()=>OpenLayoutEditor(item.Key))));
-        else card.OnDoubleClick=_=>OpenLayoutEditor(item.Key);
+
         if(first)card.Id="FirstManageableWindowCard";
         return card;
     }
