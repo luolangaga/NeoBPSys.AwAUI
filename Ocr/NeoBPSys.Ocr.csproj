@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/**;WgcHost/**;RapidProbe/**</DefaultItemExcludes>
   </PropertyGroup>
-  <ItemGroup><EmbeddedResource Include="Assets/*.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/*.json" /><EmbeddedResource Include="Assets/BpRecognitionRegionExample.png"/></ItemGroup>
   <ItemGroup><Content Include="Runtime/**/*" Exclude="Runtime/wgc/*;Runtime/rapid/**/*" Link="OcrRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))"><Content Include="Runtime/wgc/NeoBPSys.WgcHost.exe" Link="OcrRuntime/wgc/NeoBPSys.WgcHost.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
   <Target Name="BuildWgcHost" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Inputs="$(MSBuildProjectDirectory)/WgcHost/Program.cs;$(MSBuildProjectDirectory)/WgcHost/NeoBPSys.WgcHost.csproj" Outputs="$(MSBuildProjectDirectory)/Runtime/wgc/NeoBPSys.WgcHost.exe">

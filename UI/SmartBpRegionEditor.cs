@@ -120,7 +120,8 @@ public sealed partial class MainView
         catch(Exception e){Root?.Host?.Dispatcher?.Post(()=>{if(ReferenceEquals(bpCancellation,cancellation))regionEditorStatus.Value=e.Message;});}
         finally{Root?.Host?.Dispatcher?.Post(()=>{if(ReferenceEquals(bpCancellation,cancellation)){bpCancellation=null;ocrBusy.Value=false;}cancellation.Dispose();});}
     }
-    Node SmartBpRegionEditorCard()
+    // Retained for old internal fixture field bindings; production uses the real independent window.
+    Node LegacySmartBpRegionEditorCard()
     {
        if(!showOcrRegions.Value)return Card("识别区域配置",TourTarget(Btn("自定义七个识别区域",()=>{showOcrRegions.Value=true;SelectOcrRegion(editedOcrRegion.Value);}),"SmartBpExpandRegions"));
        _=regionLayoutRevision.Value;
