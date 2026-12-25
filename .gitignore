@@ -21,3 +21,12 @@ NeoBPSys-Core-*.zip
 design/AwAReferenceCapture/
 Ocr/Runtime/wgc/NeoBPSys.WgcHost.exe
 vendor/local-feed/Luolan.AwA.FluentUI.0.1.0-preview.4.nupkg
+# Native CPU RapidOCR is rebuilt from pinned packages by Ocr/RapidProbe/Build-RapidRuntime.ps1.
+Ocr/Runtime/rapid/*.exe
+Ocr/Runtime/rapid/*.dll
+Ocr/Runtime/rapid/models/
+design/AlphaPresentationProof/
+design/ReviewR5Screenshots/
+design/FontRegistrationProof/
+design/LegacyPackageFrontendProof/
+design/WorkspacePackageProof/

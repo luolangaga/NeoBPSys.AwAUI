@@ -5,12 +5,20 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/**;WgcHost/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/**;WgcHost/**;RapidProbe/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup><EmbeddedResource Include="Assets/*.json" /></ItemGroup>
-  <ItemGroup><Content Include="Runtime/**/*" Exclude="Runtime/wgc/*" Link="OcrRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Content Include="Runtime/**/*" Exclude="Runtime/wgc/*;Runtime/rapid/**/*" Link="OcrRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))"><Content Include="Runtime/wgc/NeoBPSys.WgcHost.exe" Link="OcrRuntime/wgc/NeoBPSys.WgcHost.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
   <Target Name="BuildWgcHost" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Inputs="$(MSBuildProjectDirectory)/WgcHost/Program.cs;$(MSBuildProjectDirectory)/WgcHost/NeoBPSys.WgcHost.csproj" Outputs="$(MSBuildProjectDirectory)/Runtime/wgc/NeoBPSys.WgcHost.exe">
     <MSBuild Projects="WgcHost/NeoBPSys.WgcHost.csproj" Targets="Restore;Publish" Properties="Configuration=Release;RuntimeIdentifier=win-x64;PublishAot=true;PublishDir=$(MSBuildProjectDirectory)/Runtime/wgc/" BuildInParallel="false" />
+  </Target>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Content Include="Runtime/rapid/NeoBPSys.Ocr.RapidProbe.exe;Runtime/rapid/libSkiaSharp.dll;Runtime/rapid/onnxruntime.dll;Runtime/rapid/onnxruntime_providers_shared.dll" Link="OcrRuntime/rapid/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Include="Runtime/rapid/models/v5/ch_PP-OCRv5_mobile_det.onnx;Runtime/rapid/models/v5/ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx;Runtime/rapid/models/v5/latin_PP-OCRv5_rec_mobile_infer.onnx;Runtime/rapid/models/v5/ppocrv5_latin_dict.txt" Link="OcrRuntime/rapid/models/v5/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Include="Runtime/rapid/NOTICE.md;Runtime/rapid/LICENSE-*.txt" Link="OcrRuntime/rapid/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <Target Name="BuildRapidHost" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Inputs="$(MSBuildProjectDirectory)/RapidProbe/Program.cs;$(MSBuildProjectDirectory)/RapidProbe/NeoBPSys.Ocr.RapidProbe.csproj" Outputs="$(MSBuildProjectDirectory)/Runtime/rapid/NeoBPSys.Ocr.RapidProbe.exe">
+    <MSBuild Projects="RapidProbe/NeoBPSys.Ocr.RapidProbe.csproj" Targets="Restore;Publish" Properties="Configuration=Release;RuntimeIdentifier=win-x64;PublishAot=true;PublishDir=$(MSBuildProjectDirectory)/Runtime/rapid/" BuildInParallel="false"/>
   </Target>
 </Project>

@@ -69,5 +69,22 @@ if(args.Length>=2&&!args[0].StartsWith("--"))
   }
  }
 }
+if(args.Length==2&&args[0]=="--rapid-self")
+{
+  var profile=RapidNativeModelCatalog.Read().Single(p=>p.Bundled);
+  Console.WriteLine("MODEL FILES "+string.Join("|",RapidNativeModelCatalog.Verify(profile,null)));
+  using var engine=new NativeRapidOcr(profile);
+  var service=new SmartBpNativeService(engine);
+  var frame=await OcrFrame.LoadExplicitFileAsync(Path.Combine(args[1],"synthetic-table.png"));
+  var sw=System.Diagnostics.Stopwatch.StartNew();var raw=await engine.RecognizeAsync(frame);Console.WriteLine("PIPE-CPU ms="+sw.ElapsedMilliseconds+" "+raw.FullText.Replace("\n","|"));
+  Check(raw.Lines.Count>=30,"Rapid pipe actual lines");
+  sw.Restart();var repeat=await engine.RecognizeAsync(frame);Console.WriteLine("REPEAT ms="+sw.ElapsedMilliseconds);Check(ReferenceEquals(raw,repeat),"Rapid same frame reused");
+  sw.Restart();var actual=await service.RecognizePostGameAsync(frame);Console.WriteLine("TABLE ms="+sw.ElapsedMilliseconds);
+  foreach(var row in actual.Table.Rows)Console.WriteLine($"RAPID ROW {row.PlayerName}({row.CharacterName}) {string.Join(",",row.Values)}");
+  Check(actual.Table.Rows.Count==5,"Rapid exact rows");
+  Check(actual.Table.Rows.SelectMany(x=>x.Values).SequenceEqual(Enumerable.Range(1,5).SelectMany(r=>Enumerable.Range(1,5).Select(c=>$"{r}{c}"))),"Rapid exact 25 numerical cells");
+  var expected=Enumerable.Range(0,5).Select(i=>"Player"+i).ToArray();Check(actual.Table.Rows.Select(x=>x.PlayerName).Order().SequenceEqual(expected),"Rapid exact five Latin names");
+  Check(raw.Lines.All(x=>x.Confidence>=0&&x.Confidence<=1),"Rapid confidence bounded");
+}
 Console.WriteLine($"TOTAL {pass} PASS {fail} FAIL");
 return fail>0?1:0;

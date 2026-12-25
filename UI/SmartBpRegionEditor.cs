@@ -22,7 +22,8 @@ public sealed partial class MainView
     }
     readonly State<bool> showOcrRegions=new(false);
     readonly State<SmartBpRecognitionRegion> editedOcrRegion=new(SmartBpRecognitionRegion.PhaseTop);
-    readonly State<string> regionPreviewPath=new(""),regionEditorStatus=new("原版16:9布局"),regionX=new(""),regionY=new(""),regionWidth=new(""),regionHeight=new("");
+    readonly State<string> regionPreviewPath=new(""),regionEditorStatus=new("原版16:9布局");
+    readonly OcrTextDraft regionX=new(""),regionY=new(""),regionWidth=new(""),regionHeight=new("");
     int previewW=1660,previewH=934;
     Element? regionDragged;long regionPointerId;double regionDragStartX,regionDragStartY,regionDragDx,regionDragDy;
     SmartBpRecognitionRegionRect? regionDragOriginal;
@@ -32,7 +33,7 @@ public sealed partial class MainView
     {
       editedOcrRegion.Value=id;var r=ocrLayoutProfile.Regions[SmartBpRegionProfileCodec.Id(id)];
       string Percent(double v)=>(v*100).ToString("0.###",CultureInfo.InvariantCulture);
-      regionX.Value=Percent(r.X);regionY.Value=Percent(r.Y);regionWidth.Value=Percent(r.Width);regionHeight.Value=Percent(r.Height);
+      regionX.Value=Percent(r.X);regionY.Value=Percent(r.Y);regionWidth.Value=Percent(r.Width);regionHeight.Value=Percent(r.Height);Refresh();
     }
     void UpdateOcrRegion(SmartBpRecognitionRegion id,double x,double y,double w,double h)
     {
@@ -94,13 +95,13 @@ public sealed partial class MainView
     async Task TestOcrContactSheet()
     {
         if(ocrBusy.Value||string.IsNullOrWhiteSpace(regionPreviewPath.Value))return;
-        string path=regionPreviewPath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        string path=regionPreviewPath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrBusy.Value=true;
         try{
           var result=await Task.Run(async()=>{
             var frame=await OcrFrame.LoadExplicitFileAsync(path);
             var sheet=SmartBpOcrContactSheetBuilder.Build(frame,layout,Enum.GetValues<SmartBpRecognitionRegion>());
-            using var engine=CreateSelectedOcrEngine(models,lang,lib);var ocr=await engine.RecognizeAsync(sheet.Frame);
+            using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);var ocr=await engine.RecognizeAsync(sheet.Frame);
             var mapped=SmartBpOcrContactSheetMapper.MapLinesToRegions(ocr,sheet.Regions,out int unmapped);
             return (Preview:OcrFramePreview.Encode(sheet.Frame),Mapped:mapped,Unmapped:unmapped);
           });
@@ -120,11 +121,11 @@ public sealed partial class MainView
        overlay.Add(RegionOverlay(editedOcrRegion.Value,viewW,viewH,true));
        return Card("识别区域配置",
           Tx(ocrBusy.Value?"识别运行中，停止后才能修改。":"拖动边界或右下角把手，或直接输入百分比。仅使用明确选择的本地图像。","subtitle"),
-          Row(Btn("选择预览图",()=>_ = PickOcrRegionPreview()),Btn("导入配置",()=>_ = LoadOcrRegionProfile()),Btn("另存配置",()=>_ = SaveOcrRegionProfile()),Btn("拼接板OCR测试",()=>_ = TestOcrContactSheet()),Btn("设为启动默认",()=>Confirm("保存启动默认区域","替换本应用此前保存的区域配置；不会修改原版或其他文件。",SetPreferredOcrProfile)),Btn("还原原版",()=>{if(ocrBusy.Value)return;ocrLayoutProfile=SmartBpNativeService.ReadDefaultLayout();SelectOcrRegion(editedOcrRegion.Value);Refresh();}),Btn("收起",()=>showOcrRegions.Value=false)),
-          Box("wrap",Enum.GetValues<SmartBpRecognitionRegion>().Select(id=>(Node)Btn(BpRegionLabel(id),()=>SelectOcrRegion(id),id==editedOcrRegion.Value?"btn btn-primary":"btn")).ToArray()),
-          Styled("column",FormattableString.Invariant($"position:relative;width:{viewW}px;height:{viewH}px;overflow:hidden;"),overlay.ToArray()),
-          Row(Tx("X %"),Field(regionX.Value,s=>regionX.Value=s,"width:66px;"),Tx("Y %"),Field(regionY.Value,s=>regionY.Value=s,"width:66px;"),
-              Tx("宽 %"),Field(regionWidth.Value,s=>regionWidth.Value=s,"width:66px;"),Tx("高 %"),Field(regionHeight.Value,s=>regionHeight.Value=s,"width:66px;"),Btn("应用",ApplyOcrRegionNumbers)),
+          Row(Btn("选择预览图",()=>_ = PickOcrRegionPreview()),Btn("导入配置",()=>_ = LoadOcrRegionProfile()),TourTarget(Btn("另存配置",()=>_ = SaveOcrRegionProfile()),"SmartBpSaveRegionButton"),Btn("拼接板OCR测试",()=>_ = TestOcrContactSheet()),Btn("设为启动默认",()=>Confirm("保存启动默认区域","替换本应用此前保存的区域配置；不会修改原版或其他文件。",SetPreferredOcrProfile)),Btn("还原原版",()=>{if(ocrBusy.Value)return;ocrLayoutProfile=SmartBpNativeService.ReadDefaultLayout();SelectOcrRegion(editedOcrRegion.Value);Refresh();}),Btn("收起",()=>showOcrRegions.Value=false)),
+          TourTarget(Box("wrap",Enum.GetValues<SmartBpRecognitionRegion>().Select(id=>(Node)Btn(BpRegionLabel(id),()=>SelectOcrRegion(id),id==editedOcrRegion.Value?"btn btn-primary":"btn")).ToArray()),"SmartBpRegionListPanel"),
+          TourTarget(Styled("column",FormattableString.Invariant($"position:relative;width:{viewW}px;height:{viewH}px;overflow:hidden;"),overlay.ToArray()),"SmartBpRegionPreviewPanel"),
+          Row(Tx("X %"),TourTarget(Field(regionX.Value,s=>regionX.Value=s,"width:66px;"),"SmartBpInputRegionX"),Tx("Y %"),TourTarget(Field(regionY.Value,s=>regionY.Value=s,"width:66px;"),"SmartBpInputRegionY"),
+              Tx("宽 %"),TourTarget(Field(regionWidth.Value,s=>regionWidth.Value=s,"width:66px;"),"SmartBpInputRegionWidth"),Tx("高 %"),TourTarget(Field(regionHeight.Value,s=>regionHeight.Value=s,"width:66px;"),"SmartBpInputRegionHeight"),Btn("应用",ApplyOcrRegionNumbers)),
           Tx(regionEditorStatus.Value,"subtitle"));
     }
 }

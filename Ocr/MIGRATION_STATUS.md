@@ -85,3 +85,17 @@
 - 原版 lifecycle / postBP 纯文本算法和 contact sheet 原版几何完整迁入，区域级SHA256缓存；固定4/2/4/1槽业务快照与原格式 source-generated AOT 解析、查看/导入/导出，不含原始像素，导入数据不可信作实时OCR。
 - 赛后视觉分析已改写纯灰度原版阈值/连通域/闭运算，形态候选不能独立写入；缺失数值格三种真实OCR变体，只有原候选选择器确认才补且不覆盖原值。
 - 最新独立 Native AOT 54/54 已实际通过；再新增形态测试后 managed 57/57。主 UI 截图、鼠标拖放与真实游戏尚由主工程逐项验收。历史原代表帧二次 OCR / 强制重新协调 / 全量 Paddle 与 Rapid 多模型管理仍未完全等价。
+
+## 第四阶段：原版强制同步、分配身份、采集预览及输入修复
+
+- BpForceSyncPlanner + SmartBpForceSyncPage：原版阶段到 BanSur/BanHun/PickSur/PickHun/DistributeChara/PickSurTalent/PickHunTalent 映射，原 BanSur→BanHun→PickSur→PickHun 操作顺序，原显式空须先前已完成工作流位置，未知不自动清除。已提交角色纠正仅明确确认批量计划；强制同步预览冻结目标对局 GUID、比赛进程、队伍与成员、指导、槽位状态/角色、现场证据及全局禁用记录。执行过程中按实际核心服务逐步校验，取消/前提变化立即停止，有条件整批撤销，禁止覆盖别的比赛。原 CharacterTransitionQueue manual sync 抑制中间动画，呈现最终变化；普通自动 pick 使用原保留动画队列。
+- 角色分配锁定阶段需要真实 OCR 玩家ID 唯一匹配内部玩家，支持明确预览交换；三帧自动也必须玩家身份稳定，低可信/无ID的视觉位置不直接回填已锁定 Pick。原强制同步 replay NativeAOT 72/72 实际通过（含15项新回放断言）；之后加固的 UI/ID 需总工程编译验收。
+- 原版 ProductTour SmartBP 模型管理/捕获选择/开始捕获/预览/停止/完整BP流程与区域编辑相关真实目标 ID 已绑实际控件。选定窗口捕获、灰度内存实时预览与完整识别分离，页面快捷键 Ctrl+Alt+P/B/S/R 不注册系统全局热键。历史原始帧有界缓冲，可明确点击真实重识别，永不把旧历史结果冒充实时证据。
+- RapidOcrNet 4.2.0 本机可信包内 Latin 模型独立 Native AOT 试验：初始化251ms，检测生成英文表格933ms，五位玩家/25个值实际全部识别。已写 NativeRapidOcr CPU 侧车、模型 SHA256 清单和可选供应商UI；默认Tesseract，Latin仅用于英文/数字赛后，中文BP需已验证原版中文模型。新二进制管道完整实现后尚未实测，当前按指示优先修输入。Paddle/CUDA依赖和许可具体问题见 design/smartbp-ocr-provider-dependencies.md。
+- 所有 SmartBP 10 个 TextBox 通过宿主 Field 控件真实TextChanged写回与非Reactive草稿，避免每字重绘全页；SmartBpInputProof.cs 是仅启动 offscreen --capture-test 的10项实际焦点/DispatchTextInput双击键回归，主工程统一运行，不动用户实际窗口。
+
+## RapidOCR Native AOT actual CPU protocol acceptance
+
+Windows x64 `.NET 10` build reproduces via `powershell -File Ocr/RapidProbe/Build-RapidRuntime.ps1` (locked NuGet graph, all seven vendor/model SHA256 values independently matched against unchanged NuGet cache; only known payload copied). `RapidProbe/packages.lock.json` pins transitive package hashes, `runtime-manifest.json` pins actual runtime/model bytes. Build uses installed MSVC and SDK; full release write is local only. Runtime EXE hash from one isolated build `0F136D00D44B7A5D35DD9FE6FB5CB5CABA4E490BEF2484A6D5061FF6EECDFD49` differs from former staged `1B6DD1472E5DEF73B804A226F6C4F36D5A356ED1811CDE21F0A707A9257B85B2` due to separate build; generated executables are not source assets. No public redistribution claim; retain Apache-2.0/MIT and third-party notices; no CUDA or GPU files.
+
+Actual `--rapid-self` isolated client fixture: Native AOT 78/78 PASS, zero IL warning/error reported; actual grayscale input via persistent binary protocol gives five Latin names plus all 25 numeric cells, first frame 1010 ms, same-frame cache 0 ms, full table 707 ms. This is synthetic CPU OCR, not gameplay. Current default engine remains Tesseract. Latin model cannot establish Chinese/Japanese OCR parity; alternative profiles require verified original model files and explicit local selection. Total staged runtime 45,294,420 bytes including current local EXE/licenses, models and the three native DLLs (43.20 MiB). Logs under `OcrVerifyArtifacts/rapid-isolated` are local test artifacts and should not be committed.

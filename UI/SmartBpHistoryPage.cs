@@ -9,7 +9,7 @@ public sealed partial class MainView
 {
     BpHistoricalFrameReview? bpHistory;
     BpCatchUpReview? bpCatchUp;
-    readonly State<string> ocrSamplingMilliseconds=new("1500"),ocrHistoryStepLimit=new("8");
+    readonly OcrTextDraft ocrSamplingMilliseconds=new("1500"),ocrHistoryStepLimit=new("8");
     int OcrSamplingInterval()=>int.TryParse(ocrSamplingMilliseconds.Value,out var ms)?Math.Clamp(ms,500,5000):1500;
     int OcrHistorySteps()=>int.TryParse(ocrHistoryStepLimit.Value,out var steps)?Math.Clamp(steps,0,20):8;
     readonly State<bool> ocrCatchUpEnabled=new(false),ocrGuidanceSync=new(false);
@@ -56,6 +56,20 @@ public sealed partial class MainView
           Refresh();
         }finally{ocrReviewBusy=false;}
     }
+    async Task RerunArchivedFrame(BpHistoricalFrame frame)
+    {
+      if(ocrBusy.Value||forceSyncBusy.Value||frame.Raw is not {} pixels){Report("该历史帧像素已释放，或正在识别。");return;}
+      string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);
+      ocrBusy.Value=true;
+      try{var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);return await new SmartBpNativeService(engine,layout:layout).RecognizeBpAsync(pixels);});
+         Root?.Host?.Dispatcher?.Post(()=>ShowModal(()=>Box("column",Tx($"历史帧 #{frame.Sequence} · 重新真实识别","heading"),
+            Tx("使用当前区域配置重新识别旧帧，仅对比；不修改当前对局。","subtitle"),
+            Tx($"原阶段 {frame.Evidence.Phase} → 再识别阶段 {evidence.Phase}"),
+            new Image{Source=ImageSource.FromBytes(OcrFramePreview.Encode(pixels)),Style="width:550px;height:290px;object-fit:contain;"},
+            Box("column",evidence.Regions.Select(k=>(Node)Card(BpRegionLabel(k.Key),Tx(evidence.Text[k.Key].FullText))).ToArray()),Btn("返回历史回看",()=>ReviewArchivedFrame(frame)))));
+      }catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report(ex.Message));}
+      finally{Root?.Host?.Dispatcher?.Post(()=>ocrBusy.Value=false);}
+    }
     void ReviewArchivedFrame(BpHistoricalFrame frame)
     {
         if(!IsOcrSourceCurrent()){Report("对局已变更，旧的历史帧只供查看。");}
@@ -66,7 +80,7 @@ public sealed partial class MainView
             Box("column",frame.Evidence.Regions.Select(e=>(Node)Card(BpRegionLabel(e.Key),
                 Tx(string.Join(" / ",(e.Value.Result.PickedHun is {} h?new[]{h}:e.Value.Result.Slots.ToArray()).Select(x=>x.CharacterName))),
                 Tx(frame.Evidence.Text.TryGetValue(e.Key,out var raw)?raw.FullText:"","subtitle"))).ToArray()),
-            Btn("关闭",CloseModal)));
+            Row(frame.Raw!=null?Btn("重新真实识别该历史帧",()=>_ = RerunArchivedFrame(frame)):Tx("无原始像素可重识别"),Btn("关闭",CloseModal))));
     }
     async Task ExportOcrBusinessSnapshot()
     {
@@ -93,7 +107,7 @@ public sealed partial class MainView
         var review=bpCatchUp;
         var nodes=new List<Node>{
           Tx(ocrHistoryStatus.Value,"subtitle"),
-          Row(Tx("采样间隔 ms（500–5000）"),Field(ocrSamplingMilliseconds.Value,s=>ocrSamplingMilliseconds.Value=s,"width:90px;"),Tx("回溯步骤（0–20）"),Field(ocrHistoryStepLimit.Value,s=>ocrHistoryStepLimit.Value=s,"width:70px;")),
+          Row(Tx("采样间隔 ms（500–5000）"),TourTarget(Field(ocrSamplingMilliseconds.Value,s=>ocrSamplingMilliseconds.Value=s,"width:90px;"),"SmartBpInputSampling"),Tx("回溯步骤（0–20）"),TourTarget(Field(ocrHistoryStepLimit.Value,s=>ocrHistoryStepLimit.Value=s,"width:70px;"),"SmartBpInputHistorySteps")),
           Row(Btn("导出识别快照",()=>_ = ExportOcrBusinessSnapshot()),Btn("导入快照查看",()=>_ = ImportOcrBusinessSnapshot())),
           Row(Btn(ocrCatchUpEnabled.Value?"历史补帧：已启用":"启用历史补帧",()=>{if(ocrCatchUpEnabled.Value){ocrCatchUpEnabled.Value=false;return;}Confirm("启用历史补帧","仅从同一对局真正采集的连续三帧可信证据，补前序仍未提交空槽。当前帧明确角色或空位、所有已提交状态保持不动。",()=>ocrCatchUpEnabled.Value=true);}),
               Btn(ocrGuidanceSync.Value?"引导同步：已启用":"启用引导同步",()=>{if(ocrGuidanceSync.Value){ocrGuidanceSync.Value=false;return;}Confirm("启用引导同步","只有前序业务步骤全部提交且已确认阶段时，才同步引导步骤。不自动改变比赛进程，不跳页面。",()=>ocrGuidanceSync.Value=true);})),

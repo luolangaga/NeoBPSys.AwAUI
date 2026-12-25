@@ -9,8 +9,9 @@ using CoreProgress=neo_bpsys_wpf.Core.Enums.GameProgress;
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
-    readonly State<string> ocrModelFolder=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","tessdata")), ocrLibraryPath=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","win-x64","tesseract50.dll")), ocrLanguages=new("chi_sim+eng"),
-        ocrImagePath=new(""), ocrStatus=new("选择明确的本地比赛图片后开始。");
+    sealed class OcrTextDraft(string value){public string Value{get;set;}=value;}
+    readonly OcrTextDraft ocrModelFolder=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","tessdata")),ocrLibraryPath=new(Path.Combine(AppContext.BaseDirectory,"OcrRuntime","win-x64","tesseract50.dll")),ocrLanguages=new("chi_sim+eng"),ocrImagePath=new("");
+    readonly State<string> ocrStatus=new("选择明确的本地比赛图片后开始。");
     readonly State<bool> ocrBusy=new(false);
     SmartBpEvidence? smartBpEvidence;
     object? ocrSourceGame;
@@ -81,11 +82,12 @@ public sealed partial class MainView
     readonly State<string> selectedWindowName=new("未选择窗口");
     void ChooseGameWindow()
     {
+        if(previewCaptureRunning.Value||ocrBusy.Value||forceSyncBusy.Value){Report("请先停止当前采集/识别再切换窗口。");return;}
         if(!OperatingSystem.IsWindows()){Report("当前平台不支持窗口捕获");return;}
         var choices=ExplicitWindowFrameSource.EnumerateVisibleWindows();
         ShowModal(()=>Box("column",Tx("仅选择正在导播的游戏窗口","heading"),
             Tx("不会捕获其他窗口或整个桌面。仅开始后才采集所选窗口。","subtitle"),
-            Box("column",choices.Select(w=>(Node)Btn(w.DisplayName,()=>{selectedGameWindow=w;selectedWindowName.Value=w.DisplayName;CloseModal();})).ToArray()),
+            Box("column",choices.Select(w=>(Node)Btn(w.DisplayName,()=>{selectedGameWindow=w;selectedWindowName.Value=w.DisplayName;lastOcrCaptureFrame=null;previewCaptureStatus.Value="已选择窗口，等待采集";CloseModal();})).ToArray()),
             Btn("取消",CloseModal)));
     }
     static ulong FrameFingerprint(OcrFrame frame)
@@ -98,12 +100,12 @@ public sealed partial class MainView
     {
         if(forceSyncBusy.Value||ocrBusy.Value||selectedGameWindow is not {} window)return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        int samplingInterval=OcrSamplingInterval();bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        int samplingInterval=OcrSamplingInterval();bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         ocrStatus.Value="正在监视选定窗口；识别结果等待核对。";
         smartBpEvidence=null;
         try{
             await Task.Run(async()=>{
-                using var engine=CreateSelectedOcrEngine(models,lang,lib);var service=new SmartBpNativeService(engine,layout:layout);
+                using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);var service=new SmartBpNativeService(engine,layout:layout);
                 using var wgcSource=useWgc?new WgcSelectedWindowFrameSource(window):null;
                 ISelectedFrameSource source=wgcSource is null?new ExplicitWindowFrameSource(window):wgcSource;ulong? previous=null;var tracker=new BpStableEvidenceTracker();SmartBpEvidence? cached=null;
                 while(!cancellation.IsCancellationRequested)
@@ -119,6 +121,7 @@ public sealed partial class MainView
                     var operations=tracker.Observe(evidence);var gate=tracker.Gate;var frameSequence=history.Add(frame,evidence,DateTimeOffset.UtcNow);
                     Root?.Host?.Dispatcher?.Post(async()=>{
                         if(cancellation.IsCancellationRequested)return;
+                        UpdateCaptureFrame(frame);
                         if(!ReferenceEquals(game,sourceGame)||game.GameProgress!=sourceProgress||!ReferenceEquals(game.SurTeam,surTeam)||!ReferenceEquals(game.HunTeam,hunTeam)){
                             ocrAutoApply.Value=false;cancellation.Cancel();ocrStatus.Value="对局或队伍已变更，持续识别已停止。";return;}
                         smartBpEvidence=evidence;ocrSourceGame=sourceGame;ocrSourceProgress=sourceProgress;ocrSourceSurTeam=surTeam;ocrSourceHunTeam=hunTeam;
@@ -138,22 +141,17 @@ public sealed partial class MainView
     async Task PickOcrModelFolder()
     {
         var result=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="选择已安装的 Tesseract tessdata 模型目录"});
-        if(result.IsOk&&result.Value?.Path is {} p)ocrModelFolder.Value=p;
+        if(result.IsOk&&result.Value?.Path is {} p){ocrModelFolder.Value=p;Refresh();}
     }
     async Task PickOcrImage()
     {
         var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择当前比赛画面的 PNG/BMP 文件",AllowMultiple=false});
-        if(result.IsOk&&result.Value?.FirstOrDefault()?.Path is {} p){ocrImagePath.Value=p;smartBpEvidence=null;ocrStatus.Value="已选择图片。";}
-    }
-    NativeTesseractOcr CreateSelectedOcrEngine(string models,string lang,string library)
-    {
-        if(string.IsNullOrWhiteSpace(models))throw new InvalidOperationException("请先在 SmartBP 页面配置模型目录及可信本地 Tesseract 运行库。");
-        return new NativeTesseractOcr(models,lang,string.IsNullOrWhiteSpace(library)?null:library);
+        if(result.IsOk&&result.Value?.FirstOrDefault()?.Path is {} p){ocrImagePath.Value=p;smartBpEvidence=null;ocrStatus.Value="已选择图片。";Refresh();}
     }
     async Task<PostGameRecognition> RecognizePostGameSelectedAsync(string path,CancellationToken token)
     {
-        string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
-        return await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib);
+        string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
+        return await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice,postGame:true);
             return await new SmartBpNativeService(engine).RecognizePostGameAsync(new ExplicitFileFrameSource(path),token);
         },token);
     }
@@ -161,10 +159,10 @@ public sealed partial class MainView
     {
         if(forceSyncBusy.Value||ocrBusy.Value||string.IsNullOrWhiteSpace(ocrImagePath.Value))return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         smartBpEvidence=null;ocrStatus.Value="正在本地识别，等待真实 OCR 结果…";
         try{
-            var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib);
+            var evidence=await Task.Run(async()=>{using var engine=CreateSelectedOcrEngine(models,lang,lib,providerChoice);
                 return await new SmartBpNativeService(engine,layout:layout).RecognizeBpAsync(new ExplicitFileFrameSource(path),token:cancellation.Token);
             },cancellation.Token);
             Root?.Host?.Dispatcher?.Post(()=>{if(cancellation.IsCancellationRequested)return;
@@ -183,12 +181,19 @@ public sealed partial class MainView
         if(!IsOcrSourceCurrent()){Report("对局已变化，请重新识别");return;}
         if(slot.SlotState!=SmartBpRecognizedSlotState.Selected)return;
         var camp=region is SmartBpRecognitionRegion.LeftTop or SmartBpRecognitionRegion.RightBottom?CoreCamp.Hun:CoreCamp.Sur;
+        int targetIndex=slot.Index;var sourceEvidence=smartBpEvidence;
+        if(region==SmartBpRecognitionRegion.LeftBottom&&sourceEvidence?.Phase is ("求生者选择角色中" or "求生者选择天赋中")){
+           if(string.IsNullOrWhiteSpace(slot.PlayerId)){Report("分配阶段需明确玩家 ID，否则请打开选角页面人工核对。");return;}
+           string id=SmartBpOcrTextResolver.NormalizeForMatch(slot.PlayerId);
+           var matches=game.SurPlayerList.Select((p,i)=>(p,i)).Where(x=>SmartBpOcrTextResolver.NormalizeForMatch(x.p.Member.Name)==id).ToArray();
+           if(matches.Length!=1){Report("玩家身份不唯一，未应用。");return;}targetIndex=matches[0].i;
+        }
         var character=selection.ResolveCharacter(slot.CharacterName,camp);
         if(character is null){Report("当前角色库无法匹配 "+slot.CharacterName);return;}
-        Confirm("确认 BP 识别", $"{BpRegionLabel(region)} · 槽位 {slot.Index+1} · {character.Name}",()=>{
-            if(!IsOcrSourceCurrent()){Report("对局已变化，未写入");return;}
-            if(region is SmartBpRecognitionRegion.LeftTop or SmartBpRecognitionRegion.RightTop)BanCommit(camp,slot.Index,character);
-            else if(camp==CoreCamp.Hun||slot.Index>=0&&slot.Index<game.SurPlayerList.Count)PickCommit(camp,slot.Index,character);
+        Confirm("确认 BP 识别", $"{BpRegionLabel(region)} · 槽位 {targetIndex+1} · {character.Name}",()=>{
+            if(!IsOcrSourceCurrent()||!ReferenceEquals(sourceEvidence,smartBpEvidence)){Report("对局或当前识别证据已变化，未写入");return;}
+            if(region is SmartBpRecognitionRegion.LeftTop or SmartBpRecognitionRegion.RightTop)BanCommit(camp,targetIndex,character);
+            else if(camp==CoreCamp.Hun||targetIndex>=0&&targetIndex<game.SurPlayerList.Count)PickCommit(camp,targetIndex,character);
         });
     }
     Node SmartBpPage()
@@ -196,23 +201,23 @@ public sealed partial class MainView
         _=revision.Value;
         var nodes=new List<Node>{
             Tx("SmartBP 智能识别","heading"),
-            Card("本地 OCR 引擎",Tx("Tesseract 原生 C API · Native AOT 兼容 · 不上传图片","subtitle"),
-                Row(Field(ocrModelFolder.Value,s=>ocrModelFolder.Value=s,"width:320px;"),Btn("选择模型目录",()=>_ = PickOcrModelFolder())),
+            TourTarget(Card("本地 OCR 引擎",Tx("Tesseract 原生 C API · Native AOT 兼容 · 不上传图片","subtitle"),
+                Row(TourTarget(Field(ocrModelFolder.Value,s=>ocrModelFolder.Value=s,"width:320px;"),"SmartBpInputModelFolder"),Btn("选择模型目录",()=>_ = PickOcrModelFolder())),
                 Tx("可信本地原生运行库 DLL 的绝对路径（Windows 需要配置；不要选择陌生 DLL）","subtitle"),
-                Field(ocrLibraryPath.Value,s=>ocrLibraryPath.Value=s,"width:100%;"),
-                Row(Tx("语言模型"),Field(ocrLanguages.Value,s=>ocrLanguages.Value=s,"width:200px;"))),
+                TourTarget(Field(ocrLibraryPath.Value,s=>ocrLibraryPath.Value=s,"width:100%;"),"SmartBpInputLibrary"),
+                Row(Tx("语言模型"),TourTarget(Field(ocrLanguages.Value,s=>ocrLanguages.Value=s,"width:200px;"),"SmartBpInputLanguages")),SmartBpRapidProviderControls()),"SmartBpOcrModelManagementCard"),
             Card("识别画面",Tx("使用原版 16:9 SmartBP 七区域坐标；当前入口为显式本地图片。","subtitle"),
-                Row(Field(ocrImagePath.Value,s=>{ocrImagePath.Value=s;smartBpEvidence=null;Refresh();},"width:320px;"),Btn("选择 BP 图片",()=>_ = PickOcrImage())),
+                Row(TourTarget(Field(ocrImagePath.Value,s=>{ocrImagePath.Value=s;smartBpEvidence=null;},"width:320px;"),"SmartBpInputImagePath"),Btn("选择 BP 图片",()=>_ = PickOcrImage())),
                 Row(Btn(ocrBusy.Value?"识别中…":"开始识别",()=>_ = StartBpOcr(),"btn btn-primary"),Btn("停止",()=>bpCancellation?.Cancel())),
                 Tx(ocrStatus.Value)),
             Card("持续监视选定的游戏窗口",Tx(selectedWindowName.Value,"subtitle"),
-                Row(Btn("选择窗口",ChooseGameWindow),Btn("开始持续识别",()=>_ = StartContinuousBp(),"btn btn-primary"),Btn("停止",()=>bpCancellation?.Cancel())),
+                SmartBpCaptureControls(),
                 Row(Btn(ocrUseWgc.Value?"捕获：Windows Graphics Capture":"捕获：PrintWindow",()=>{if(!ocrBusy.Value)ocrUseWgc.Value=!ocrUseWgc.Value;})),
                 Row(Btn(ocrAutoApply.Value?"自动填充：已启用":"启用稳定自动填充",()=>{if(ocrAutoApply.Value){ocrAutoApply.Value=false;return;}Confirm("启用自动 BP","只在明确识别的阶段、连续三帧均可信时填入待提交空槽。不会清除或覆盖已提交结果，不会切局。",()=>ocrAutoApply.Value=true);}),Btn("撤销最后一项自动填充",UndoLastOcr)),
                 Tx(ocrGateText.Value,"subtitle"),
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };
-        nodes.Add(SmartBpForceSyncCard());nodes.Add(SmartBpRegionEditorCard());nodes.Add(SmartBpHistoryCard());
+        nodes.Add(SmartBpForceSyncCard());nodes.Add(TourTarget(SmartBpRegionEditorCard(),"SmartBpPostGamePreviewPanel"));nodes.Add(SmartBpHistoryCard());
         if(smartBpEvidence is {} evidence){
             nodes.Add(Card("阶段识别",Tx(evidence.Phase,"heading"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));
             foreach(var part in evidence.Regions){
@@ -225,6 +230,6 @@ public sealed partial class MainView
             }
             nodes.Add(Card("原始识别证据",evidence.Text.Select(e=>(Node)Box("column",Tx(BpRegionLabel(e.Key),"title"),Tx(e.Value.FullText))).ToArray()));
         }
-        return Box("column",nodes.ToArray());
+        return new Div{Class="column",TabIndex=0,OnKeyDown=SmartBpPageKey,Children=[..nodes]};
     }
 }
