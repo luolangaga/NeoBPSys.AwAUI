@@ -13,6 +13,7 @@ public sealed partial class MainView
     // Isolated, offscreen native UI test. No external mouse/keyboard injection.
     void BeginMatchInputProof()
     {
+        if (NeoApplication.CaptureTest && InitialPage=="match-input-proof" && Environment.GetEnvironmentVariable("NEOBP_ROLE_COMBO_PROOF") is string roleOutput) { BeginRoleComboProof(roleOutput); return; }
         if(matchInputProofStarted||!NeoApplication.CaptureTest||InitialPage!="match-input-proof"||
            Environment.GetEnvironmentVariable("NEOBP_MATCH_INPUT_FIXTURE_ROOT") is not {} output||
            Root?.Host?.Dispatcher is not {} dispatcher)return;

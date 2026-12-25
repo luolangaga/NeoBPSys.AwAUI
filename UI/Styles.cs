@@ -92,6 +92,16 @@ protected override string? GlobalStyleSheet => """
 .app .fwtb-lane{flex:1 1 0;max-width:none}
 .app .fwtb-spacer{flex:0 0 0;min-width:0;width:0}
 .app .fw-input-combo .aw-autocomplete-box-button::before{content:none;display:none}
+/* Fluent ComboBox flyouts are portaled outside .app. Match WinUI 3's overlay
+   scrollbar in both themes rather than the engine's default white track. */
+.aw-combobox-popup,.aw-autocomplete-box-popup{scrollbar-width:thin;scrollbar-color:var(--TextFillColorTertiaryBrush,#777) transparent;}
+.aw-autocomplete-box-popup[data-fw-editable-combo]{border-radius:8px;border-color:var(--SurfaceStrokeColorFlyoutBrush,var(--ComboBoxDropDownBorderBrush));padding:4px;gap:2px;}
+.aw-autocomplete-box-popup[data-fw-editable-combo]>.aw-autocomplete-box-item{padding:5px 9px;min-height:32px;border-radius:4px;}
+.aw-autocomplete-box-popup[data-fw-editable-combo]>.aw-autocomplete-box-item[aria-selected="true"]::before{top:50%;margin-top:-8px;}
+.app .fw-input-combo.aw-autocomplete-box .aw-autocomplete-box-button{width:32px;min-width:32px;height:30px;background:transparent;border:0;border-radius:4px;}
+.app .fw-input-combo.aw-autocomplete-box .aw-autocomplete-box-button:hover{background-color:var(--SubtleFillColorSecondaryBrush,transparent);}
+.app .fw-input-combo.aw-autocomplete-box .aw-autocomplete-box-button:active{background-color:var(--SubtleFillColorTertiaryBrush,transparent);}
+.app .fw-input-combo.aw-autocomplete-box:has([part="input"][aria-expanded="true"]) .aw-autocomplete-box-button{background-color:transparent;}
 .app .content{scrollbar-width:thin;scrollbar-color:#777 transparent}
 .data-stat-card .afu-edit{min-height:35px;}
 .data-stat-card .afu-input{height:33px;}
