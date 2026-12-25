@@ -2,13 +2,13 @@
 namespace NeoBPSys.AwAUI.Ocr;
 public enum BpGateKind { Unknown, CharacterBp, TalentRecovery, TalentLocked, Rules, Lobby, Transition, PostBp }
 public sealed record BpSceneGate(BpGateKind Kind,SmartBpRecognitionRegion? EligibleRegion,bool Stop,string Reason);
-public sealed record BpStableOperation(SmartBpRecognitionRegion Region,int Index,string Character,double Confidence,string Phase);
+public sealed record BpStableOperation(SmartBpRecognitionRegion Region,int Index,string Character,double Confidence,string Phase,string? PlayerId=null);
 
 /// <summary>Stateful stable evidence accumulator. A new round/source needs a new tracker.
 /// No empty/unknown evidence ever results in an operation. It does not switch rounds or progress.</summary>
 public sealed class BpStableEvidenceTracker(int requiredFrames=3)
 {
-    readonly Dictionary<(SmartBpRecognitionRegion Region,int Index),(string Character,int Count)> candidates=[];
+    readonly Dictionary<(SmartBpRecognitionRegion Region,int Index),(string Character,string? PlayerId,int Count)> candidates=[];
     readonly HashSet<(SmartBpRecognitionRegion Region,int Index,string Character)> emitted=[];
     string lastPhase="";
     public BpSceneGate Gate {get;private set;}=new(BpGateKind.Unknown,null,false,"No evidence");
@@ -55,7 +55,8 @@ public sealed class BpStableEvidenceTracker(int requiredFrames=3)
         if(Gate.EligibleRegion is not {} r||!evidence.Regions.TryGetValue(r,out var region)){candidates.Clear();lastPhase="";return [];}
         if(lastPhase!=evidence.Phase){candidates.Clear();lastPhase=evidence.Phase;}
         IReadOnlyList<SmartBpRecognizedPlayerCharacterSlot> slots=region.Result.PickedHun is {} h?[h]:region.Result.Slots;
-        var safe=slots.Where(s=>s.SlotState==SmartBpRecognizedSlotState.Selected&&s.IsAutoApplySafe&&s.RecognitionConfidence>=.9&&
+        bool requiresIdentity=r==SmartBpRecognitionRegion.LeftBottom&&evidence.Phase is ("求生者选择角色中" or "求生者选择天赋中");
+        var safe=slots.Where(s=>(!requiresIdentity||!string.IsNullOrWhiteSpace(s.PlayerId))&&s.SlotState==SmartBpRecognizedSlotState.Selected&&s.IsAutoApplySafe&&s.RecognitionConfidence>=.9&&
                 !SmartBpBusinessStateParser.IsUnselected(s.CharacterName))
             .GroupBy(s=>s.CharacterName,StringComparer.Ordinal).Where(g=>g.Count()==1).Select(g=>g.Single())
             .GroupBy(s=>s.Index).Where(g=>g.Count()==1).Select(g=>g.Single()).ToArray();
@@ -64,10 +65,10 @@ public sealed class BpStableEvidenceTracker(int requiredFrames=3)
         var output=new List<BpStableOperation>();
         foreach(var s in safe){
             var key=(r,s.Index);
-            int count=candidates.TryGetValue(key,out var prev)&&prev.Character==s.CharacterName?prev.Count+1:1;
-            candidates[key]=(s.CharacterName,Math.Min(count,requiredFrames));
+            int count=candidates.TryGetValue(key,out var prev)&&prev.Character==s.CharacterName&&(!requiresIdentity||prev.PlayerId==s.PlayerId)?prev.Count+1:1;
+            candidates[key]=(s.CharacterName,s.PlayerId,Math.Min(count,requiredFrames));
             if(count>=Math.Max(2,requiredFrames)&&emitted.Add((r,s.Index,s.CharacterName)))
-                output.Add(new(r,s.Index,s.CharacterName,s.RecognitionConfidence,evidence.Phase));
+                output.Add(new(r,s.Index,s.CharacterName,s.RecognitionConfidence,evidence.Phase,s.PlayerId));
         }
         return output;
     }

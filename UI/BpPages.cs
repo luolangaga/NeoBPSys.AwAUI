@@ -22,7 +22,7 @@ public sealed partial class MainView
       void BanMap(MapV2 map,bool value){if(!map.CanBeBanned&&value)return;map.IsBanned=value;map.OperationTeam=value?TeamFrom(mapBanTeam.Value):null;Refresh();}
       Node MapBanButton(MapV2 map,bool global=false)=>new AwA.FluentUI.ToggleButton{
          IsChecked=global?map.IsGloballyDisabled:map.IsBanned,IsEnabled=global?map.CanBeGloballyDisabled:map.CanBeBanned,Style="margin:0 10px 10px 0;",
-         Children=[Box("column",Pic(map.ImageSource?.FilePath,276,73,"cover"),Tx(MapLabel(map)))],
+         Children=[Box("column",AssetPic(map.ImageSource,276,73,"cover"),Tx(MapLabel(map)))],
          IsCheckedChanged=v=>{if(global){if(!map.CanBeGloballyDisabled)return;map.IsGloballyDisabled=v==true;if(map.IsGloballyDisabled){map.IsBanned=false;map.OperationTeam=null;}Refresh();}else BanMap(map,v==true);}
       };
       return Box("column",
@@ -31,7 +31,7 @@ public sealed partial class MainView
           Btn("重置地图BP",()=>Confirm("重置地图BP","是否清除选图、禁图及全局禁用？",()=>{game.ResetMapBp();Refresh();})))),
         Card("选择地图",Row(Tx("操作队伍"),TeamSelector(mapTeam)),new AwA.FluentUI.ComboBox{
            ItemsSource=maps,Style="width:400px;",SelectedIndex=Array.FindIndex(maps,m=>m.MapName==game.PickedMap),IsItemEnabled=obj=>obj is MapV2 m&&m.CanBePicked,ItemText=obj=>obj is MapV2 m?MapLabel(m):"",
-           ItemTemplate=obj=>obj is MapV2 m?Row(Pic(m.ImageSource?.FilePath,200,53,"cover"),Tx(MapLabel(m))):Tx(""),
+           ItemTemplate=obj=>obj is MapV2 m?Row(AssetPic(m.ImageSource,200,53,"cover"),Tx(MapLabel(m))):Tx(""),
            SelectionChanged=obj=>{if(obj is MapV2 m)SetMap(m);}
         }),
         Card("禁用地图",Row(Btn("全局禁用地图",()=>ShowModal(()=>Box("column",Tx("全局禁用地图","heading"),Box("wrap",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,true)).ToArray()),Btn("关闭",CloseModal)))),Tx("操作队伍"),TeamSelector(mapBanTeam)),
@@ -68,7 +68,7 @@ public sealed partial class MainView
          Text=draft.Text,TextChanged=text=>{draft.Text=text;draft.Candidate=null;draft.Error=null;},
          SelectionChanged=obj=>{if(obj is Character c){draft.Candidate=c;draft.Text=c.Name;draft.Error=null;if(simple)Commit();else Refresh();}else if(simple&&string.IsNullOrWhiteSpace(draft.Text)){commit(null,true);Refresh();}}
       };
-      Node body=simple?combo:Row(Box("column",combo,Pic((draft.Candidate??selected)?.HeaderImage?.FilePath,100,100,"cover")),new AwA.FluentUI.Button("✓ 确认",_=>Commit()){IsEnabled=active,Style="align-self:flex-start;margin-left:2px;"});
+      Node body=simple?combo:Row(Box("column",combo,AssetPic(key.StartsWith("pick",StringComparison.Ordinal)?(draft.Candidate??selected)?.HeaderImage:(draft.Candidate??selected)?.HeaderImageSingleColor,100,100,"cover")),new AwA.FluentUI.Button("✓ 确认",_=>Commit()){IsEnabled=active,Style="align-self:flex-start;margin-left:2px;"});
       return new Div{Key=draftKey,Style="display:flex;flex-direction:column;gap:2px;margin:0 10px 10px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#d3a900;height:13px;"},body]};
     }
     Node BanPage(Camp camp)
@@ -88,16 +88,14 @@ public sealed partial class MainView
     async void PickCommit(Camp camp,int index,Character? c,bool empty=false)
     {
       try{
-        bool hadOld=(camp==Camp.Sur?game.SurPlayerList[index].Character:game.HunPlayer.Character)!=null;
-        if(camp==Camp.Sur){if(empty)await selection.CommitEmptySurvivorPickAsync(index,false);else await selection.SelectSurvivorAsync(index,c,false,recordGlobal.Value);}
-        else if(empty)await selection.CommitEmptyHunterPickAsync(false);
-        else await selection.SelectHunterAsync(c,false,recordGlobal.Value);
-        PublishBehavior("Selection.CharacterPick",new Dictionary<string,object?>{["Camp"]=camp.ToString(),["PlayerIndex"]=camp==Camp.Sur?index:-1,["HasOldCharacter"]=hadOld});
+        if(camp==Camp.Sur){if(empty)await selection.CommitEmptySurvivorPickAsync(index,true);else await selection.SelectSurvivorAsync(index,c,true,recordGlobal.Value);}
+        else if(empty)await selection.CommitEmptyHunterPickAsync(true);
+        else await selection.SelectHunterAsync(c,true,recordGlobal.Value);
         Refresh();
       }catch(Exception ex){Report(ex.Message);}
     }
     async Task SwapPicks(int from,int to){
-      try{await selection.SwapSurvivorsAsync(from,to,false);PublishBehavior("Selection.CharacterSwap",new Dictionary<string,object?>{["Camp"]="Sur",["SourceIndex"]=from,["TargetIndex"]=to});CloseModal();Refresh();}catch(Exception ex){Report(ex.Message);}
+      try{await selection.SwapSurvivorsAsync(from,to,true);CloseModal();Refresh();}catch(Exception ex){Report(ex.Message);}
     }
     Node PickPage()
     {
@@ -112,11 +110,12 @@ public sealed partial class MainView
       Node SurSelector(Player p,int i)=>Box("column",Tx(p.Member.Name),
          SelectorCard("pickSur"+i,Camp.Sur,p.Character,c=>Unavailable(Camp.Sur,i,c),(value,empty)=>PickCommit(Camp.Sur,i,value,empty)),Btn("交换位置",()=>ShowSwap(i)));
       return Box("wrap",
-        Card("选择求生者",new AwA.FluentUI.CheckBox{Content="允许角色重选",IsChecked=allowReselect.Value,IsCheckedChanged=v=>allowReselect.Value=v==true},
-          Box("wrap",game.SurPlayerList.Select((p,i)=>SurSelector(p,i)).ToArray())),
+        TourTarget(Card("选择求生者",new AwA.FluentUI.CheckBox{Content="允许角色重选",IsChecked=allowReselect.Value,IsCheckedChanged=v=>allowReselect.Value=v==true},
+          Box("wrap",game.SurPlayerList.Select((p,i)=>SurSelector(p,i)).ToArray())),"SurvivorPickSelectorGroupBorder"),
         Card("选择监管者",Tx(game.HunPlayer.Member.Name),SelectorCard("pickHun",Camp.Hun,game.HunPlayer.Character,c=>Unavailable(Camp.Hun,0,c),(value,empty)=>PickCommit(Camp.Hun,0,value,empty))),
-        Card("全局禁用记录",new AwA.FluentUI.CheckBox{Content="自动记录",IsChecked=recordGlobal.Value,IsCheckedChanged=v=>recordGlobal.Value=v==true},RecordPanel(home),RecordPanel(away)));
+        TourTarget(Card("全局禁用记录",new AwA.FluentUI.CheckBox{Content="自动记录",IsChecked=recordGlobal.Value,IsCheckedChanged=v=>recordGlobal.Value=v==true},RecordPanel(home),RecordPanel(away)),"GlobalBanRecordPanel"));
     }
 }
+
 
 

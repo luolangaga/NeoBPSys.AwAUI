@@ -40,7 +40,7 @@ public sealed partial class MainView
    },(path,edited)=>FrontedPackageExport.SaveNew(path,key,edited,pkg,EditedBehaviorPath(key,pkg)),()=>OpenBehaviorEditor(key,pkg));window.Show();
   }catch(Exception e){Report("设计器启动失败："+e.Message);}
  }
- sealed class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors):Component
+ sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors):Component
  {
   readonly State<int> update=new(0); readonly State<string> selection=new(""),status=new(""),query=new("");
   readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"));
@@ -101,7 +101,7 @@ public sealed partial class MainView
    if(!initialized){initialized=true;selection.Value=layout.Controls.FirstOrDefault()?.Name??"";var first=layout.Controls.FirstOrDefault();if(first!=null){x=first.X.ToString(CultureInfo.InvariantCulture);y=first.Y.ToString(CultureInfo.InvariantCulture);w=first.Width?.ToString(CultureInfo.InvariantCulture)??"";h=first.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=first.Name+"_Copy";}background=layout.BackgroundImage??"";}
    var c=layout.Controls.FirstOrDefault(c=>c.Name==selection.Value);
    var controls=layout.Controls.Where(c=>string.IsNullOrWhiteSpace(query.Value)||c.Name.Contains(query.Value,StringComparison.OrdinalIgnoreCase)||c.Type.Contains(query.Value,StringComparison.OrdinalIgnoreCase)).Select(c=>new Div{Style="padding:6px;border-radius:4px;background:"+(c.Name==selection.Value?"#cfe5ff":"#f5f6f7")+";cursor:pointer;",OnClick=_=>Select(c.Name),Children=[Label(c.Name+" · "+c.Type)]});
-   var left=Column(Label("控件树"),FieldBox("搜索",query.Value,s=>query.Value=s),new Div{Style="height:540px;overflow:auto;display:flex;flex-direction:column;gap:2px;",Children=[..controls]});
+   var left=TourTarget(Column(Label("控件树"),FieldBox("搜索",query.Value,s=>query.Value=s),new Div{Style="height:540px;overflow:auto;display:flex;flex-direction:column;gap:2px;",Children=[..controls],Id="LayerPanelScrollViewer"}),"LayerPanelHostGrid");
    var paneW=550d;var paneH=Math.Min(440,paneW*layout.CanvasHeight/layout.CanvasWidth);paneW=Math.Min(paneW,paneH*layout.CanvasWidth/layout.CanvasHeight);
    var preview=new FrontedCanvas{Key="preview-"+update.Value,Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=paneW,InitialHeight=paneH,TrackWindowSize=false};
    var items=new List<Node>{Label("属性编辑"),Label(c?.Name??"未选择控件"),Row(FieldBox("X",x,s=>x=s,"90px"),FieldBox("Y",y,s=>y=s,"90px")),Row(FieldBox("宽度",w,s=>w=s,"90px"),FieldBox("高度",h,s=>h=s,"90px")),
@@ -110,16 +110,20 @@ public sealed partial class MainView
     Label("高级属性（JSON 值，保留原格式）"),FieldBox("属性名",customProperty,s=>customProperty=s),FieldBox("值，如 \"Center\" 或 24",customValue,s=>customValue=s),Button("写入属性",()=>Attempt(()=>document.Set(selection.Value,customProperty,JsonNode.Parse(customValue)))),
     FieldBox("背景资源 URI",background,s=>background=s),Button("应用背景",()=>Attempt(()=>{if(!string.IsNullOrWhiteSpace(background)&&resources.Resolve(background)==null)throw new InvalidDataException("资源不存在或路径不安全。请填写原版 Resources/… 或当前包 bpui://… URI");document.SetBackground(string.IsNullOrWhiteSpace(background)?null:background);})),
     Label("窗口尺寸："+layout.WindowWidth+" × "+layout.WindowHeight),FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
+   if(c!=null)items.Insert(2,BindingTools(c));
    var handles=new List<Node>{preview};var scale=paneW/layout.CanvasWidth;handles.AddRange(layout.Controls.Where(c=>c.Visible).Select(c=>HitBox(c,scale)));if(c!=null)handles.Add(HitBox(c,scale,true));
-   var layer=new Div{Style=FormattableString.Invariant($"position:relative;width:{paneW}px;height:{paneH}px;overflow:hidden;"),Children=[..handles]};
+   var layer=new Div{Id="PreviewWorkspace",Style=FormattableString.Invariant($"position:relative;width:{paneW}px;height:{paneH}px;overflow:hidden;"),Children=[..handles]};
    var center=Column(Label("实时预览（拖动选择框移动，右下角调整大小）"),new Div{Style="display:flex;justify-content:center;align-items:center;height:470px;background:#252a32;border-radius:7px;",Children=[layer]},Label($"逻辑画布 {layout.CanvasWidth} × {layout.CanvasHeight}；{layout.Controls.Count} 个控件"));
    return new Div{Style="padding:14px;gap:9px;background:#edf1f5;display:flex;flex-direction:column;width:100%;height:100%;",Children=[
-    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),Button("行为图",openBehaviors),Button("另存布局",()=>Attempt(Save))),
-    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;padding:10px;",Children=[center]},new Div{Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(items.ToArray())]}]},
+    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),TourTarget(Button("行为图",openBehaviors),"BehaviorPanelHost"),TourTarget(Button("另存布局",()=>Attempt(Save)),"SaveLayoutButton"),TourTarget(Button("Help",()=>status.Value="Select controls and drag the preview, edit properties, save a new layout."),"DesignerHelpButton")),
+    new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;padding:10px;",Children=[center]},new Div{Id="PropertyPanelHost",Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(items.ToArray())]}]},
     Label(status.Value)]};
   }
  }
 }
+
+
+
 
 
 

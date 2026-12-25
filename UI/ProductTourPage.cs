@@ -1,4 +1,4 @@
-﻿using AwAUI;
+using AwAUI;
 using AwAUI.UI;
 using neo_bpsys_wpf.Core.Services;
 using System.Globalization;
@@ -128,7 +128,7 @@ public sealed partial class MainView
             {
                 if(signal.StartsWith("Navigation.",StringComparison.Ordinal))
                 {
-                    if(TourPage(owner,step.Target) is string target)Go(target);else complete=false;
+                    complete=false; // Navigation completion is emitted only by the real NavigationView click.
                 }
                 else if(!await tourSandbox.PracticeAsync(signal))complete=false;
             }
@@ -154,9 +154,10 @@ public sealed partial class MainView
             TourTextBlock(TourText(step.TextKey)),
             TourTextBlock($"{tourIndex+1} / {tourSteps.Count}","font-size:12px;opacity:0.8;")
         };
+        if(step.Target.Length>0)stepsPanel.Add(TourButton(TourLabel("开始原生聚光指引","Start native spotlight","スポットライトを開始"),StartTourSpotlight,true));
         if(step.Target.Length>0)stepsPanel.Add(TourTextBlock(TourLabel("原版目标：","Original target: ","元の対象: ")+step.Target,"font-size:12px;opacity:0.8;"));
         if(target is not null)stepsPanel.Add(TourButton(TourLabel("切换到对应页面","Show corresponding page","対応するページ"),()=>Go(target)));
-        if(step.WaitFor.Length>0)stepsPanel.Add(TourButton(TourLabel("在隔离环境演练此步骤","Practice in sandbox","隔離環境で練習"),()=>_ = PracticeTourStep(),true));
+        if(step.WaitFor.Length>0)stepsPanel.Add(TourButton(TourLabel("在隔离环境演练此步骤","Practice in sandbox","隔離環境で練習"),StartTourSpotlight,true));
         if(tourSandbox is not null)stepsPanel.Add(TourTextBlock(TourLabel("独立演练比赛：","Isolated match: ","隔離練習: ")+tourSandbox.Shared.HomeTeam.Name+" / "+tourSandbox.Shared.AwayTeam.Name+" · "+tourSandbox.Shared.CurrentGame.GameProgress,"font-size:12px;opacity:0.8;"));
         if(tourStatus.Length>0)stepsPanel.Add(TourTextBlock(tourStatus,"font-size:12px;color:#0078d4;"));
         return new Div{Style="display:flex;flex-direction:column;gap:14px;min-width:280px;",Children=[

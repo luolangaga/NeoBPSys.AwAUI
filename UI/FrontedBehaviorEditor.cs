@@ -26,7 +26,7 @@ public sealed partial class MainView
    });window.Show();
   }catch(Exception ex){Report("行为图打开失败："+ex.Message);}
  }
- sealed class BehaviorEditor(FrontedBehaviorDocument doc,FrontedLayout layout,string key,Action<string> saved):Component
+ sealed partial class BehaviorEditor(FrontedBehaviorDocument doc,FrontedLayout layout,string key,Action<string> saved):Component
  {
   readonly State<int> revision=new(0);readonly State<int> setIndex=new(0),behaviorIndex=new(0),nodeIndex=new(0);
   readonly State<string> graphName=new("Graph"),status=new("");
@@ -55,7 +55,7 @@ public sealed partial class MainView
    choices.Add(Field("行为名称",newBehaviorName,s=>newBehaviorName=s));
    choices.Add(Field("OneShot / Loop / Transition",newKind,s=>newKind=s));
    choices.Add(Field("事件类型",newEvent,s=>newEvent=s));
-   choices.Add(Button("新增控件行为",()=>Attempt(()=>{var control=layout.Controls.FirstOrDefault(c=>c.Name==controlName)??throw new InvalidDataException("控件不存在");doc.AddBehavior(control.Raw.Str("BehaviorGuid")??"",control.Name,newBehaviorName,newKind,newEvent);})));
+   choices.Add(TourTarget(Button("新增控件行为",()=>Attempt(()=>{var control=layout.Controls.FirstOrDefault(c=>c.Name==controlName)??throw new InvalidDataException("控件不存在");doc.AddBehavior(control.Raw.Str("BehaviorGuid")??"",control.Name,newBehaviorName,newKind,newEvent);})),"AddBehaviorButton"));
    var items=new List<Node>{Label("行为与触发器")};
    if(behaviors!=null)for(int i=0;i<behaviors.Count;i++){int index=i;var b=behaviors[i];items.Add(Button(b?["Name"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{behaviorIndex.Value=index;nodeIndex.Value=0;}),index==behaviorIndex.Value));}
    if(behavior!=null){
@@ -91,11 +91,14 @@ public sealed partial class MainView
    edit.Add(Field("另存新文件",file,s=>file=s));edit.Add(Button("保存行为",()=>Attempt(()=>{var p=Path.GetFullPath(file);if(!p.EndsWith(".behaviors.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("行为文件扩展名应为 .behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(p)!);doc.SaveNew(p);saved(p);status.Value="已另存："+p;file=Path.Combine(Path.GetDirectoryName(p)!,key+"-"+Guid.NewGuid().ToString("N")[..8]+".behaviors.json");})));
    Node Panel(IEnumerable<Node> list,double width)=>new Div{Style=FormattableString.Invariant($"background:white;padding:10px;border-radius:7px;width:{width}px;overflow:auto;height:590px;"),Children=[Column(list.ToArray())]};
    return new Div{Style="display:flex;flex-direction:column;gap:10px;padding:14px;background:#edf1f5;width:100%;height:100%;",Children=[
-    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),..graphButtons]),
-    Row(Panel(choices,220),Panel(items,240),Panel(nodeChoices,230),Panel(edit,360)),Label(status.Value)]};
+    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),Button("节点画布",OpenGraphCanvas),TourTarget(Button("帮助",()=>status.Value="选择控件与行为，切换图并用节点画布拖拽连接；右侧编辑节点参数。"),"BehaviorHelpButton"),..graphButtons]),
+    TourTarget(Row(Panel(choices,220),TourTarget(Panel(items,240),"BehaviorList"),Panel(nodeChoices,230),Panel(edit,360)),"BehaviorPanel"),Label(status.Value)]};
   }
  }
 }
+
+
+
 
 
 

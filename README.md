@@ -43,3 +43,6 @@ AppData 使用独立 `NeoBPSys.AwAUI`，不指向原版。只导入明确选定�
 - 原版本V3.2.7真实独立WPF编译+19张192DPI有效基准图：design/WpfReferenceCapture/profile-b7714d39dcfd4090a501b5435ddfde50/capture；旧AwA同尺寸实际A/B度量：design/AwAReferenceCapture/comparison-old；首轮被splash覆盖的后台截图不用作基准。最新对比正在继续。像素级尚未验收。
 - 动态外部插件为明确授权删除；原WPF更新包不能作为本迁移版安装更新。未配置迁移版独立可信更新源时只显示未发布状态，不联网。
 
+
+### Round 4
+Source additions and tests are summarized in `design/core-migration-matrix.md` (Round 4). Safe ZIP/7z BPUI import, same-user activation, all 714 original binding leaves, drag-connect graph editor, retained character transition queue and authoritative Web reconnect, ForceSync preview/reconciliation and native tutorial spotlight are now real source modules. Their isolated regression counts do not establish complete interactive or pixel-level acceptance. Previous A/B screenshots and remaining original workflow gaps remain tracked there.

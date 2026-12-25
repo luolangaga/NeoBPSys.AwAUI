@@ -7,4 +7,5 @@
   <ItemGroup>
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.6" />
   </ItemGroup>
-</Project>
+<ItemGroup Condition="Exists('FrontedBindingCatalog.json')"><EmbeddedResource Include="FrontedBindingCatalog.json" LogicalName="NeoBPSys.FrontedBindingCatalog.json" /></ItemGroup></Project>
+

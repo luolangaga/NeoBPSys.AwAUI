@@ -38,7 +38,7 @@ public sealed class FrontedPackageWorkspace
   var manifest=new JsonObject{["Format"]="neo-bpsys-bpui",["FormatVersion"]=3,["LayoutModel"]="WindowCentric",["LayoutSchemaVersion"]=3,["PackageId"]="local-"+Guid.NewGuid().ToString("N"),["Name"]=name.Trim(),["Content"]=new JsonObject{["Layouts"]=layouts,["CustomWindows"]=new JsonArray(),["Resources"]=new JsonArray()}};
   WriteManifest(root,manifest,false);return new(root);
  }
- public FrontedPackageWorkspace Duplicate(string store,string name)
+ public FrontedPackageWorkspace Duplicate(string store,string name,IReadOnlyDictionary<string,string>? layoutOverrides=null,IReadOnlyDictionary<string,string>? behaviorOverrides=null)
  {
   var source=Package;var root=UniqueRoot(store);var oldId=source.PackageId;var newId="local-"+Guid.NewGuid().ToString("N");
   var options=new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint};
@@ -48,6 +48,7 @@ public sealed class FrontedPackageWorkspace
    var target=Path.Combine(root,relative.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(target)!);
    if(relative.StartsWith("FrontedLayouts/")||relative.StartsWith("FrontedBehaviors/"))File.WriteAllText(target,File.ReadAllText(path).Replace("bpui://"+oldId+"/","bpui://"+newId+"/",StringComparison.Ordinal));else File.Copy(path,target);
   }
+  foreach(var window in source.Windows){if(layoutOverrides?.TryGetValue(window.Window,out var layout)==true){var validated=FrontedLayout.Load(layout);var target=Path.Combine(root,window.Path.Replace('/',Path.DirectorySeparatorChar));File.WriteAllText(target,validated.Raw.GetRawText().Replace("bpui://"+oldId+"/","bpui://"+newId+"/",StringComparison.Ordinal));}if(behaviorOverrides?.TryGetValue(window.Window,out var behavior)==true){var target=Path.Combine(root,"FrontedBehaviors",window.Window+".behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.WriteAllText(target,File.ReadAllText(behavior).Replace("bpui://"+oldId+"/","bpui://"+newId+"/",StringComparison.Ordinal));}}
   var manifest=JsonNode.Parse(source.Manifest.GetRawText().Replace("bpui://"+oldId+"/","bpui://"+newId+"/",StringComparison.Ordinal))!.AsObject();manifest["PackageId"]=newId;manifest["Name"]=name.Trim();
   WriteManifest(root,manifest,false);return new(root);
  }
@@ -88,16 +89,18 @@ public sealed class FrontedPackageWorkspace
   Array(Content(manifest),"Resources").Add((JsonNode)new JsonObject{["Id"]=item.Id,["Path"]=item.Path,["Uri"]=item.Uri,["Kind"]=item.Kind,["Sha256"]=item.Sha256,["OriginalName"]=Path.GetFileName(path)});WriteManifest(Root,manifest,true);
   return item;
  }
- public bool RemoveResource(string id)
+ public bool RemoveResource(string id,IReadOnlyCollection<string>? overrideFiles=null)
  {
   var manifest=ReadManifest();var resources=Array(Content(manifest),"Resources");var node=resources.FirstOrDefault(n=>n?["Id"]?.ToString()==id);if(node is null)return false;
   string uri=node["Uri"]?.ToString()??throw new InvalidDataException("Missing URI");string relative=node["Path"]?.ToString()??throw new InvalidDataException("Missing resource path");
   if(!relative.StartsWith("resources/",StringComparison.Ordinal)||relative.Split('/','\\').Any(s=>s is "." or ".."||s.Contains(':')))throw new InvalidDataException("Unsafe resource path");
   foreach(var folder in new[]{"FrontedLayouts","FrontedBehaviors"})if(Directory.Exists(Path.Combine(Root,folder)))foreach(var file in Directory.EnumerateFiles(Path.Combine(Root,folder),"*.json"))if(File.ReadAllText(file).Contains(uri,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Resource is still referenced by "+Path.GetFileName(file));
+  if(overrideFiles!=null)foreach(var file in overrideFiles.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase))if(File.ReadAllText(file).Contains(uri,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Resource is still referenced by an edited layout/behavior: "+Path.GetFileName(file));
   resources.Remove(node);WriteManifest(Root,manifest,true);
   var source=Path.Combine(Root,relative.Replace('/',Path.DirectorySeparatorChar));if(File.Exists(source)){var archive=Path.Combine(Root,"archive",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(archive);File.Move(source,Path.Combine(archive,Path.GetFileName(source)));}
   return true;
  }
 }
+
 
 

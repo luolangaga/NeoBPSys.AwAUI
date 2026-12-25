@@ -153,6 +153,7 @@ public sealed record FrontedScoreCell(string Text,string? Camp);
 public interface IFrontedBindingSource
 {
  object? Resolve(string path);
+ object? ResolveNative(string path)=>Resolve(path);
  event Action? Changed;
  string GetLocalizedText(string key,string fallback)=>fallback;
  string GetGameProgressText(JsonElement config)=>Convert.ToString(Resolve("CurrentGame.GameProgress"),CultureInfo.CurrentCulture)??"";
@@ -171,12 +172,12 @@ public sealed class FrontedDictionarySource : IFrontedBindingSource
 }
 public static class FrontedText
 {
- public static string Resolve(JsonElement control,IFrontedBindingSource bindings)
+ public static string Resolve(JsonElement control,IFrontedBindingSource bindings,bool native=false)
  {
   var expression=control.Get("TextBinding");
   if(expression.ValueKind!=JsonValueKind.Object)
   {
-   var path=control.Str("BindingPath"); if(path!=null)return Convert.ToString(bindings.Resolve(path),CultureInfo.CurrentCulture)??"";
+   var path=control.Str("BindingPath"); if(path!=null)return Convert.ToString((native?bindings.ResolveNative(path):bindings.Resolve(path)),CultureInfo.CurrentCulture)??"";
    if(control.Str("ControlType")=="LocalizedText")return bindings.GetLocalizedText(control.Str("LocalizationKey")??"",control.Str("FallbackText")??"");
    return control.Str("Text")??"";
   }
@@ -184,7 +185,7 @@ public static class FrontedText
   foreach(var source in expression.Items("Sources"))
   {
    var path=source.Str("Path");if(string.IsNullOrWhiteSpace(path))continue;
-   var value=bindings.Resolve(path);
+   var value=native?bindings.ResolveNative(path):bindings.Resolve(path);
    if(value!=null&&source.Str("Format") is {Length:>0} fmt&&value is IFormattable format)
    {try{value=format.ToString(fmt,CultureInfo.CurrentCulture);}catch(FormatException){/* retain source */}}
    values.Add(value??expression.Str("NullText")??"");
@@ -203,4 +204,5 @@ public static class FrontedText
   return fallback;
  }
 }
+
 

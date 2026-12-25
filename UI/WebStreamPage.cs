@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
 using neo_bpsys_wpf.Core;
+using neo_bpsys_wpf.Core.Services;
 
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
@@ -21,7 +22,7 @@ public sealed partial class MainView
     readonly SemaphoreSlim webSend=new(1);
     long webGeneration,webSequence;
     string webMode="";
-    JsonObject? webLastValues;
+    JsonObject? webLastValues,webLastAuthority;
     bool webQueued;
     Node WebStreamingCard()=>Card("Web Renderer 网页直播源",Tx("复用原版网页渲染器，启动后将网址用于本机浏览器或 OBS 浏览器源。","subtitle"),
       Row(Field(webPort.Value,t=>webPort.Value=t,"width:120px;"),Btn(webBusy.Value?"处理中…":"启动",()=>_ = StartWebStream()),Btn("停止",()=>_ = StopWebStream()),Btn("打开网页",()=>{if(webStream?.BrowserAddress is {} url)_=Platform.Launcher.LaunchUriAsync(url);})),
@@ -63,7 +64,7 @@ public sealed partial class MainView
         frontChanged-=OnWebFrontChanged;
         var stream=webStream;webStream=null;
         if(stream is not null){await webSend.WaitAsync();try{await stream.DisposeAsync();}finally{webSend.Release();}}
-        webLayouts.Clear();webBehaviors.Clear();webImageCache.Clear();webLastValues=null;webMode="";
+        webLayouts.Clear();webBehaviors.Clear();webImageCache.Clear();webLastValues=null;webLastAuthority=null;webMode="";
         webStatus.Value="已停止";
     }
     void InvalidateWebLayout(){webMode="";OnWebFrontChanged();}
@@ -108,7 +109,7 @@ public sealed partial class MainView
                 }
                 var roots=package is null?new[]{AssetRoot}:new[]{AssetRoot,package.Root};
                 var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
-                webSequence=0;webLastValues=null;
+                webSequence=0;webLastValues=null;webLastAuthority=null;
                 await SendWebBootstrapAsync(stream,boot);
                 webMode=mode;
             }
@@ -117,7 +118,7 @@ public sealed partial class MainView
             foreach(var control in layout.Controls)
             {
                 foreach(var path in FindWebBindings(control.Raw))
-                    if(!values.ContainsKey(path))values[path]=WebValue(Bindings.Resolve(path));
+                    if(!values.ContainsKey(path))values[path]=WebValue(Bindings.ResolveNative(path));
                 var id="control:"+key+":"+control.Name;
                 var raw=control.Raw;
                 switch(control.Type)
@@ -133,6 +134,19 @@ public sealed partial class MainView
                             values[id]=ResolvedWebValue("mapV2Display",new JsonObject{["MapKey"]=mapKey,["MapDisplayName"]=map.MapName,["CampDisplayName"]=map.CampName??"",["TeamName"]=map.TeamName??"",["MapImage"]=WebAsset(map.Image),["IsBanned"]=map.IsBanned,["IsPicked"]=map.IsPicking,["IsCampVisible"]=!string.IsNullOrEmpty(map.CampName),["CampKey"]=map.CampName});
                         break;
                 }
+            }
+            // Cache a second snapshot only for new/reconnecting browser sources. It must not
+            // overwrite the live retained snapshot of already connected viewers or native windows.
+            var authority=(JsonObject)values.DeepClone();
+            foreach(var pair in values)
+            {
+                if(characterTransitions.TryGetPresentation(pair.Key,out _,out _))
+                    authority[pair.Key]=WebValue(Bindings.ResolveAuthoritative(pair.Key));
+            }
+            if(webLastAuthority is null||!JsonNode.DeepEquals(webLastAuthority,authority))
+            {
+                await stream.SendAsync("runtime.authoritative",new JsonObject{["SchemaVersion"]=2,["Generation"]=webGeneration,["Sequence"]=webSequence,["LocalizationRevision"]=webGeneration,["Values"]=authority.DeepClone()});
+                webLastAuthority=authority;
             }
             bool full=webLastValues is null;var changed=full?values:new JsonObject();
             if(!full)foreach(var pair in values)if(!JsonNode.DeepEquals(webLastValues![pair.Key],pair.Value))changed[pair.Key]=pair.Value?.DeepClone();
@@ -168,6 +182,77 @@ public sealed partial class MainView
             System.Collections.IEnumerable values=>new JsonArray(values.Cast<object?>().Take(128).Select(x=>BehaviorValue(x,depth+1)).ToArray()),
             _=>null
         };
+    }
+    string? ResolveActiveCharacterBehaviorGuid(string name)
+    {
+        var package=string.IsNullOrWhiteSpace(packageDir.Value)?null:FrontedPackage.LoadDirectory(packageDir.Value);
+        if(package is not null&&!package.Windows.Any(w=>w.Window=="BpWindow"))return null;
+        return LoadEditedLayout("BpWindow",package).Controls.FirstOrDefault(c=>c.Name==name)?.Raw.Str("BehaviorGuid");
+    }
+    Task OnWebOwnerAsync(Func<Task> action)
+    {
+        if(Root?.Host?.Dispatcher is not {} dispatcher)return Task.CompletedTask;
+        var tcs=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dispatcher.Post(async ()=>{try{await action();tcs.TrySetResult();}catch(Exception ex){tcs.TrySetException(ex);}});
+        return tcs.Task;
+    }
+    // Unified transaction: the authoritative service has already committed exactly once.
+    // Native and web Exit graphs finish first, retained presentation changes once, then both Enter graphs.
+    async Task RunQueuedCharacterTransitionAsync(IReadOnlyList<PortableCharacterTransitionRequest> requests,Func<Task> apply,CancellationToken ct)
+    {
+        using var native=FrontedBehaviorRuntime.BeginControlledTransition(requests.Select(r=>new FrontedBehaviorRuntime.ControlledTransitionRequest(r.TransitionType,r.TargetBehaviorGuid,r.TargetDisplayName,r.Payload)),ct);
+        var stream=webStream;var generation=webGeneration;
+        var wire=new JsonArray(requests.Where(r=>!string.IsNullOrWhiteSpace(r.TargetBehaviorGuid)).Select(r=>(JsonNode)new JsonObject{
+            ["WindowType"]=r.WindowType,["TransitionType"]=r.TransitionType,["TargetBehaviorGuid"]=r.TargetBehaviorGuid,
+            ["TargetDisplayName"]=r.TargetDisplayName,["Payload"]=BehaviorValue(r.Payload)}).ToArray());
+        bool web=stream?.IsRunning==true&&Volatile.Read(ref webClientCount)>0&&wire.Count>0;
+        if(native.MatchedTargetCount==0&&!web){await apply();return;}
+        string id=Guid.NewGuid().ToString("N");
+        var exit=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var enter=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Received(JsonObject response)
+        {
+            if(response["payload"]?["correlationId"]?.GetValue<string>()!=id)return;
+            switch(response["type"]?.GetValue<string>()){case "transition.exitCompleted":exit.TrySetResult();break;case "transition.enterCompleted":enter.TrySetResult();break;}
+        }
+        async Task WaitAck(Task ack)
+        {
+            try{await ack.WaitAsync(TimeSpan.FromMilliseconds(1500),ct);}
+            catch(TimeoutException){} // fail-open when browser closes, never duplicate authority.
+        }
+        async Task ExitWeb()
+        {
+            if(!web||stream is null)return;
+            try{await stream.SendAsync("transition.prepare",new JsonObject{["correlationId"]=id,["generation"]=generation,["requests"]=wire},ct);await WaitAck(exit.Task);}
+            catch(Exception ex)when(ex is IOException or InvalidOperationException or ObjectDisposedException){web=false;}
+        }
+        async Task EnterWeb()
+        {
+            if(!web||stream is null||stream!=webStream||generation!=webGeneration)return;
+            try{
+                await stream.SendAsync("transition.committed",new JsonObject{["correlationId"]=id,["requiredGeneration"]=webGeneration,["requiredSequence"]=webSequence},ct);
+                await WaitAck(enter.Task);
+            }catch(Exception ex)when(ex is IOException or InvalidOperationException or ObjectDisposedException){web=false;}
+        }
+        if(web&&stream is not null)stream.MessageReceived+=Received;
+        try
+        {
+            await Task.WhenAll(native.ExitAsync(),ExitWeb());
+            ct.ThrowIfCancellationRequested();
+            await apply();
+            ct.ThrowIfCancellationRequested();
+            // The midpoint callback triggers native invalidation. Publish one consistent web snapshot
+            // using the same retained bindings before signaling browser Enter.
+            if(web)await OnWebOwnerAsync(()=>PublishWebSnapshot(false));
+            ct.ThrowIfCancellationRequested();
+            await Task.WhenAll(native.EnterAsync(),EnterWeb());
+        }
+        finally
+        {
+            if(stream is not null)stream.MessageReceived-=Received;
+            if((ct.IsCancellationRequested||!web)&&stream?.IsRunning==true)
+                try{await stream.SendAsync("transition.cancel",new JsonObject{["correlationId"]=id});}catch{}
+        }
     }
     async Task WebDispatchNativeBehaviorAsync(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)
     {
@@ -207,6 +292,13 @@ public sealed partial class MainView
         stream.MessageReceived+=Handle;
         try{await stream.SendAsync("bootstrap.replace",boot);await ack.Task.WaitAsync(TimeSpan.FromSeconds(10));}
         finally{stream.MessageReceived-=Handle;}
+    }
+    async Task WebStopAllLoopsAsync()
+    {
+        var stream=webStream;
+        if(stream?.IsRunning!=true)return;
+        try{await stream.SendAsync("behavior.stopAllLoops",new JsonObject());}
+        catch(Exception ex){webStatus.Value="停止网页动效失败："+ex.Message;}
     }
     async Task WebBehaviorEventAsync(string eventType,JsonObject payload,string? windowType=null,string? source="AwAUI")
     {

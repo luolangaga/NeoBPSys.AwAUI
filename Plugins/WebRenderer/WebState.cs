@@ -10,9 +10,10 @@ public sealed class WebState
 {
     public const int ProtocolVersion=8;
     private readonly object _gate=new();
-    private JsonObject? _bootstrap, _runtime, _localization;
+    private JsonObject? _bootstrap, _runtime, _localization, _authority;
     private long _generation, _sequence, _localizationRevision;
     private readonly List<Channel<string>> _clients=[];
+    private readonly Dictionary<Channel<string>,HashSet<string>> _catchup=new();
     public event Action<string,string>? TransitionAcknowledged;
     public event Action<int>? ClientCountChanged;
     public int ClientCount { get { lock(_gate)return _clients.Count; } }
@@ -51,7 +52,7 @@ public sealed class WebState
         }
         lock(_gate){
             if(generation<=_generation)throw new InvalidDataException("Stale generation.");
-            _bootstrap=(JsonObject)payload.DeepClone();_generation=generation;_sequence=0;_runtime=null;
+            _bootstrap=(JsonObject)payload.DeepClone();_generation=generation;_sequence=0;_runtime=null;_authority=null;_catchup.Clear();
             if(payload["Localization"] is JsonObject loc) {
                 ValidateLocalization(loc);
                 _localization=(JsonObject)loc.DeepClone();_localizationRevision=Number(loc["Revision"]);
@@ -88,12 +89,44 @@ public sealed class WebState
                 _runtime["Sequence"]=payload["Sequence"]?.DeepClone();
             }
             _sequence=Number(payload["Sequence"]);
-            BroadcastLocked(patch?"bindingPatch":"snapshot",payload);
+            BroadcastRuntimeLocked(patch?"bindingPatch":"snapshot",payload);
+        }
+    }
+    /// <summary>Authoritative reconnect state, independent of in-flight retained presentation.</summary>
+    public void ReplaceAuthority(JsonObject payload)
+    {
+        if(Number(payload["SchemaVersion"])!=2||payload["Values"] is not JsonObject)throw new InvalidDataException("Invalid authoritative runtime.");
+        lock(_gate){
+            if(_bootstrap is null||Number(payload["Generation"])!=_generation||Number(payload["LocalizationRevision"])!=_localizationRevision)
+                throw new InvalidDataException("Authoritative runtime generation mismatch.");
+            _authority=(JsonObject)payload.DeepClone();
+        }
+    }
+    void BroadcastRuntimeLocked(string type,JsonObject payload)
+    {
+        var regular=BuildMessage(type,payload);
+        for(int index=_clients.Count-1;index>=0;index--)
+        {
+            var client=_clients[index];string message=regular;
+            if(_catchup.TryGetValue(client,out var pending)&&pending.Count>0&&payload["Values"] is JsonObject values&&_authority?["Values"] is JsonObject authoritative)
+            {
+                var filtered=(JsonObject)payload.DeepClone();var output=(JsonObject)filtered["Values"]!;
+                foreach(var path in pending.ToArray())
+                {
+                    if(!values.TryGetPropertyValue(path,out var current))continue;
+                    if(JsonNode.DeepEquals(current,authoritative[path])){pending.Remove(path);continue;}
+                    if(type=="snapshot")output[path]=authoritative[path]?.DeepClone();
+                    else output.Remove(path);
+                }
+                message=BuildMessage(type,filtered);
+                if(pending.Count==0)_catchup.Remove(client);
+            }
+            if(!client.Writer.TryWrite(message)){client.Writer.TryComplete();_clients.RemoveAt(index);_catchup.Remove(client);ClientCountChanged?.Invoke(_clients.Count);}
         }
     }
     public void BroadcastEvent(string type,JsonObject payload)
     {
-        if(type is not ("behavior.event" or "transition.prepare" or "transition.committed" or "transition.cancel"))throw new InvalidDataException("Unsupported event.");
+        if(type is not ("behavior.event" or "behavior.stopAllLoops" or "transition.prepare" or "transition.committed" or "transition.cancel"))throw new InvalidDataException("Unsupported event.");
         lock(_gate)BroadcastLocked(type,payload);
     }
     static string BuildMessage(string type,JsonNode? payload)=>new JsonObject{["type"]=type,["payload"]=payload?.DeepClone()}.ToJsonString();
@@ -101,7 +134,7 @@ public sealed class WebState
     {
         var message=BuildMessage(type,payload);
         // Disconnect lagging clients rather than silently dropping ordered state.
-        for(int i=_clients.Count-1;i>=0;i--)if(!_clients[i].Writer.TryWrite(message)){_clients[i].Writer.TryComplete();_clients.RemoveAt(i);ClientCountChanged?.Invoke(_clients.Count);}
+        for(int i=_clients.Count-1;i>=0;i--){if(type.StartsWith("transition.",StringComparison.Ordinal)&&_catchup.ContainsKey(_clients[i]))continue;if(!_clients[i].Writer.TryWrite(message)){_clients[i].Writer.TryComplete();_catchup.Remove(_clients[i]);_clients.RemoveAt(i);ClientCountChanged?.Invoke(_clients.Count);}}
     }
     public Channel<string> Attach(int port,string clientBuildId)
     {
@@ -110,12 +143,22 @@ public sealed class WebState
             c.Writer.TryWrite(BuildMessage("serverStatus",Health(port,clientBuildId)));
             if(_bootstrap is not null)c.Writer.TryWrite(BuildMessage("bootstrap.replace",_bootstrap));
             if(_localization is not null)c.Writer.TryWrite(BuildMessage("localization.replace",_localization));
-            if(_runtime is not null)c.Writer.TryWrite(BuildMessage("snapshot",_runtime));
+            if(_runtime is not null)
+            {
+                var snapshot=_authority is null?(JsonObject)_runtime.DeepClone():(JsonObject)_authority.DeepClone();
+                snapshot["Sequence"]=_sequence;
+                if(_authority?["Values"] is JsonObject authoritative&&_runtime["Values"] is JsonObject live)
+                {
+                    var pending=authoritative.Where(pair=>!JsonNode.DeepEquals(pair.Value,live[pair.Key])).Select(pair=>pair.Key).ToHashSet(StringComparer.Ordinal);
+                    if(pending.Count>0)_catchup[c]=pending;
+                }
+                c.Writer.TryWrite(BuildMessage("snapshot",snapshot));
+            }
             _clients.Add(c);ClientCountChanged?.Invoke(_clients.Count);
             return c;
         }
     }
-    public void Detach(Channel<string> channel){lock(_gate){if(_clients.Remove(channel))ClientCountChanged?.Invoke(_clients.Count);channel.Writer.TryComplete();}}
+    public void Detach(Channel<string> channel){lock(_gate){_catchup.Remove(channel);if(_clients.Remove(channel))ClientCountChanged?.Invoke(_clients.Count);channel.Writer.TryComplete();}}
     public void ReceiveClient(string message){
         if(JsonNode.Parse(message) is not JsonObject json)return;
         var type=Text(json["type"]);var id=Text(json["correlationId"]);

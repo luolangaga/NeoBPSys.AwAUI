@@ -43,9 +43,10 @@ try{
                 case "host.hello": await Reply("heartbeat",new JsonObject());break;
                 case "bootstrap.replace": state.ReplaceBootstrap(payload);await Reply("bootstrap.applied",new JsonObject{["Generation"]=payload["Generation"]?.DeepClone(),["WindowCount"]=state.Windows()?.Count??0,["RenderableWindowCount"]=state.Windows()?.Count(w=>w?["available"]?.GetValue<bool>()==true)??0,["ActivePackageId"]=payload["ActivePackageId"]?.DeepClone()});break;
                 case "localization.replace":state.ReplaceLocalization(payload);await Reply("localization.applied",new JsonObject{["Revision"]=payload["Revision"]?.DeepClone(),["Culture"]=payload["Culture"]?.DeepClone()});break;
+                case "runtime.authoritative":state.ReplaceAuthority(payload);break;
                 case "runtime.snapshot":state.PublishRuntime(payload);break;
                 case "runtime.bindingPatch":state.PublishRuntime(payload,true);break;
-                case "behavior.event":case "transition.prepare":case "transition.committed":case "transition.cancel":state.BroadcastEvent(type,payload);break;
+                case "behavior.stopAllLoops":case "behavior.event":case "transition.prepare":case "transition.committed":case "transition.cancel":state.BroadcastEvent(type,payload);break;
                 case "heartbeat":await Reply("heartbeat",new JsonObject());break;
                 case "shutdown":cancel.Cancel();break;
             }

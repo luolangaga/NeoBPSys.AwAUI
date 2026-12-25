@@ -112,6 +112,22 @@ internal static class WebSelfTest
         await bridgeSocket.SendAsync(Encoding.UTF8.GetBytes("""{"type":"transition.exitCompleted","correlationId":"fixture-transition"}"""),WebSocketMessageType.Text,true,deadline.Token);
         Assert(await transitionSignal.Task.WaitAsync(TimeSpan.FromSeconds(10)),"browser transition acknowledgement IPC");
         bridgeSocket.Abort();
+        var reconnectState=new WebState();reconnectState.ReplaceBootstrap(boot);
+        JsonObject Runtime(int value,int seq)=>new(){["SchemaVersion"]=2,["Generation"]=1,["Sequence"]=seq,["LocalizationRevision"]=1,["Values"]=new JsonObject{["Pick"]=new JsonObject{["Kind"]="number",["Value"]=value}}};
+        reconnectState.PublishRuntime(Runtime(0,1));
+        var existing=reconnectState.Attach(19527,"fixture");
+        existing.Reader.TryRead(out _);existing.Reader.TryRead(out _);existing.Reader.TryRead(out _);existing.Reader.TryRead(out _);
+        reconnectState.ReplaceAuthority(Runtime(2,1));
+        var reconnected=reconnectState.Attach(19527,"fixture");
+        reconnected.Reader.TryRead(out _);reconnected.Reader.TryRead(out _);reconnected.Reader.TryRead(out _);
+        Assert(reconnected.Reader.TryRead(out var newInitial)&&JsonNode.Parse(newInitial!)?["payload"]?["Values"]?["Pick"]?["Value"]?.GetValue<int>()==2,"reconnect uses authority during retained old presentation");
+        reconnectState.PublishRuntime(Runtime(1,2),true);
+        Assert(existing.Reader.TryRead(out var oldLive)&&JsonNode.Parse(oldLive!)?["payload"]?["Values"]?["Pick"]?["Value"]?.GetValue<int>()==1,"existing client sees intermediate retained target");
+        Assert(reconnected.Reader.TryRead(out var filtered)&&JsonNode.Parse(filtered!)?["payload"]?["Values"]?["Pick"] is null,"reconnected client cannot regress to intermediate pick");
+        reconnectState.PublishRuntime(Runtime(2,3),true);
+        Assert(reconnected.Reader.TryRead(out var caughtUp)&&JsonNode.Parse(caughtUp!)?["payload"]?["Values"]?["Pick"]?["Value"]?.GetValue<int>()==2,"reconnect catch-up accepts latest shared presentation");
+        reconnectState.PublishRuntime(Runtime(3,4),true);
+        Assert(reconnected.Reader.TryRead(out var renewed)&&JsonNode.Parse(renewed!)?["payload"]?["Values"]?["Pick"]?["Value"]?.GetValue<int>()==3,"caught-up browser resumes regular live updates");
         Console.WriteLine($"PASS {count}/{count}");
     }
 }

@@ -126,6 +126,12 @@ export class WebBehaviorRuntime {
     })().catch(() => undefined).finally(() => { this.loops.delete(behavior.BehaviorId); console.debug(`[Web Renderer] loop stopped BehaviorId=${behavior.BehaviorId} BehaviorGuid=${set.BehaviorGuid}`) })
   }
 
+  stopAllLoops(): void {
+    for (const set of this.document?.ControlBehaviorSets ?? [])
+      for (const behavior of set.Behaviors ?? [])
+        if (behavior.Kind === 'Loop') this.stopLoop(set, behavior, { EventType: 'Behavior.StopAllLoops', Payload: {} })
+  }
+
   private stopLoop(set: ControlBehaviorSet, behavior: FrontedBehavior, event: BehaviorEvent): void {
     const controller = this.loops.get(behavior.BehaviorId); if (!controller) return
     controller.abort()

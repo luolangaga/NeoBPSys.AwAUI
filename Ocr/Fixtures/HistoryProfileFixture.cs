@@ -53,6 +53,12 @@ internal static class HistoryProfileFixture
      check(restored.BannedSur.Count==4&&restored.BannedHun.Count==2&&restored.PickedSur.Count==4&&restored.BannedSur[0].CharacterName=="记者","original business snapshot exact shape roundtrip");
      check(!restored.BannedSur[0].IsAutoApplySafe&&restored.BannedSur[0].SlotState==SmartBpRecognizedSlotState.Unknown,"imported snapshot cannot masquerade as live evidence");
      restored.BannedSur[1].Index=0;try{SmartBpBusinessStateParser.NormalizeAndValidate(restored);check(false,"duplicate snapshot slot rejected");}catch(InvalidDataException){check(true,"duplicate snapshot slot rejected");}
+     var markerPixels=new byte[64*48];for(int y=22;y<25;y++)for(int x=24;x<40;x++)markerPixels[y*64+x]=255;
+     check(GameDataCellVisualAnalyzer.TryLocateText(new OcrFrame(64,48,markerPixels),out _,out var empty)&&empty,"visual analyzer detects centered short empty dash");
+     var onePixels=new byte[64*48];for(int y=9;y<38;y++)for(int x=31;x<34;x++)onePixels[y*64+x]=255;
+     for(int y=9;y<15;y++)for(int x=26;x<34;x++)onePixels[y*64+x]=255;
+     check(GameDataCellVisualAnalyzer.TryDetectDigitOne(new OcrFrame(64,48,onePixels),out var one)&&one!.Confidence<=.82,"visual analyzer detects tall stroke with bounded evidence score");
+     check(GameDataCellOcrCandidateSelector.Select([new("shape","1",.82,"OpenCV/shape")])==null,"visual-only evidence never fills numeric cell");
      var roundtrip=OcrFrame.Decode(OcrFramePreview.Encode(frame));check(roundtrip.Gray.SequenceEqual(frame.Gray),"in-memory historical grayscale PNG roundtrip");
   }
 }

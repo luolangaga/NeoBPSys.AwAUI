@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>neo_bpsys_wpf.Core</RootNamespace>
@@ -11,7 +11,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="hyjiacan.pinyin4net" Version="4.1.1" />
-    <PackageReference Include="F23.StringSimilarity" Version="7.0.1" />
+    <PackageReference Include="F23.StringSimilarity" Version="7.0.1" /><PackageReference Include="SkiaSharp" Version="4.157.0" />
   </ItemGroup>
 <ItemGroup><EmbeddedResource Include="LegacyBlueprintTable.json" LogicalName="NeoBPSys.LegacyBlueprintTable.json" /></ItemGroup>
 <ItemGroup><EmbeddedResource Include="ProductTourCatalog.json" LogicalName="NeoBPSys.ProductTourCatalog.json" /></ItemGroup>

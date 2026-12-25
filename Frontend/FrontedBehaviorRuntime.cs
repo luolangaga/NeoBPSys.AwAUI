@@ -26,7 +26,10 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     public event Action? Changed;
     public Action<string>? Diagnostic {get;set;}
     static event Action<string,IReadOnlyDictionary<string,object?>,string?>? Published;
+    static readonly ConcurrentDictionary<FrontedBehaviorRuntime,byte> ActiveRuntimes=new();
     public static void Publish(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)=>Published?.Invoke(eventType,payload,source);
+    public static void StopAllLoops(){foreach(var runtime in ActiveRuntimes.Keys)runtime.StopLoops();}
+    void StopLoops(){foreach(var entry in entries.Where(e=>Str(e.Behavior,"Kind")=="Loop")){var context=new Context(entry,new Event("Manual.StopAllLoops",new Dictionary<string,object?>(),"AwAUI"));if(runs.TryGetValue(RunKey(context),out var run)&&run.Loop)StopLoop(context);}}
     public static FrontedBehaviorRuntime Load(string path)=>new(JsonDocument.Parse(File.ReadAllText(path)));
     public static FrontedBehaviorRuntime Empty()=>new(JsonDocument.Parse("{\"ControlBehaviorSets\":[]}"));
     FrontedBehaviorRuntime(JsonDocument doc)
@@ -57,7 +60,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
                     {var values=target.Split(':',3);if(values.Length==3)targets.Add(values[1]);}
                 }
         }
-        Published+=Dispatch;
+        Published+=Dispatch;ActiveRuntimes.TryAdd(this,0);
     }
     static JsonElement Prop(JsonElement e,string name)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(name,out var v)?v:default;
     static string Str(JsonElement e,string name,string fallback="")=>Prop(e,name) is var n&&n.ValueKind!=JsonValueKind.Undefined&&n.ValueKind!=JsonValueKind.Null?n.ToString():fallback;
@@ -114,6 +117,91 @@ public sealed class FrontedBehaviorRuntime : IDisposable
             else if(kind=="Transition"&&Matches(Prop(b,"TransitionTrigger"),c))Start(c,false,true);
             else if(kind=="OneShot"&&Matches(Prop(b,"Trigger"),c))Start(c,false);
         }
+    }
+    public sealed record ControlledTransitionRequest(string TransitionType,string? TargetBehaviorGuid,string TargetDisplayName,IReadOnlyDictionary<string,object?> Payload);
+    sealed record ControlledEntry(FrontedBehaviorRuntime Runtime,Context Context,string Id,Run Run);
+    /// <summary>External presentation orchestrator owns midpoint. No business mutation occurs in graph runtime.</summary>
+    public sealed class ControlledTransition : IDisposable
+    {
+        readonly List<ControlledEntry> entries;
+        readonly CancellationToken token;
+        int disposed,exit,enter;
+        internal ControlledTransition(IEnumerable<FrontedBehaviorRuntime> runtimes,IEnumerable<ControlledTransitionRequest> requests,CancellationToken token)
+        {
+            this.token=token;entries=[];
+            foreach(var runtime in runtimes)foreach(var request in requests)
+                entries.AddRange(runtime.RegisterControlled(request,token));
+        }
+        public int MatchedTargetCount=>entries.Count;
+        public async Task ExitAsync()
+        {
+            if(Interlocked.Exchange(ref exit,1)!=0)return;
+            token.ThrowIfCancellationRequested();
+            await Task.WhenAll(entries.Select(e=>e.Runtime.RunControlledGraph(e,"ExitGraph"))).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+        }
+        public async Task EnterAsync()
+        {
+            if(Interlocked.Exchange(ref enter,1)!=0)return;
+            token.ThrowIfCancellationRequested();
+            foreach(var item in entries)item.Runtime.EndControlledExit(item);
+            await Task.WhenAll(entries.Select(e=>e.Runtime.RunControlledGraph(e,"EnterGraph"))).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+        }
+        public void Dispose()
+        {
+            if(Interlocked.Exchange(ref disposed,1)!=0)return;
+            foreach(var item in entries)item.Runtime.ReleaseControlled(item,token.IsCancellationRequested||Volatile.Read(ref enter)==0);
+        }
+    }
+    public static ControlledTransition BeginControlledTransition(IEnumerable<ControlledTransitionRequest> requests,CancellationToken token=default)=>
+        new(ActiveRuntimes.Keys,requests.ToArray(),token);
+    IEnumerable<ControlledEntry> RegisterControlled(ControlledTransitionRequest request,CancellationToken token)
+    {
+        if(disposed)return [];
+        var e=new Event(request.TransitionType,new Dictionary<string,object?>(request.Payload,StringComparer.OrdinalIgnoreCase),null);
+        var matched=new List<ControlledEntry>();
+        foreach(var entry in entries)
+        {
+            if(Str(entry.Behavior,"Kind")!="Transition")continue;
+            if(!string.IsNullOrWhiteSpace(request.TargetBehaviorGuid)?!string.Equals(entry.Guid,request.TargetBehaviorGuid,StringComparison.OrdinalIgnoreCase):!string.Equals(entry.Display,request.TargetDisplayName,StringComparison.Ordinal))continue;
+            var context=new Context(entry,e);
+            if(!Matches(Prop(entry.Behavior,"TransitionTrigger"),context))continue;
+            string id=RunKey(context);Run run;
+            lock(gate)
+            {
+                if(disposed)break;
+                if(runs.TryGetValue(id,out var previous))try{previous.Cancel.Cancel();}catch(ObjectDisposedException){}
+                run=new(CancellationTokenSource.CreateLinkedTokenSource(token),false);
+                runs[id]=run;exits[entry.Guid]=run;
+            }
+            matched.Add(new(this,context,id,run));
+        }
+        if(matched.Count>0)Signal();
+        return matched;
+    }
+    async Task RunControlledGraph(ControlledEntry entry,string graph)
+    {
+        try{await Execute(Prop(entry.Context.Entry.Behavior,graph),entry.Context,entry.Run.Cancel.Token).ConfigureAwait(false);}
+        catch(OperationCanceledException){}
+        catch(Exception error){Diagnostic?.Invoke(entry.Context.Entry.Display+": "+error.Message);}
+    }
+    void EndControlledExit(ControlledEntry entry)
+    {
+        if(exits.TryRemove(new KeyValuePair<string,Run>(entry.Context.Entry.Guid,entry.Run)))Signal();
+    }
+    void ReleaseControlled(ControlledEntry entry,bool canceled)
+    {
+        if(canceled)try{entry.Run.Cancel.Cancel();}catch(ObjectDisposedException){}
+        EndControlledExit(entry);
+        bool owned=runs.TryRemove(new KeyValuePair<string,Run>(entry.Id,entry.Run));
+        if(canceled&&owned)
+        {
+            string prefix=entry.Context.Entry.Guid+"|";
+            foreach(var key in visuals.Keys.Where(k=>k.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)))visuals.TryRemove(key,out _);
+            Signal();
+        }
+        entry.Run.Cancel.Dispose();
     }
     string RunKey(Context c)=>c.Entry.Guid+"|"+Str(c.Entry.Behavior,"BehaviorId",c.Entry.Display);
     void Start(Context c,bool loop,bool transition=false)
@@ -276,7 +364,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     {
         lock(gate)
         {
-            if(disposed)return;disposed=true;Published-=Dispatch;
+            if(disposed)return;disposed=true;Published-=Dispatch;ActiveRuntimes.TryRemove(this,out _);
             foreach(var run in runs.Values)try{run.Cancel.Cancel();}catch(ObjectDisposedException){}
             runs.Clear();exits.Clear();visuals.Clear();
         }
@@ -284,6 +372,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         // All graph JsonElements are held by the runtime and collected on release.
     }
 }
+
 
 
 

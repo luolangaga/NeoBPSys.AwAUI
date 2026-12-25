@@ -1,6 +1,6 @@
 原始文件	现实现	缺失	必要适配	未测
 GameDataCellOcrCandidateSelector.cs	Ocr/GameDataCellOcrCandidateSelector.cs 原版候选算法	无	几何/namespace	原始多变体真实截图
-GameDataCellVisualAnalyzer.cs	暂无	OpenCV 形状、视觉格检测	OpenCV无WPF的静态AOT算法	赛后复杂图表
+GameDataCellVisualAnalyzer.cs	Ocr/GameDataCellVisualAnalyzer.cs 亮字自适应阈值、8连通、2x3闭运算、短横、数字1形态	原OpenCV具体像素操作边缘差异	纯灰度原生算法	复杂赛后图像
 GameDataTableOcrParser.cs	Ocr/GameDataTableOcrParser.cs 原版几何表格解析	复杂OCR误分列恢复	WPF Rect转值类型	真实赛后截图
 OcrService.cs	Ocr/NativeTesseract.cs ILocalOcr	原多模型统一供应商列表	原生C API替代托管接口	真比赛
 PaddleOcrProvider.Downloads.cs	未保留供应商	自动模型下载	独立AOT原生Paddle或替代模型	下载
@@ -9,7 +9,7 @@ PaddleOcrProvider.Loading.cs	未保留供应商	模型加载	同上	模型
 PaddleOcrProvider.ModelManagement.cs	内置Tesseract模型校验	Paddle模型管理	可选质量模型管理	在线模型
 PaddleOcrProvider.Recognition.cs	Ocr/NativeTesseract.cs 替代真实识别	Paddle专属识别	统一ILocalOcr	复杂OCR精度
 PaddleOcrProvider.Recovery.cs	Ocr/NativeTesseract.cs 异常关闭释放	Paddle专属恢复	原生运行库错误处理	设备模型故障
-PostGameOcrEngine.cs	Ocr/SmartBpNativeService.cs 部分保留原ROI及全图回退、实际识别	视觉格再识别	原生图像算法	真实赛后
+PostGameOcrEngine.cs	Ocr/SmartBpNativeService.cs 原ROI与全图回退、缺失格原图/对比/二值三变体真实OCR补值	原全部OpenCV CLAHE/格合并细节	纯灰度和实际Tesseract	真实赛后
 PostGameOcrModels.cs	Ocr/Contracts.cs 迁移关键模型	原所有引擎专属选项	值类型/静态JSON	全部格式
 RapidOcrNetProvider.cs	Ocr/NativeTesseract.cs 替代	RapidOnnx引擎	若复用需验证AOT支持、不删核心识别	精度
 SelectedOcrService.cs	Ocr/NativeTesseract.cs + UI/SmartBpPage.cs	多引擎供应商切换	静态工厂	实际设备

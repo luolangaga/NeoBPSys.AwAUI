@@ -120,9 +120,31 @@ try{
         Check(selectedEvents==selectionBefore+1&&score.Current.HomeMajorWin==1,"reconnect does not replay business commits");
         second.Abort();
     }
+    // The real sidecar keeps separate live-retained and authoritative reconnect snapshots.
+    using(var retained=new ClientWebSocket())
+    {
+        await retained.ConnectAsync(wsUri,CancellationToken.None);
+        var old=await Next(retained,"snapshot");
+        Check(Value(old,"CurrentGame.SurPlayerList[0].Character.Name")==catalog[2].Name,"existing browser retains last presented pick");
+        await selection.SelectSurvivorAsync(0,catalog[3],false,true);
+        var authoritative=Values(shared);
+        await client.SendAsync("runtime.authoritative",authoritative);
+        using var joining=new ClientWebSocket();await joining.ConnectAsync(wsUri,CancellationToken.None);
+        var latest=await Next(joining,"snapshot");
+        Check(Value(latest,"CurrentGame.SurPlayerList[0].Character.Name")==catalog[3].Name,"new real WebSocket joins authoritative pick during retained transition");
+        var intermediate=Values(shared);
+        intermediate["Values"]!["CurrentGame.SurPlayerList[0].Character.Name"]!["Value"]=catalog[1].Name;
+        await client.SendAsync("runtime.bindingPatch",intermediate);
+        var retainedPatch=await Next(retained,"bindingPatch");var joiningPatch=await Next(joining,"bindingPatch");
+        Check(Value(retainedPatch,"CurrentGame.SurPlayerList[0].Character.Name")==catalog[1].Name&&joiningPatch["Values"]?["CurrentGame.SurPlayerList[0].Character.Name"] is null,"real old browser sees staged pick, reconnected browser never regresses");
+        await client.SendAsync("runtime.bindingPatch",Values(shared));
+        var caughtUp=await Next(joining,"bindingPatch");
+        Check(Value(caughtUp,"CurrentGame.SurPlayerList[0].Character.Name")==catalog[3].Name,"real reconnect resumes live updates after authority catch-up");
+        joining.Abort();retained.Abort();
+    }
     var after=await archive.SaveGameInfoAsync(fixture);var finalGuid=shared.CurrentGame.Guid;
     shared.NewGame();await archive.ImportGameInfoAsync(after);
-    Check(shared.CurrentGame.Guid==finalGuid&&shared.CurrentGame.SurPlayerList[0].Character?.Name==catalog[2].Name&&score.Current.HomeTotalMinorScore==8&&score.Current.HomeMajorWin==1,"final archive reopens exact committed BP and score");
+    Check(shared.CurrentGame.Guid==finalGuid&&shared.CurrentGame.SurPlayerList[0].Character?.Name==catalog[3].Name&&score.Current.HomeTotalMinorScore==8&&score.Current.HomeMajorWin==1,"final archive reopens exact committed BP and score");
     Console.WriteLine($"PASS {assertions}/{assertions} real Core + NativeAOT Web integration assertions");
 }finally{
     if(Directory.Exists(fixture)&&fixture.StartsWith(Path.GetTempPath(),StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(fixture).StartsWith("NeoBPSys-MatchWeb-Test-"))

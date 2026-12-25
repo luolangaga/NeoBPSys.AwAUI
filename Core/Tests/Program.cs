@@ -1,4 +1,4 @@
-﻿using neo_bpsys_wpf.Tests.Models;
+using neo_bpsys_wpf.Tests.Models;
 using neo_bpsys_wpf.Core;
 using neo_bpsys_wpf.Core.Enums;
 using neo_bpsys_wpf.Core.Models;
@@ -273,6 +273,21 @@ Run("Original v2 blueprint conversion outputs eight real v3 layouts and hashed B
         Assert.NotNull(zip.GetEntry("FrontedLayouts/BpWindow.json"));
         Assert.True(zip.Entries.Count(e=>e.FullName.StartsWith("resources/"))==1);
         Assert.True(File.ReadAllText(Path.Combine(fronted,"conversion-diagnostics.json")).Contains("MapBpV1"));
+        if(OperatingSystem.IsWindows()){
+            var archiveService=new neo_bpsys_wpf.Core.Services.Archives.SevenZipArchiveService();
+            var tool=new neo_bpsys_wpf.Core.Services.Archives.SevenZipToolLocator();
+            var seven=Path.Combine(root,"converted-7z.bpui");
+            var info=new System.Diagnostics.ProcessStartInfo(tool.GetExecutablePath()){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=fronted,RedirectStandardOutput=true,RedirectStandardError=true};
+            foreach(var argument in new[]{"a","-t7z","-mx=1",seven,"manifest.json","FrontedLayouts","resources"})info.ArgumentList.Add(argument);
+            using(var process=System.Diagnostics.Process.Start(info)!){var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();process.WaitForExit();if(process.ExitCode!=0)throw new Exception(stdout.Result+stderr.Result);}
+            var normalized=Path.Combine(root,"converted-normalized.zip");
+            archiveService.NormalizeToZipAsync(seven,normalized).GetAwaiter().GetResult();
+            using(var normalizedArchive=System.IO.Compression.ZipFile.OpenRead(normalized))
+                Assert.Equal(8,normalizedArchive.Entries.Count(e=>e.FullName.StartsWith("FrontedLayouts/")&&e.FullName.EndsWith(".json")));
+            if(Environment.GetEnvironmentVariable("NEO_LEGACY_FIXTURE_EXPORT") is string archivedExport&&archivedExport.Length>0){
+                Directory.CreateDirectory(archivedExport); File.Copy(seven,Path.Combine(archivedExport,"converted-fixture-7z.bpui"),true);
+                File.Copy(normalized,Path.Combine(archivedExport,"converted-fixture-normalized.zip"),true);}
+        }
         if(Environment.GetEnvironmentVariable("NEO_LEGACY_FIXTURE_EXPORT") is string export && export.Length>0){Directory.CreateDirectory(export);File.Copy(Path.Combine(fronted,"converted.bpui"),Path.Combine(export,"converted-fixture.bpui"),true);File.Copy(Path.Combine(fronted,"conversion-diagnostics.json"),Path.Combine(export,"conversion-diagnostics.json"),true);}
     } finally { Directory.Delete(root,true); }
 });
@@ -308,6 +323,97 @@ Run("Original tutorial registry texts, first-run flow, completion and isolated s
         Assert.True(sandbox.PracticeAsync("GuidanceNextClicked").GetAwaiter().GetResult());Assert.True(sandbox.PracticeAsync("PickSurvivorSlotsCompleted").GetAwaiter().GetResult());
         Assert.True(sandbox.PracticeAsync("ScoreChanged").GetAwaiter().GetResult());Assert.False(sandbox.PracticeAsync("DesignerV3.Opened").GetAwaiter().GetResult());
         Assert.Equal("Live Match",live.HomeTeam.Name);Assert.Equal(liveGuid,live.CurrentGame.Guid);Assert.Equal(GameProgress.Free,live.CurrentGame.GameProgress);
+    }finally{Directory.Delete(root,true);}
+});
+Run("Official 7z and ZIP signature, exact streamed data and normalized BPUI",()=>{
+    if(!OperatingSystem.IsWindows())return;
+    string root=Path.Combine(Path.GetTempPath(),"neo-archive-fixture-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var service=new neo_bpsys_wpf.Core.Services.Archives.SevenZipArchiveService();
+        var locator=new neo_bpsys_wpf.Core.Services.Archives.SevenZipToolLocator();
+        string input=Path.Combine(root,"input");Directory.CreateDirectory(input);
+        File.WriteAllText(Path.Combine(input,"manifest.json"),"{\"Format\":\"neo-bpsys-bpui\"}");
+        Directory.CreateDirectory(Path.Combine(input,"nested"));File.WriteAllText(Path.Combine(input,"nested","data.json"),"{\"hello\":\"世界\"}");
+        string source=Path.Combine(root,"archive.bpui");
+        void Tool(params string[] arguments)
+        {var info=new System.Diagnostics.ProcessStartInfo(locator.GetExecutablePath()){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=input,RedirectStandardOutput=true,RedirectStandardError=true};
+         foreach(var arg in arguments)info.ArgumentList.Add(arg);
+         using var process=System.Diagnostics.Process.Start(info)!;
+         var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();process.WaitForExit();
+         if(process.ExitCode!=0)throw new Exception(output.Result+error.Result);}
+        Tool("a","-t7z","-mx=1",source,"*");
+        Assert.Equal(neo_bpsys_wpf.Core.Models.Archives.ArchiveFormat.SevenZip,service.DetectFormatAsync(source).GetAwaiter().GetResult());
+        string dest=Path.Combine(root,"extract");
+        Assert.Equal(neo_bpsys_wpf.Core.Models.Archives.ArchiveFormat.SevenZip,service.ExtractToDirectoryAsync(source,dest).GetAwaiter().GetResult());
+        Assert.Equal(File.ReadAllText(Path.Combine(input,"nested","data.json")),File.ReadAllText(Path.Combine(dest,"nested","data.json")));
+        string normalized=Path.Combine(root,"normalized.zip");service.NormalizeToZipAsync(source,normalized).GetAwaiter().GetResult();
+        Assert.Equal(neo_bpsys_wpf.Core.Models.Archives.ArchiveFormat.Zip,service.DetectFormatAsync(normalized).GetAwaiter().GetResult());
+        using(var zip=System.IO.Compression.ZipFile.OpenRead(normalized)){Assert.NotNull(zip.GetEntry("manifest.json"));Assert.NotNull(zip.GetEntry("nested/data.json"));}
+        string malicious=Path.Combine(root,"traversal.7z");File.Copy(source,malicious);Tool("rn",malicious,"manifest.json","..\\escape.txt");
+        bool rejected=false;try{service.ExtractToDirectoryAsync(malicious,Path.Combine(root,"rejected")).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}
+        Assert.True(rejected);Assert.False(Directory.Exists(Path.Combine(root,"rejected")));Assert.False(File.Exists(Path.Combine(root,"escape.txt")));
+        rejected=false;try{service.ExtractToDirectoryAsync(source,dest).GetAwaiter().GetResult();}catch(IOException){rejected=true;}Assert.True(rejected);
+    }finally{Directory.Delete(root,true);}
+});
+Run("Reject malicious ZIP traversal, duplicate, link, absolute, device, ADS, size and cancellation",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-archive-malicious-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var service=new neo_bpsys_wpf.Core.Services.Archives.SevenZipArchiveService();
+        int n=0;
+        void Reject(params (string Name,int? Attributes,string Content)[] entries)
+        {
+            n++;string zipPath=Path.Combine(root,"fixture"+n+".zip"),dest=Path.Combine(root,"output"+n);
+            using(var stream=File.Create(zipPath))using(var zip=new System.IO.Compression.ZipArchive(stream,System.IO.Compression.ZipArchiveMode.Create))
+                foreach(var item in entries){var entry=zip.CreateEntry(item.Name,System.IO.Compression.CompressionLevel.Fastest);if(item.Attributes.HasValue)entry.ExternalAttributes=item.Attributes.Value;using var writer=new StreamWriter(entry.Open());writer.Write(item.Content);}
+            bool rejected=false;try{service.ExtractToDirectoryAsync(zipPath,dest).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}catch(IOException){rejected=true;}
+            Assert.True(rejected);Assert.False(Directory.Exists(dest));
+        }
+        Reject(("../escape.txt",null,"x"));Reject(("C:/escape.txt",null,"x"));Reject(("/absolute",null,"x"));
+        Reject(("file.txt",null,"a"),("FILE.TXT",null,"b"));Reject(("CON.txt",null,"a"));Reject(("file:stream",null,"a"));
+        Reject(("link",unchecked((int)0xA0000000),"../victim"));Reject(("folder",null,"a"),("folder/child",null,"b"));Reject(("trailing. ",null,"a"));
+        Assert.False(File.Exists(Path.Combine(root,"escape.txt")));
+        // High compression ratio but declared uncompressed entry over 64 MiB must be rejected before extraction.
+        string big=Path.Combine(root,"oversized.zip");using(var stream=File.Create(big))using(var z=new System.IO.Compression.ZipArchive(stream,System.IO.Compression.ZipArchiveMode.Create))
+        using(var entry=z.CreateEntry("big.bin").Open()){var chunk=new byte[1024*1024];for(int i=0;i<65;i++)entry.Write(chunk);}
+        bool oversized=false;try{service.ExtractToDirectoryAsync(big,Path.Combine(root,"oversized-output")).GetAwaiter().GetResult();}catch(InvalidDataException){oversized=true;}Assert.True(oversized);
+        using var cancel=new CancellationTokenSource();cancel.Cancel();bool cancelled=false;
+        try{service.ExtractToDirectoryAsync(big,Path.Combine(root,"cancel-output"),cancel.Token).GetAwaiter().GetResult();}catch(OperationCanceledException){cancelled=true;}
+        Assert.True(cancelled);Assert.False(Directory.Exists(Path.Combine(root,"cancel-output")));
+        int last=0;var progress=neo_bpsys_wpf.Core.Services.Archives.SevenZipProgressParser.Parse("1% 25% 2",ref last);
+        Assert.Equal(new[]{1,25},progress.NewPercentages);Assert.Equal("2",progress.RemainingBuffer);
+    }finally{Directory.Delete(root,true);}
+});
+Run("Team media real Skia validation, compression, content dedupe and source preservation",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-teammedia-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var service=new PortableTeamMediaService(Path.Combine(root,"output"));
+        string selected=Path.Combine(root,"oversize.png");
+        using(var bitmap=new SkiaSharp.SKBitmap(3000,1000)){bitmap.Erase(SkiaSharp.SKColors.CornflowerBlue);using var image=SkiaSharp.SKImage.FromBitmap(bitmap);using var data=image.Encode(SkiaSharp.SKEncodedImageFormat.Png,100);File.WriteAllBytes(selected,data.ToArray());}
+        var sourceHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(selected)));
+        var result=service.PrepareImageAsync(selected).GetAwaiter().GetResult();
+        Assert.True(result.Compression!.WasCompressed);Assert.True(result.Validation.IsValid);Assert.True(result.Validation.PixelWidth<=2048);Assert.True(result.Validation.FileBytes<=1024*1024);
+        Assert.Equal(sourceHash,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(selected))));
+        Assert.Equal(result.FilePath,service.PrepareImageAsync(selected).GetAwaiter().GetResult().FilePath);
+        Assert.True(ImageHelper.TryLoadTrustedLocalImage(result.FilePath,out _));
+        bool rejected=false;try{service.PrepareImageAsync(selected,allowCompression:false).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);
+        string disguised=Path.Combine(root,"disguised.jpg");File.Copy(selected,disguised);
+        rejected=false;try{service.PrepareImageAsync(disguised).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);
+        string invalid=Path.Combine(root,"wrong.png");File.WriteAllText(invalid,"not an image");rejected=false;
+        try{service.PrepareImageAsync(invalid).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);
+        Assert.Equal(1,Directory.GetFiles(Path.Combine(root,"output")).Length);
+    }finally{Directory.Delete(root,true);}
+});
+Run("Validated original team import keeps away identity, default color and malformed roster isolated",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-teamimport-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+    try{
+        var service=new PortableTeamMediaService(Path.Combine(root,"output"));var target=new Team(Camp.Hun,TeamType.AwayTeam){Name="Before"};
+        var from=new Team(Camp.Sur,TeamType.HomeTeam){Name="Imported"};from.SurMemberList[0].GameId="g1";from.SurMemberList[0].IsOnField=true;
+        var node=System.Text.Json.Nodes.JsonNode.Parse(GameJson.WriteTeam(from))!.AsObject();node.Remove("ColorHex");
+        string path=Path.Combine(root,"roster.json");File.WriteAllText(path,node.ToJsonString());
+        var prepared=service.PrepareImportAsync(path,target).GetAwaiter().GetResult();Assert.Equal("Before",target.Name);Assert.Equal(Team.DefaultAwayColorHex,prepared.ColorHex);
+        PortableTeamMediaService.ApplyImportedTeam(target,prepared);Assert.Equal("Imported",target.Name);Assert.Equal(TeamType.AwayTeam,target.TeamType);Assert.Equal(Camp.Hun,target.Camp);Assert.Equal("g1",target.SurMemberList[0].GameId);
+        node["SurMemberList"]!.AsArray().Clear();File.WriteAllText(path,node.ToJsonString());
+        bool rejected=false;try{service.PrepareImportAsync(path,target).GetAwaiter().GetResult();}catch(InvalidDataException){rejected=true;}Assert.True(rejected);Assert.Equal("Imported",target.Name);Assert.Equal(4,target.SurMemberList.Count);
     }finally{Directory.Delete(root,true);}
 });
 Console.WriteLine($"CORE_RESULT {pass} PASS / {fail} FAIL");

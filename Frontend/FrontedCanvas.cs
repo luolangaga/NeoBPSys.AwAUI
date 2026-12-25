@@ -128,13 +128,13 @@ public sealed partial class FrontedCanvas : Component
  string ResolveColor(JsonElement r,string key,string? pathKey=null,string fallback="transparent")
  {
   var path=pathKey==null?null:r.Str(pathKey);
-  return FrontedText.Color(path!=null?Bindings.Resolve(path) as string??r.Str(key):r.Str(key),fallback);
+  return FrontedText.Color(path!=null?Bindings.ResolveNative(path) as string??r.Str(key):r.Str(key),fallback);
  }
  bool Visibility(JsonElement r,string modeKey,string pathKey,bool defaultVisible)
  {
   var mode=r.Str(modeKey);if(mode=="Always")return true;
   var path=r.Str(pathKey);
-  if(path!=null&&Bindings.Resolve(path) is bool b)
+  if(path!=null&&Bindings.ResolveNative(path) is bool b)
    return mode=="VisibleWhenFalse"?!b:b;
   return defaultVisible;
  }
@@ -158,7 +158,7 @@ public sealed partial class FrontedCanvas : Component
    case "Text":
    case "LocalizedText":
    case "MapNameText":
-    return RenderText(c.Name,r,c.Type=="MapNameText"?Bindings.GetMapNameText(r):FrontedText.Resolve(r,Bindings),placement,v);
+    return RenderText(c.Name,r,c.Type=="MapNameText"?Bindings.GetMapNameText(r):FrontedText.Resolve(r,Bindings,true),placement,v);
    case "GameProgressText":
     return RenderProgressText(c.Name,r,Bindings.GetGameProgressText(r),placement,v);
    case "Image":
@@ -195,7 +195,7 @@ public sealed partial class FrontedCanvas : Component
  }
  Node RenderImage(FrontedControl c,string placement,FrontedViewport v)
  {
-  var r=c.Raw;var path=r.Str("BindingPath");var value=path==null?null:Bindings.Resolve(path);
+  var r=c.Raw;var path=r.Str("BindingPath");var value=path==null?null:Bindings.ResolveNative(path);
   FrontedImage? asset=value switch{FrontedImage a=>a,string s when Path.IsPathRooted(s)=>new FrontedImage(s),string s=>Resources.Resolve(s) is {} p?new FrontedImage(p):null,_=>null};
   asset??=Resources.Resolve(r.Str("ImagePath")) is {} staticPath?new FrontedImage(staticPath):null;
   if(BehaviorRuntime!=null&&r.Str("BehaviorGuid") is {} guid){if(BehaviorRuntime.IsExiting(guid)&&exitingImages.TryGetValue(guid,out var old))asset=old;else exitingImages[guid]=asset;}
@@ -290,7 +290,7 @@ public sealed partial class FrontedCanvas : Component
  readonly Dictionary<string,(string Token,ImageSource? Source)> tints=new(StringComparer.Ordinal);
  Node RenderTint(FrontedControl c,string placement,FrontedViewport v)
  {
-  var raw=c.Raw;var color=Bindings.Resolve(raw.Str("TintBindingPath")??"") as string??raw.Str("TintColor")??"#FFFFFFFF";
+  var raw=c.Raw;var color=Bindings.ResolveNative(raw.Str("TintBindingPath")??"") as string??raw.Str("TintColor")??"#FFFFFFFF";
   var bg=Resources.Resolve(Layout.BackgroundImage);
   if(bg is null)return new Div{Key=c.Name,Style=placement+(raw.Flag("ShowMissingBackgroundPlaceholder")?"background-color:"+FrontedText.Color(color)+";":"")};
   string token=bg+"|"+color+"|"+raw.GetRawText(); 
@@ -328,6 +328,7 @@ public sealed partial class FrontedCanvas : Component
  }
 
 }
+
 
 
 

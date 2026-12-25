@@ -26,6 +26,12 @@ public sealed partial class MainView
     {
         if(!ocrAutoApply.Value||!IsOcrSourceCurrent())return;
         var region=operation.Region;int index=operation.Index;
+        if(region==SmartBpRecognitionRegion.LeftBottom&&operation.Phase is ("求生者选择角色中" or "求生者选择天赋中")){
+           if(string.IsNullOrWhiteSpace(operation.PlayerId)){Report("角色分配需确认玩家身份，不按画面槽位自动套用。");return;}
+           var id=SmartBpOcrTextResolver.NormalizeForMatch(operation.PlayerId);
+           var matches=game.SurPlayerList.Select((p,i)=>(p,i)).Where(x=>SmartBpOcrTextResolver.NormalizeForMatch(x.p.Member.Name)==id).ToArray();
+           if(matches.Length!=1)return;index=matches[0].i;
+        }
         var camp=region is SmartBpRecognitionRegion.LeftTop or SmartBpRecognitionRegion.RightBottom?CoreCamp.Hun:CoreCamp.Sur;
         var resolved=selection.ResolveCharacterDetailed(operation.Character,camp);
         if(!resolved.IsAutoApplySafe||resolved.Score<.90||resolved.Character is not {} character)return;
@@ -51,9 +57,9 @@ public sealed partial class MainView
             var records=game.SurTeam.GlobalBannedSurRecordList;int recordIndex=(int)game.GameProgress/2*4+index;
             bool recorded=recordGlobal.Value&&(int)game.GameProgress>=0&&(int)game.GameProgress<(int)CoreProgress.Game4FirstHalf&&recordIndex<records.Count;
             var previous=recorded?records[recordIndex]:null;
-            await selection.SelectSurvivorAsync(index,character,false,recordGlobal.Value);
+            await selection.SelectSurvivorAsync(index,character,true,recordGlobal.Value);
             if(!ReferenceEquals(game,currentGame)||!ReferenceEquals(player.Character,character))return;
-            PublishBehavior("Selection.CharacterPick",new Dictionary<string,object?>{["Camp"]=camp.ToString(),["PlayerIndex"]=index,["HasOldCharacter"]=false});Refresh();ocrUndo.Push(()=>{if(ReferenceEquals(game,currentGame)&&ReferenceEquals(player.Character,character)&&states[index]==CoreCommit.CommittedCharacter){player.Character=null;states[index]=CoreCommit.Pending;if(recorded&&ReferenceEquals(records[recordIndex],character)){records[recordIndex]=previous;game.SurTeam.UpdateGlobalBanFromRecord();game.HunTeam.UpdateGlobalBanFromRecord();}Refresh();}});
+            Refresh();ocrUndo.Push(()=>{if(ReferenceEquals(game,currentGame)&&ReferenceEquals(player.Character,character)&&states[index]==CoreCommit.CommittedCharacter){player.Character=null;states[index]=CoreCommit.Pending;if(recorded&&ReferenceEquals(records[recordIndex],character)){records[recordIndex]=previous;game.SurTeam.UpdateGlobalBanFromRecord();game.HunTeam.UpdateGlobalBanFromRecord();}Refresh();}});
         }
         else
         {
@@ -62,14 +68,14 @@ public sealed partial class MainView
             var records=game.HunTeam.GlobalBannedHunRecordList;int recordIndex=(int)game.GameProgress/2;
             bool recorded=recordGlobal.Value&&(int)game.GameProgress>=0&&(int)game.GameProgress<(int)CoreProgress.Game4FirstHalf&&recordIndex<records.Count;
             var previous=recorded?records[recordIndex]:null;
-            await selection.SelectHunterAsync(character,false,recordGlobal.Value);
+            await selection.SelectHunterAsync(character,true,recordGlobal.Value);
             if(!ReferenceEquals(game,currentGame)||!ReferenceEquals(player.Character,character))return;
-            PublishBehavior("Selection.CharacterPick",new Dictionary<string,object?>{["Camp"]=camp.ToString(),["PlayerIndex"]=-1,["HasOldCharacter"]=false});Refresh();ocrUndo.Push(()=>{if(ReferenceEquals(game,currentGame)&&ReferenceEquals(player.Character,character)&&state.HunterPick==CoreCommit.CommittedCharacter){player.Character=null;state.HunterPick=CoreCommit.Pending;if(recorded&&ReferenceEquals(records[recordIndex],character)){records[recordIndex]=previous;game.SurTeam.UpdateGlobalBanFromRecord();game.HunTeam.UpdateGlobalBanFromRecord();}Refresh();}});
+            Refresh();ocrUndo.Push(()=>{if(ReferenceEquals(game,currentGame)&&ReferenceEquals(player.Character,character)&&state.HunterPick==CoreCommit.CommittedCharacter){player.Character=null;state.HunterPick=CoreCommit.Pending;if(recorded&&ReferenceEquals(records[recordIndex],character)){records[recordIndex]=previous;game.SurTeam.UpdateGlobalBanFromRecord();game.HunTeam.UpdateGlobalBanFromRecord();}Refresh();}});
         }
     }
     void UndoLastOcr()
     {
-        if(ocrUndo.TryPop(out var revert)){ocrAutoApply.Value=false;bpCancellation?.Cancel();revert();Refresh();}
+        if(ocrUndo.TryPop(out var revert)){ocrAutoApply.Value=false;bpCancellation?.Cancel();revert();characterTransitions.SynchronizeImmediately();Refresh();}
     }
     WindowCaptureTarget? selectedGameWindow;
     readonly State<string> selectedWindowName=new("未选择窗口");
@@ -90,9 +96,9 @@ public sealed partial class MainView
     }
     async Task StartContinuousBp()
     {
-        if(ocrBusy.Value||selectedGameWindow is not {} window)return;
+        if(forceSyncBusy.Value||ocrBusy.Value||selectedGameWindow is not {} window)return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
-        bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
+        int samplingInterval=OcrSamplingInterval();bool useWgc=ocrUseWgc.Value;var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);ocrUndo.Clear();bpHistory=new BpHistoricalFrameReview();bpCatchUp=null;var history=bpHistory;string models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
         ocrStatus.Value="正在监视选定窗口；识别结果等待核对。";
         smartBpEvidence=null;
         try{
@@ -122,7 +128,7 @@ public sealed partial class MainView
                         if(changed||operations.Count>0){ocrStatus.Value="持续识别："+DateTime.Now.ToString("HH:mm:ss");Refresh();}
                     });
                     if(gate.Stop){Root?.Host?.Dispatcher?.Post(()=>{ocrStatus.Value="已进入游戏阶段，已自动停止 BP 识别。";ocrAutoApply.Value=false;});break;}
-                    await Task.Delay(TimeSpan.FromSeconds(1.5),cancellation.Token);
+                    await Task.Delay(samplingInterval,cancellation.Token);
                 }
             },cancellation.Token);
         }catch(OperationCanceledException){Root?.Host?.Dispatcher?.Post(()=>ocrStatus.Value="持续识别已停止。");}
@@ -153,7 +159,7 @@ public sealed partial class MainView
     }
     async Task StartBpOcr()
     {
-        if(ocrBusy.Value||string.IsNullOrWhiteSpace(ocrImagePath.Value))return;
+        if(forceSyncBusy.Value||ocrBusy.Value||string.IsNullOrWhiteSpace(ocrImagePath.Value))return;
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
         var sourceGame=game;var sourceProgress=game.GameProgress;var surTeam=game.SurTeam;var hunTeam=game.HunTeam;var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);string path=ocrImagePath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;
         smartBpEvidence=null;ocrStatus.Value="正在本地识别，等待真实 OCR 结果…";
@@ -206,7 +212,7 @@ public sealed partial class MainView
                 Tx(ocrGateText.Value,"subtitle"),
                 Tx("每 1.5 秒检测新画面。仅采集所选窗口。WGC 默认保留系统采集提示框；捕获失败或无法识别时保留当前 BP。","subtitle"))
         };
-        nodes.Add(SmartBpRegionEditorCard());nodes.Add(SmartBpHistoryCard());
+        nodes.Add(SmartBpForceSyncCard());nodes.Add(SmartBpRegionEditorCard());nodes.Add(SmartBpHistoryCard());
         if(smartBpEvidence is {} evidence){
             nodes.Add(Card("阶段识别",Tx(evidence.Phase,"heading"),Tx("未识别或低置信度结果不会覆盖当前比赛状态。","subtitle")));
             foreach(var part in evidence.Regions){

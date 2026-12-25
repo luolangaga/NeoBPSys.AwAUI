@@ -18,9 +18,10 @@
     <Content Include="reference/neo-bpsys-wpf/Assets/**/*" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Resources/**/*" Link="Resources/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="reference/neo-bpsys-wpf/Locales/*.resx" Link="Locales/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
-    <Content Include="reference/neo-bpsys-wpf/GameRule.json" Link="GameRule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>  <Content Include="Plugins/WebRenderer/artifacts/publish/**/*" Link="WebRenderer/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="LICENSE;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Include="reference/neo-bpsys-wpf/GameRule.json" Link="GameRule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>  <Content Include="Plugins/WebRenderer/artifacts/publish/**/*" Link="WebRenderer/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="reference/third_party/7zip/win-x64/7z.exe;reference/third_party/7zip/win-x64/7z.dll;reference/third_party/7zip/win-x64/License.txt" Link="Tools/7Zip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="LICENSE;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
+
 
 
 

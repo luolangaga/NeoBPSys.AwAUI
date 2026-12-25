@@ -6,6 +6,8 @@ using neo_bpsys_wpf.Core.Enums;
 using neo_bpsys_wpf.Core.Helpers;
 using neo_bpsys_wpf.Core.Models;
 using neo_bpsys_wpf.Core.Models.ScoreSystem;
+using neo_bpsys_wpf.Core.Services;
+using neo_bpsys_wpf.Core.Services.FrontedLayout;
 using System.Globalization;
 using F = AwA.FluentUI;
 
@@ -23,18 +25,22 @@ public sealed partial class MainView
     static string MemberLabel(Player player)=>string.IsNullOrWhiteSpace(player.Member.Name)?"未设置":player.Member.Name;
     static string ColorCss(string value)=>value.Length==9?$"#{value[3..]}{value[1..3]}":value;
     static Div DataLabel(string label,Node content)=>Styled("column","gap:3px;min-width:110px;",Tx(label,"subtitle"),content);
+    readonly PortableTeamMediaService teamMedia=new();
     async Task DataPickImage(Action<string> apply)
     {
         try
         {
+            var sourceGame=game;
             var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择图片",AllowMultiple=false});
             if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
-            path=Path.GetFullPath(path);
-            if(!File.Exists(path)||new FileInfo(path).Length>16*1024*1024)throw new InvalidDataException("图片大小必须小于16MB");
-            if(!new[]{".png",".jpg",".jpeg",".bmp",".webp",".gif"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase))
-                throw new InvalidDataException("请选择受支持的图片文件");
-            ImageHelper.AddTrustedImageRoot(Path.GetDirectoryName(path)!);
-            Root?.Host?.Dispatcher?.Post(()=>{apply(path);Refresh();});
+            var prepared=await teamMedia.PrepareImageAsync(path,FrontedImagePurpose.UiElement,allowCompression:true);
+            Root?.Host?.Dispatcher?.Post(()=>{
+                if(!ReferenceEquals(game,sourceGame)){Report("当前对局已变化，未替换图片");return;}
+                apply(prepared.FilePath);Refresh();
+                if(prepared.Compression?.WasCompressed==true)
+                    Report($"图片已安全压缩并保存副本：{prepared.Compression.OriginalBytes/1024d:F0} KB → {prepared.Compression.CompressedBytes/1024d:F0} KB（原图未修改）");
+                else Report("已保存图片副本（原图未修改）");
+            });
         }
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("图片选择失败："+ex.Message));}
     }
@@ -42,24 +48,17 @@ public sealed partial class MainView
     {
         try
         {
+            var sourceGame=game;
             var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入队伍 JSON",AllowMultiple=false});
             if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
-            if(new FileInfo(path).Length>16*1024*1024)throw new InvalidDataException("队伍文件大小限制16MB");
-            var json=await File.ReadAllTextAsync(path);
-            var imported=GameJson.ReadTeam(json);
-            using(var document=System.Text.Json.JsonDocument.Parse(json))
-            {
-                var color=document.RootElement.EnumerateObject().FirstOrDefault(prop=>prop.Name.Equals("ColorHex",StringComparison.OrdinalIgnoreCase));
-                if(color.Value.ValueKind!=System.Text.Json.JsonValueKind.String||!ColorHelper.TryNormalizeHex(color.Value.GetString(),out _))
-                    imported.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;
-            }
-            if(imported.SurMemberList.Count<4||imported.HunMemberList.Count<1||
-               imported.SurMemberList.Any(m=>m.Camp!=Camp.Sur)||imported.HunMemberList.Any(m=>m.Camp!=Camp.Hun)||
-               imported.SurMemberList.Count(m=>m.IsOnField)>4||imported.HunMemberList.Count(m=>m.IsOnField)>1)
-                throw new InvalidDataException("队伍名单或上场人数不合法");
-            Root?.Host?.Dispatcher?.Post(()=>Confirm("导入队伍",$"替换{TeamLabel(team.TeamType)}名单、队名和标志。",()=>{
-                team.ImportTeamInfo(imported);dataTeamNameDrafts.Remove(team);dataTeamColorDrafts.Remove(team);Refresh();Report("已导入队伍");
-            }));
+            var imported=await teamMedia.PrepareImportAsync(path,team);
+            Root?.Host?.Dispatcher?.Post(()=>{
+                if(!ReferenceEquals(game,sourceGame)){Report("当前对局已变化，未导入队伍");return;}
+                Confirm("导入队伍",$"替换{TeamLabel(team.TeamType)}的队伍名称、队员和标志？",()=>{
+                    if(!ReferenceEquals(game,sourceGame)){Report("当前对局已变化，未导入队伍");return;}
+                    PortableTeamMediaService.ApplyImportedTeam(team,imported);dataTeamNameDrafts.Remove(team);dataTeamColorDrafts.Remove(team);Refresh();Report("已导入队伍");
+                });
+            });
         }
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("导入失败："+ex.Message));}
     }
@@ -153,9 +152,9 @@ public sealed partial class MainView
             DataRow(DataIconButton("添加选手",F.Symbol.Add,()=>{list.Add(new Member(camp));Refresh();}))){Spacing=0};
     }
     Node DataTeamCard(Team team)=>DataCard(DataStack(
-        DataRow(Tx(team.TeamType==TeamType.HomeTeam?"主场队伍信息":"客场队伍信息","title"),DataIconButton("从 JSON 文件导入",F.Symbol.Import,()=>_ = DataImportTeam(team),"width:160px;height:30px;")),
-        DataRow(new F.TextBox{Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"},
-            DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();},"width:74px;height:30px;")),
+        DataRow(Tx(team.TeamType==TeamType.HomeTeam?"主场队伍信息":"客场队伍信息","title"),TourTarget(DataIconButton("从 JSON 文件导入",F.Symbol.Import,()=>_ = DataImportTeam(team),"width:160px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamJsonImportButton":"AwayTeamJsonImportButton")),
+        DataRow(new F.TextBox{Id=team.TeamType==TeamType.HomeTeam?"HomeTeamNameInput":"AwayTeamNameInput",Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"},
+            TourTarget(DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();},"width:74px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamNameConfirmButton":"AwayTeamNameConfirmButton")),
         new F.StackPanel(Tx("队伍颜色"),
             new F.StackPanel(
               new F.Button{Content="",Style="width:60px;height:30px;padding:0;border-radius:2px;background-color:"+ColorCss(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex))+";",OnClick=_=>DataTeamColor(team)},
@@ -163,22 +162,22 @@ public sealed partial class MainView
               DataIconButton("应用颜色",F.Symbol.Accept,()=>DataApplyColor(team),"width:102px;height:30px;"),
               DataIconButton("恢复默认",F.Symbol.Undo,()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;dataTeamColorDrafts.Remove(team);Refresh();},"width:102px;height:30px;")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;margin-top:6px;"},
             Tx("","subtitle")){Spacing=0},
-        new F.StackPanel(DataIconButton("设置队伍logo",F.Symbol.Edit,()=>_ = DataPickImage(path=>team.ImageUri=path),"width:132px;height:30px;"),
+        new F.StackPanel(TourTarget(DataIconButton("设置队伍logo",F.Symbol.Edit,()=>_ = DataPickImage(path=>team.ImageUri=path),"width:132px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamLogoButton":"AwayTeamLogoButton"),
             new F.Border(DataFluentImage(team.Logo?.FilePath,70,70,F.Stretch.UniformToFill)){Style="margin:10px 0 10px 20px;",Width=70,Height=70,CornerRadius=8},
             new F.Border(Tx("当前状态："+CampLabel(team.Camp))){Width=150,Style="margin-left:20px;"}){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Style="align-items:center;"},
-        DataRoster(team,Camp.Sur),DataRoster(team,Camp.Hun)),"width:464px;max-width:100%;");
+        TourTarget(DataStack(DataRoster(team,Camp.Sur),DataRoster(team,Camp.Hun)),team.TeamType==TeamType.HomeTeam?"HomePlayerListPanel":"AwayPlayerListPanel")),"width:464px;max-width:100%;");
     void DataApplyColor(Team team)
     {
         if(!ColorHelper.TryNormalizeHex(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),out var hex)){Report("请输入正确色值");return;}
         team.ColorHex=hex;dataTeamColorDrafts.Remove(team);Refresh();
     }
     Node TeamPage()=>DataWrap(DataTeamCard(home),DataTeamCard(away),
-        DataCard(DataStack(Tx("当前上场选手","title"),Tx("求生者"),
+        TourTarget(DataCard(DataStack(Tx("当前上场选手","title"),Tx("求生者"),
           new F.StackPanel(game.SurPlayerList.Select((p,i)=>(Node)DataRow(
             DataReadOnly(p.Member.Name,"选手姓名","min-width:250px;"),
             new F.StackPanel(Enumerable.Range(0,game.SurPlayerList.Count).Where(j=>j!=i).Select(j=>Btn((j+1).ToString(),()=>{game.SwapMembersInPlayers(i,j);Refresh();})).ToArray()){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10}
           )).ToArray()){Spacing=10},
-          Tx("监管者"),DataReadOnly(game.HunPlayer.Member.Name,"选手姓名","min-width:250px;"))));
+          Tx("监管者"),DataReadOnly(game.HunPlayer.Member.Name,"选手姓名","min-width:250px;"))),"HomePlayerPositionPanel"));
     static readonly (GameResult Result,string Label,int Sur,int Hun)[] DataScoreResults =
     [(GameResult.Escape4,"4跑",5,0),(GameResult.Escape3,"3跑",3,1),(GameResult.Tie,"平局",2,2),(GameResult.Out3,"3抓",1,3),(GameResult.Out4,"4抓",0,5)];
     void DataRefreshScore()
@@ -273,7 +272,7 @@ public sealed partial class MainView
             :new F.StackPanel(ActionButton("总清零",Reset),ActionButton("清除当前半场比分",DataClearScore));
         var col=new List<Node>{F.Grid.At(left,0,0),F.Grid.At(middle,0,1),F.Grid.At(right,0,2),F.Grid.At(commands,0,3)};
         if(free)col.Add(F.Grid.At(new F.StackPanel(ActionButton("手动编辑游戏内比分",OpenFreeInGameScoreEditor,150),ActionButton("手动编辑全局比分",OpenFreeGlobalScoreEditor,136)),0,4));
-        var selector=new F.Grid(col.ToArray()){ColumnDefinitions=free?"Auto,Auto,Auto,Auto,Auto":"Auto,Auto,Auto,Auto,350",Style="margin-top:10px;"};
+        var selector=new F.Grid(col.ToArray()){Id="ScoreSelectorPanel",ColumnDefinitions=free?"Auto,Auto,Auto,Auto,Auto":"Auto,Auto,Auto,Auto,350",Style="margin-top:10px;"};
         var info=new F.StackPanel(Tx(home.Name+$"  W:{state.HomeMajorWin} D:{state.HomeMajorTie}  小比分:{state.HomeCurrentMinorScoreText}  总小比分:{state.HomeTotalMinorScore}"),
             Tx(away.Name+$"  W:{state.AwayMajorWin} D:{state.AwayMajorTie}  小比分:{state.AwayCurrentMinorScoreText}  总小比分:{state.AwayTotalMinorScore}")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=20,Style="justify-content:center;align-items:center;margin-bottom:10px;"};
         var control=DataCard(DataStack(DataRow(Tx("比分控制","title"),free?new Text(AppLocale.Text("当前为自由对局模式，比分自然叠加，不按照对局进度自动计算")){Style="color:#ffdc00;font-weight:600;font-size:14px;"}:new F.Border()),selector,info));

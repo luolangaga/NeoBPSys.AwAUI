@@ -66,6 +66,22 @@ describe('WebBehaviorRuntime flow semantics', () => {
     info.mockRestore()
   })
 
+  it('stopAllLoops aborts active loop and executes its original StopGraph', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    const runtime = new WebBehaviorRuntime()
+    const graph = (message: string) => ({ Nodes: [{ NodeId: 'start', NodeType: 'flow.start' }, { NodeId: 'log', NodeType: 'action.log', Properties: { Message: message } }], Connections: [{ SourceNodeId: 'start', SourcePort: 'Out', TargetNodeId: 'log', TargetPort: 'In' }] })
+    runtime.replace({ ControlBehaviorSets: [{ BehaviorGuid: 'loop-guid', Behaviors: [{ BehaviorId: 'loop', Kind: 'Loop', StartTrigger: { EventType: 'start-loop' }, StartGraph: graph('loop-start'), LoopGraph: graph('loop-tick'), StopGraph: graph('loop-stop'), LoopPolicy: { RepeatCount: -1, IntervalMs: 20 } }] }] })
+    runtime.publish({ EventType: 'start-loop', Payload: {} })
+    await vi.waitFor(() => expect(info.mock.calls.some(call => call[1] === 'loop-tick')).toBe(true))
+    runtime.stopAllLoops()
+    await vi.waitFor(() => expect(info.mock.calls.some(call => call[1] === 'loop-stop')).toBe(true))
+    const ticks = info.mock.calls.filter(call => call[1] === 'loop-tick').length
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(info.mock.calls.filter(call => call[1] === 'loop-tick')).toHaveLength(ticks)
+    runtime.dispose()
+    info.mockRestore()
+  })
+
   it('loads the real BpWindow Exit/Enter graphs and Swipe actions', () => {
     const document = behaviorDocumentJson as unknown as BehaviorDocument
     for (const displayName of ['SurPick0', 'SurPick1', 'SurPick2', 'SurPick3', 'HunPick']) {

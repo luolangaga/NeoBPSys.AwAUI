@@ -51,7 +51,7 @@ public sealed class BpHistoricalFrameReview(int capacity=16,long pixelBudget=32_
          string? chosen=null;int count=0;double confidence=1;long first=0,last=0;
          foreach(var previous in prior){
            var pg=BpStableEvidenceTracker.Classify(previous.Evidence);
-           if(pg.EligibleRegion!=step.Region){chosen=null;count=0;continue;}
+           if(pg.EligibleRegion!=step.Region||(step.Region==SmartBpRecognitionRegion.LeftBottom&&previous.Evidence.Phase is ("求生者选择角色中" or "求生者选择天赋中"))){chosen=null;count=0;continue;}
            var entries=Slots(previous.Evidence,step.Region);
            var slot=entries.FirstOrDefault(x=>x.Index==index);
            if(!Safe(slot)||entries.Count(x=>x.CharacterName==slot!.CharacterName&&Safe(x))!=1){

@@ -9,6 +9,9 @@ public sealed partial class MainView
 {
     BpHistoricalFrameReview? bpHistory;
     BpCatchUpReview? bpCatchUp;
+    readonly State<string> ocrSamplingMilliseconds=new("1500"),ocrHistoryStepLimit=new("8");
+    int OcrSamplingInterval()=>int.TryParse(ocrSamplingMilliseconds.Value,out var ms)?Math.Clamp(ms,500,5000):1500;
+    int OcrHistorySteps()=>int.TryParse(ocrHistoryStepLimit.Value,out var steps)?Math.Clamp(steps,0,20):8;
     readonly State<bool> ocrCatchUpEnabled=new(false),ocrGuidanceSync=new(false);
     readonly State<string> ocrHistoryStatus=new("历史帧保留在本地内存，最多16帧/32MB。");
     bool ocrReviewBusy;
@@ -35,7 +38,7 @@ public sealed partial class MainView
           if(!snapshot.IsStarted){ocrHistoryStatus.Value="未启动对局引导，历史帧仅供人工回看。";return;}
           var workflow=snapshot.Workflow.Where(s=>MapOcrWorkflow(s.Action)!=null)
              .Select(s=>new BpWorkflowStep(s.StepIndex,MapOcrWorkflow(s.Action)!.Value,s.Action==CoreAction.PickHun?new[]{0}:s.Indexes)).ToArray();
-          var review=bpHistory.Review(workflow,snapshot.CurrentStepIndex,sequence,IsPendingOcrSlot);
+          var review=bpHistory.Review(workflow,snapshot.CurrentStepIndex,sequence,IsPendingOcrSlot,OcrHistorySteps());
           bpCatchUp=review;ocrHistoryStatus.Value=$"建议引导步骤 {review.TargetStep?.ToString()??"—"}，可补历史候选 {review.Candidates.Count} 项";
           if(ocrCatchUpEnabled.Value&&ocrAutoApply.Value)
              foreach(var candidate in review.Candidates){
@@ -90,6 +93,7 @@ public sealed partial class MainView
         var review=bpCatchUp;
         var nodes=new List<Node>{
           Tx(ocrHistoryStatus.Value,"subtitle"),
+          Row(Tx("采样间隔 ms（500–5000）"),Field(ocrSamplingMilliseconds.Value,s=>ocrSamplingMilliseconds.Value=s,"width:90px;"),Tx("回溯步骤（0–20）"),Field(ocrHistoryStepLimit.Value,s=>ocrHistoryStepLimit.Value=s,"width:70px;")),
           Row(Btn("导出识别快照",()=>_ = ExportOcrBusinessSnapshot()),Btn("导入快照查看",()=>_ = ImportOcrBusinessSnapshot())),
           Row(Btn(ocrCatchUpEnabled.Value?"历史补帧：已启用":"启用历史补帧",()=>{if(ocrCatchUpEnabled.Value){ocrCatchUpEnabled.Value=false;return;}Confirm("启用历史补帧","仅从同一对局真正采集的连续三帧可信证据，补前序仍未提交空槽。当前帧明确角色或空位、所有已提交状态保持不动。",()=>ocrCatchUpEnabled.Value=true);}),
               Btn(ocrGuidanceSync.Value?"引导同步：已启用":"启用引导同步",()=>{if(ocrGuidanceSync.Value){ocrGuidanceSync.Value=false;return;}Confirm("启用引导同步","只有前序业务步骤全部提交且已确认阶段时，才同步引导步骤。不自动改变比赛进程，不跳页面。",()=>ocrGuidanceSync.Value=true);})),

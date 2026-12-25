@@ -30,7 +30,7 @@ public sealed partial class MainView
   ActivateInstalledPackage(created.Root);return created;
  }
  async Task DuplicateInstalledPackage(string path,string newName){
-  try{var copied=await Task.Run(()=>new FrontedPackageWorkspace(path).Duplicate(InstalledPackageStore,newName));Root?.Host?.Dispatcher?.Post(()=>{ActivateInstalledPackage(copied.Root);Report("已复制布局包");});}catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report(ex.Message));}
+  try{var pkg=FrontedPackage.LoadDirectory(path);var layouts=new Dictionary<string,string>();var behaviors=new Dictionary<string,string>();foreach(var window in pkg.Windows){if(ReadOverride(window.Window,pkg.PackageId) is {} l)layouts[window.Window]=l;if(EditedBehaviorPath(window.Window,pkg) is {} b)behaviors[window.Window]=b;}var copied=await Task.Run(()=>new FrontedPackageWorkspace(path).Duplicate(InstalledPackageStore,newName,layouts,behaviors));Root?.Host?.Dispatcher?.Post(()=>{ActivateInstalledPackage(copied.Root);Report("已复制布局包");});}catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report(ex.Message));}
  }
  void ArchiveInstalledPackage(string path)
  {
@@ -84,7 +84,7 @@ public sealed partial class MainView
    var workspace=new FrontedPackageWorkspace(packageDir.Value);var items=workspace.Resources();var resolver=workspace.Package.CreateResourceResolver(ResourceRoot);
    return Card("布局资源与字体",Row(Btn("导入图片/字体",()=>_ = ImportPackageResources()),Tx(items.Count+" 个资源")),Box("column",items.Select(item=>Row(
     item.Kind=="Image"&&resolver.Resolve(item.Uri) is {} p?Pic(p,40,40):Tx("字体（URI 后加 #字体族名）"),
-    Field(item.Uri,_=>{}),Btn("移除",()=>Confirm("移除资源","只有无布局引用的资源才能归档。",()=>{try{workspace.RemoveResource(item.Id);InvalidateWebLayout();Refresh();}catch(Exception ex){Report(ex.Message);}})))).ToArray()));
+    Field(item.Uri,_=>{}),Btn("移除",()=>Confirm("移除资源","只有无布局引用的资源才能归档。",()=>{try{var pkg=workspace.Package;var overrides=pkg.Windows.SelectMany(w=>new[]{ReadOverride(w.Window,pkg.PackageId),EditedBehaviorPath(w.Window,pkg)}).Where(p=>p!=null).Select(p=>p!).ToArray();workspace.RemoveResource(item.Id,overrides);InvalidateWebLayout();Refresh();}catch(Exception ex){Report(ex.Message);}})))).ToArray()));
   }catch(Exception ex){return Card("布局资源与字体",Tx(ex.Message));}
  }
 
@@ -107,3 +107,4 @@ public sealed partial class MainView
  Node ArchivedFrontedPackagesCard()=>Card("已归档布局包",Box("column",ArchivedPackages().Select(p=>Row(Tx(p.Name),Btn("恢复",()=>RestoreArchivedPackage(p.Path)))).ToArray()));
 
 }
+

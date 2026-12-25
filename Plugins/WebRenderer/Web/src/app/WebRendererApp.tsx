@@ -65,6 +65,7 @@ export function WebRendererApp() {
             }
             return
           }
+          if (message.type === 'behavior.stopAllLoops') { behavior.current.stopAllLoops(); return }
           if (message.type === 'behavior.event') {
             const decoded = decodeBehaviorEvent(message.payload)
             if (!decoded) { console.warn('[Web Renderer] Invalid behavior.event schema or Payload rejected.'); return }

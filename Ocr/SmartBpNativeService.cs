@@ -150,7 +150,45 @@ public sealed class SmartBpNativeService
       var combined=lines.Lines.Where(x=>(x.Text.Contains('(')&&x.Text.Contains(')'))||(x.Text.Contains('（')&&x.Text.Contains('）')))
         .Concat(words.Lines.Where(x=>GameDataCellOcrCandidateSelector.TryNormalizeNumericText(x.Text,out _,out var exact)&&exact||x.Text.Trim() is "-" or "—" or "–")).ToArray();
       var parsed=GameDataTableOcrParser.Parse(combined);
+      parsed=await RecoverMissingStats(frame,parsed,token).ConfigureAwait(false);
       // Missing values stay uncommitted; no fabricated zeros. The upstream OpenCV multi-variant grid recovery is a separate port.
       return new(parsed,combined,_engine.Provider);
     }
-}
+    // Original multi-variant cell recovery; only missing cells receive proven OCR candidates. A
+    // shape-only digit-one is never independently accepted by the original candidate selector.
+    async Task<GameDataTableParseResult> RecoverMissingStats(OcrFrame frame,GameDataTableParseResult parsed,CancellationToken token)
+    {
+        if(parsed.Layout is not {} layout||parsed.Rows.Count<2||layout.ColumnCenters.Count!=5||layout.EstimatedColumnWidth<12||layout.EstimatedRowHeight<12||parsed.MissingCells.Count==0)return parsed;
+        var rows=parsed.Rows.ToDictionary(r=>r.RowIndex,r=>r.Values.ToArray());var diagnostics=parsed.Diagnostics.ToList();
+        var remaining=new List<GameDataTableMissingCell>();
+        foreach(var cell in parsed.MissingCells.Take(25)){
+            token.ThrowIfCancellationRequested();
+            int halfW=(int)Math.Round(layout.EstimatedColumnWidth*.38),halfH=(int)Math.Round(layout.EstimatedRowHeight*.36);
+            int x=Math.Clamp((int)Math.Round(cell.ExpectedCenterX)-halfW,0,frame.Width-1),y=Math.Clamp((int)Math.Round(cell.ExpectedCenterY)-halfH,0,frame.Height-1);
+            int right=Math.Clamp((int)Math.Round(cell.ExpectedCenterX)+halfW,x+1,frame.Width),bottom=Math.Clamp((int)Math.Round(cell.ExpectedCenterY)+halfH,y+1,frame.Height);
+            var crop=frame.Crop(new(x,y,right-x,bottom-y));
+            if(crop.Gray.Length>200000||crop.Width<5||crop.Height<7){remaining.Add(cell);continue;}
+            var bright=crop.Gray.Average(v=>(double)v)<127?crop:crop.Invert();
+            if(GameDataCellVisualAnalyzer.TryLocateText(bright,out var box,out var marker)&&!marker){
+                int le=Math.Max(0,box.X-2),to=Math.Max(0,box.Y-2),ri=Math.Min(crop.Width,box.Right+2),bo=Math.Min(crop.Height,box.Bottom+2);
+                crop=crop.Crop(new(le,to,ri-le,bo-to));bright=bright.Crop(new(le,to,ri-le,bo-to));
+            }
+            var candidates=new List<GameDataCellOcrCandidate>();
+            async Task RecognizeVariant(string name,OcrFrame image){
+                var result=await _engine.RecognizeAsync(image.ScaleNearest(2),7,false,token).ConfigureAwait(false);
+                foreach(var line in result.Lines)candidates.Add(new(name,line.Text,line.Confidence,_engine.Provider));
+            }
+            await RecognizeVariant("original",crop);
+            var selected=GameDataCellOcrCandidateSelector.Select(candidates);
+            if(selected==null||selected.Confidence<PostGameOcrThresholds.FirstVariantEarlyAcceptConfidence){
+               await RecognizeVariant("contrast",bright.Invert());
+               await RecognizeVariant("binary",bright.Threshold(140).Invert());
+               if(GameDataCellVisualAnalyzer.TryDetectDigitOne(bright,out var evidence)&&evidence!=null)candidates.Add(new("shape","1",evidence.Confidence,"OpenCV/shape"));
+               selected=GameDataCellOcrCandidateSelector.Select(candidates);
+            }
+            if(selected!=null&&rows.TryGetValue(cell.RowIndex,out var values)&&cell.ColumnIndex>=0&&cell.ColumnIndex<values.Length&&string.IsNullOrWhiteSpace(values[cell.ColumnIndex])){
+                values[cell.ColumnIndex]=selected.Value;diagnostics.Add($"Recovered row={cell.RowIndex} col={cell.ColumnIndex}: {selected.Value}; real OCR confidence={selected.Confidence:0.00}, variant votes={selected.SupportCount}");
+            }else remaining.Add(cell);
+        }
+        return new(parsed.Rows.Select(r=>r with {Values=rows[r.RowIndex],HasAllDataColumns=rows[r.RowIndex].All(v=>!string.IsNullOrEmpty(v))}).ToArray(),diagnostics,remaining,layout);
+    }}

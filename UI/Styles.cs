@@ -61,7 +61,23 @@ protected override string? GlobalStyleSheet => """
 .hero-desc{font-size:15px;color:#fff}
 .notice{padding:6px 12px;background-color:#0078d420;border-radius:4px;color:#1264a3}
 .app-dark .notice{color:#a2dcff}
+.app .fl-nav-body{padding:0;gap:0;border:0;border-radius:0;overflow:hidden;background:transparent}
+.app .fl-nav-side .fl-nav-row:first-child{justify-content:flex-start;padding-left:14px}
+.app .fl-nav-side .fl-nav-row{height:40px;min-height:40px}
+.app .fl-navigation > .fl-split > [part="body"]{border:0;border-radius:0;background:transparent}
+.app .fl-nav-side{scrollbar-width:thin;scrollbar-color:#777 transparent}
+.app .fl-split [part="pane"]{scrollbar-width:thin;scrollbar-color:#777 transparent}
+.app .timer .fw-input-combo.aw-autocomplete-box{min-width:100px;width:100px;max-width:100px}
+.app .timer .fw-input-combo.aw-autocomplete-box > [part="container"]{min-width:0;width:100%}
+.app .timer .fw-input-combo.aw-combobox{min-width:100px;width:100px}
+.app .global .row > text{flex-shrink:0;white-space:nowrap}
+.app .global .timer .row{flex-wrap:nowrap;gap:10px}
+.app .content{padding:8px 0 16px 0;overflow:auto}
+.app .home-content{padding:0;overflow:hidden}
+.app .map-content{padding:0 10px 16px 10px}
+.app .settings-content{padding:0 10px 16px 10px}
 """;
 }
+
 
 

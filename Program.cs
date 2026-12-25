@@ -4,8 +4,8 @@ using AwAUI.UI;
 using AwAUI.Platform;
 using System.Runtime.InteropServices;
 using NeoBPSys.AwAUI;
-if(args.Contains("--self-test"))return MatchDataPagesFixture.Run();
-NeoApplication.CaptureTest=args.Contains("--capture-test"); if(!NeoApplication.CaptureTest)MainView.InitialPackageFile=args.FirstOrDefault(a=>a.EndsWith(".bpui",StringComparison.OrdinalIgnoreCase));
+if(args.Contains("--self-test")){MainView.RunTourSpotlightChecks();return MatchDataPagesFixture.Run();}
+NeoApplication.CaptureTest=args.Contains("--capture-test"); if(!NeoApplication.CaptureTest)MainView.InitialPackageFile=args.FirstOrDefault(a=>a.EndsWith(".bpui",StringComparison.OrdinalIgnoreCase)); if(!NeoApplication.CaptureTest && MainView.InitialPackageFile is {} activation && neo_bpsys_wpf.Core.Services.PortableBpuiActivationRelay.TryForwardAsync(MainView.BpuiInstanceIdentity,activation).GetAwaiter().GetResult())return 0;
 var page=Array.IndexOf(args,"--page");if(page>=0 && page+1<args.Length)MainView.InitialPage=args[page+1];
 return AwAppBuilder.Create().Run<NeoApplication>(args);
 public sealed partial class NeoApplication : Application {
@@ -25,5 +25,6 @@ public sealed partial class NeoApplication : Application {
         if(CaptureTest){options.ShowActivated=false;options.ShowInTaskbar=false;options.Position=new Point(-3200,-2200);options.StartupLocation=WindowStartupLocation.Manual;}
     }
 }
+
 
 
