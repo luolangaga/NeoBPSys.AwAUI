@@ -126,7 +126,7 @@ public sealed partial class MainView
     return new Div{Id=id,Style="display:flex;flex-direction:column;padding:4px 2px;gap:1px;min-width:0;flex:1;",Children=path.Length==0?[line]:[line,new Text(path){Style=$"font-size:{(search?14:11)}px;color:{Secondary};white-space:nowrap;"}]};
    }
    void Use(){if(selection.Value.Length!=0)selected(selection.Value);}
-   void Key(KeyEvent e)
+   void HandleKey(KeyEvent e)
    {
     if(e.Key=="Escape"){cancel();e.PreventDefault();e.StopPropagation();}
     else if(e.Key=="Enter"&&selection.Value.Length>0){Use();e.PreventDefault();e.StopPropagation();}
@@ -158,7 +158,7 @@ public sealed partial class MainView
      body,
      new Div{Style="display:flex;flex-direction:column;gap:6px;",Children=[new Text(BindingLabel("Designer.Editor.RawPath","原始路径")){Style="font-size:14px;font-weight:600;"},new F.TextBox{Id="BindingSelectedPath",Text=selection.Value,IsReadOnly=true,MaxLength=256,Style="height:35px;width:100%;font-size:14px;"}]},
      new Div{Style="display:flex;flex-direction:row;justify-content:flex-end;gap:8px;",Children=[Cmd(BindingLabel("Designer.Editor.Select","选择"),Use,"BindingUse","96px"),Cmd(BindingLabel("Designer.Editor.Cancel","取消"),cancel,"BindingCancel","96px")]}
-    ]},Key);
+    ]},HandleKey);
    }
   }
   sealed class TextBindingEditor(FrontedTextBindingDraft draft,Action<string?,Action<string>> browse,Action<FrontedTextBindingDraft> apply,Action close,Func<bool> theme,string icon)
@@ -173,7 +173,7 @@ public sealed partial class MainView
     try{if(draft.Sources.Any(s=>string.IsNullOrWhiteSpace(s.Path)))throw new InvalidDataException(BindingLabel("Designer.TextBinding.EmptyPath","绑定路径不能为空"));_=draft.ToJson();apply(draft);}
     catch(Exception e){error.Value=e.Message;}
    }
-   void Key(KeyEvent e)
+   void HandleKey(KeyEvent e)
    {
     if(e.Modifiers.HasFlag(KeyModifiers.Control)&&e.Key.Equals("m",StringComparison.OrdinalIgnoreCase)){advanced.Value=!advanced.Value;e.PreventDefault();e.StopPropagation();}
     else if(e.Key=="Escape"){close();e.PreventDefault();e.StopPropagation();}
@@ -224,7 +224,7 @@ public sealed partial class MainView
       new Text(SamplePreview()){Id="TextBindingPreview",Style="font-size:14px;font-weight:600;white-space:pre-wrap;"}
      ]}]},
      new Div{Style="display:flex;flex-direction:row;justify-content:flex-end;gap:8px;margin-top:16px;",Children=[Cmd(BindingLabel("SaveAndApply","保存并应用"),Save,"TextBindingSave","94px"),Cmd(BindingLabel("Cancel","取消"),close,"TextBindingCancel")]}
-    ]},Key);
+    ]},HandleKey);
    }
   }
  }
