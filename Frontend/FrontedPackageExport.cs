@@ -22,11 +22,12 @@ public static class FrontedPackageExport
    foreach(var path in Directory.EnumerateFiles(package.Root,"*",opts))
    {
     var rel=Path.GetRelativePath(package.Root,path).Replace('\\','/');
-    if(rel.Equals("manifest.json",StringComparison.OrdinalIgnoreCase)||rel.Equals(entryPath,StringComparison.OrdinalIgnoreCase))continue;
+    if(rel.Equals("manifest.json",StringComparison.OrdinalIgnoreCase)||rel.Equals(entryPath,StringComparison.OrdinalIgnoreCase)||builtinBehaviorPath!=null&&rel.Equals("FrontedBehaviors/"+window+".behaviors.json",StringComparison.OrdinalIgnoreCase))continue;
     if(rel.StartsWith("FrontedLayouts/",StringComparison.Ordinal)||rel.StartsWith("FrontedBehaviors/",StringComparison.Ordinal)||rel.StartsWith("resources/",StringComparison.Ordinal)||rel.StartsWith("preview/",StringComparison.Ordinal))zip.CreateEntryFromFile(path,rel,CompressionLevel.Optimal);
    }
   }
-  else if(builtinBehaviorPath is not null&&File.Exists(builtinBehaviorPath))zip.CreateEntryFromFile(builtinBehaviorPath,"FrontedBehaviors/"+window+".behaviors.json",CompressionLevel.Optimal);
+  if(builtinBehaviorPath is not null&&File.Exists(builtinBehaviorPath))zip.CreateEntryFromFile(builtinBehaviorPath,"FrontedBehaviors/"+window+".behaviors.json",CompressionLevel.Optimal);
  }
 }
+
 

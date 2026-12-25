@@ -15,12 +15,13 @@ public sealed partial class MainView : Component
 {
     public static string InitialPage="home";
     readonly State<string> page=new(InitialPage), notice=new(""), locale=new("zh-CN");
-    readonly State<bool> dark=new(false), pane=new(true), isBo3=new(false), allowReselect=new(false), recordGlobal=new(true);
+    readonly State<bool> dark=new(AwA.FluentUI.SystemAppearance.Current().IsDark), pane=new(true), isBo3=new(false), allowReselect=new(false), recordGlobal=new(true);
     readonly State<int> revision=new(0), viewportW=new(1010),viewportH=new(800),timerValue=new(0),guidanceStep=new(-1);
     readonly State<string> timerInput=new("30");
     readonly PortableSharedDataService shared;
     readonly PortableGameGuidanceService guidance;
     readonly PortableMatchScoreService scoreService;
+    readonly PortableCharacterSelectionService selection;
     Team home=>shared.HomeTeam; Team away=>shared.AwayTeam;
     Game game=>shared.CurrentGame;
     Dictionary<string,Character> characters = new();
@@ -38,33 +39,44 @@ public sealed partial class MainView : Component
     internal static string AssetRoot=>ResolveFolder("Assets");
     public MainView(){
        ImageHelper.ResourceRoot=ResourceRoot;
-       LoadSettings();AppLocale.Load(ResolveFolder("Locales"),locale.Value);
+       LoadSettings();RestoreFrontPackage();AppLocale.Load(ResolveFolder("Locales"),locale.Value);
        shared=new PortableSharedDataService(settings,ResourceRoot,action=>Root?.Host?.Dispatcher?.Post(action),Report);
-       scoreService=new PortableMatchScoreService(shared);
+       scoreService=new PortableMatchScoreService(shared); selection=new PortableCharacterSelectionService(shared);
        guidance=new PortableGameGuidanceService(shared,Path.Combine(Path.GetDirectoryName(ResourceRoot)!,"GameRule.json"),NavigateGuidanceAction,Report,key=>AppLocale.Key(key,key));
        shared.CountDownValueChanged+=(_,_)=>{timerValue.Value=shared.CountDownRemainingSeconds;frontChanged?.Invoke();};
-       shared.CurrentGameChanged+=(_,_)=>Refresh();
+       shared.CurrentGameChanged+=(_,_)=>{selectorDrafts.Clear();Refresh();};
        shared.GameProgressChanged+=(_,_)=>Refresh();
        shared.BanCountChanged+=(_,_)=>Refresh();
        guidance.GuidanceStateChanged+=(_,_)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().IsStarted?guidance.GetRuntimeSnapshot().CurrentStepIndex:-1;Refresh();};
-       guidance.GuidanceStepChanged+=(_,_)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().CurrentStepIndex;Refresh();};
-       try{var file=Path.Combine(ResourceRoot,"data","CharacterList.json");characters=GameJson.ReadCharacters(File.ReadAllText(file));}
-       catch(Exception ex){notice.Value="角色资源读取失败："+ex.Message;}
+       guidance.GuidanceStepChanged+=(_,e)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().CurrentStepIndex;PublishBehavior("Guidance.StepChanged",new Dictionary<string,object?>{["Action"]=e.Action.ToString(),["Indexes"]=e.Index?.ToArray()??Array.Empty<int>(),["PreviousAction"]=e.PreviousAction?.ToString(),["PreviousIndexes"]=e.PreviousIndex?.ToArray()??Array.Empty<int>()});Refresh();};
+       guidance.GuidanceStopped+=(_,_)=>PublishBehavior("Guidance.Stopped",new Dictionary<string,object?>());
+       guidance.GuidanceCancelled+=(_,_)=>PublishBehavior("Guidance.Cancelled",new Dictionary<string,object?>());
+       shared.MapV2PickingBorderStateChanged+=(_,e)=>PublishBehavior("MapV2.PickingBorderStateChanged",new Dictionary<string,object?>{["MapKey"]=e.MapKey,["IsPickingBorderVisible"]=e.IsPickingBorderVisible});
+       ReloadCharacters();
+    }
+    void ReloadCharacters(){characters=shared.SurCharaDict.Concat(shared.HunCharaDict).ToDictionary(e=>e.Key,e=>e.Value,StringComparer.Ordinal);}
+    void PublishBehavior(string eventType,IReadOnlyDictionary<string,object?> data){
+      NeoBPSys.AwAUI.Frontend.FrontedBehaviorRuntime.Publish(eventType,data,"AwAUI");
+      _=WebDispatchNativeBehaviorAsync(eventType,data,"AwAUI");
     }
     bool IsBo3()=>isBo3.Value;
     void Refresh(){revision.Value++;frontChanged?.Invoke();}
     void Report(string text){notice.Value=text;}
+    void ApplyTheme(){if(Root is {} root)global::AwAUI.Themes.Fluent.FluentTheme.SetVariant(root,dark.Value?global::AwAUI.Themes.Fluent.FluentThemeVariant.Dark:global::AwAUI.Themes.Fluent.FluentThemeVariant.Light);}
+    void ToggleTheme(){dark.Value=!dark.Value;ApplyTheme();Refresh();}
+    readonly State<bool> pinned=new(false);
+    void TogglePin(){if(HostWindow is { } win){pinned.Value=!pinned.Value;win.Host!.Window.Topmost=pinned.Value;}}
     void Go(string target){page.Value=target;notice.Value="";}
     void ShowModal(Func<Node> content){modalContent=content;modalOpen.Value=true;}
-    void CloseModal(){modalOpen.Value=false;modalContent=null;}
+    void CloseModal(){modalOpen.Value=false;}
     void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(Btn("取消",CloseModal),Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"))));
     protected override void OnMount(){
-       if(Root is {} root){root.LayoutCompleted+=ResizeLayout;}
+       if(Root is {} root){root.LayoutCompleted+=ResizeLayout;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
        if(HostWindow is {} win)win.NonClientHitTest=TitleHitTest;
        ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action);
     }
     protected override void OnUnmount(){
-       bpCancellation?.Cancel(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{window.Close();}catch{} frontWindows.Clear();
+       bpCancellation?.Cancel(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{window.Close();}catch{} frontWindows.Clear();
        if(Root is {} root)root.LayoutCompleted-=ResizeLayout;
        if(HostWindow is {} win)win.NonClientHitTest=null;
        ImageHelper.DispatchToUi=null;
@@ -84,54 +96,75 @@ public sealed partial class MainView : Component
     static Text Tx(string t,string? cls=null)=>new(AppLocale.Text(t)){Class=cls};
     static Div Box(string cls,params Node[] list)=>new(){Class=cls,Children=[..list]};
     static Div Styled(string cls,string style,params Node[] list)=>new(){Class=cls,Style=style,Children=[..list]};
-    static Div Btn(string title,Action click,string cls="btn")=>new(){Class=cls,OnClick=_=>click(),Children=[Tx(title)]};
+    static AwA.FluentUI.Button Btn(string title,Action click,string cls="btn")=>new(AppLocale.Text(title),_=>click()){IsAccent=cls.Contains("primary",StringComparison.Ordinal),Class=cls=="btn"||cls=="btn btn-primary"?"":cls,IsSubtle=cls.Contains("subtle",StringComparison.Ordinal)};
+    static Div CaptionBtn(string title,Action click,string cls)=>new(){Class=cls,OnClick=_=>click(),Children=[Tx(title)]};
     static Div Row(params Node[] nodes)=>Box("row",nodes);
     static Div Card(string title,params Node[] nodes)=>Box("card",new Node[]{Tx(title,"title")}.Concat(nodes).ToArray());
-    static TextBox Field(string text,Action<string> change,string style="")=>new(){Class="field",Style=style,Text=text,TextChanged=change};
+    static AwA.FluentUI.TextBox Field(string text,Action<string> change,string style="")=>new(){Style=style,Text=text,TextChanged=change};
     static Node Pic(string? path,float w,float h,string fit="contain"){
         if(string.IsNullOrWhiteSpace(path)||!File.Exists(path))return Styled("avatar",$"width:{w.ToString(CultureInfo.InvariantCulture)}px;height:{h.ToString(CultureInfo.InvariantCulture)}px;",Tx("—","subtitle"));
         return new Image{Source=ImageSource.FromFile(path),Width=w,Height=h,Style=$"object-fit:{fit};"};
     }
-    static Node IconNode(string key){
-      string glyph=key switch {"home"=>"\uE80F","team"=>"\uE716","map"=>"\uE707","banhun"=>"\uE711","bansur"=>"\uE711","pick"=>"\uE73E","talent"=>"\uE734","score"=>"\uECA7","data"=>"\uE9D9","front"=>"\uE7F4","smartbp"=>"\uE721","settings"=>"\uE713",_=>"\uE946"};
-      return new Text(glyph){Style="font-family:Segoe Fluent Icons;font-size:18px;width:24px;"};
-    }
-    static readonly (string Id,string Label)[] Navigation=[("home","启动页"),("team","队员管理"),("map","地图BP"),("banhun","禁用监管者"),("bansur","禁用求生者"),("pick","选择角色"),("talent","天赋及辅助特质"),("score","比分"),("data","赛后数据"),("front","前台管理"),("smartbp","SmartBP"),("settings","设置")];
+    static string IconGlyph(string key)=>key switch {"home"=>"\uE80F","team"=>"\uE716","map"=>"\uE707","banhun"=>"\uE711","bansur"=>"\uE711","pick"=>"\uE73E","talent"=>"\uE734","score"=>"\uECA7","data"=>"\uE9D9","front"=>"\uE7F4","smartbp"=>"\uE721","settings"=>"\uE713",_=>"\uE946"};
+    static readonly (string Id,string Label)[] Navigation=[("home","启动页"),("team","队伍信息"),("map","地图禁选"),("banhun","禁用监管者"),("bansur","禁用求生者"),("pick","选择角色"),("talent","天赋特质"),("smartbp","智慧 BP"),("front","前台管理"),("score","比分"),("data","赛后数据"),("settings","设置")];
+    AwA.FluentUI.NavigationViewItem[]? navItems;
     protected override Node Build(){
-       _=revision.Value; var width=viewportW.Value;var height=viewportH.Value;
-       Node content=Box(page.Value=="home"||!pageAnimations.Value?"content":"content page-in",PageContent());
-       var children=new List<Node>{TitleBar(),GlobalStrip(),Box("content-shell",NavigationView(),content)};
-       if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(2,Styled("notice","margin:1px 10px;",Row(Tx(notice.Value),Btn("关闭",()=>notice.Value=""))));
-       if(modalOpen.Value&&modalContent is {} make)children.Add(Styled("modal-back",$"width:{width}px;height:{height}px;",Box("modal",make())));
+       _=revision.Value;var width=viewportW.Value;var height=viewportH.Value;
+       Node content=Box(page.Value=="home"?"content home-content":!pageAnimations.Value?"content":"content page-in",PageContent());
+       var children=new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content)};
+       if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,Closed=_=>notice.Value=""});
+       if(modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=modalOpen.Value,IsOpenChanged=open=>modalOpen.Value=open,Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
        return Styled(dark.Value?"app app-dark":"app",$"width:{width}px;height:{height}px;",children.ToArray());
     }
-    Node TitleBar()=>Box("titlebar",Pic(Path.Combine(AssetRoot,"icon.png"),25,25),Tx("后台管理"),Box("grow"),
-       Btn(dark.Value?"☀":"☾",()=>dark.Value=!dark.Value,"caption-button"),
-       Btn("—",()=>HostWindow?.Minimize(),"caption-button"),
-       Btn("□",()=>HostWindow?.ToggleMaximize(),"caption-button"),
-       Btn("×",()=>Confirm("退出","是否确认退出？",()=>HostWindow?.Close()),"caption-button caption-close"));
-    Node NavigationView()=>Box(pane.Value?"nav":"nav nav-compact",
-       new Node[]{Btn("☰",()=>pane.Value=!pane.Value,"nav-item")}.Concat(Navigation.Select(entry=>
-         new Div{Key=entry.Id,Class=page.Value==entry.Id?"nav-item nav-item-active":"nav-item",
-         OnClick=_=>Go(entry.Id),Children=page.Value==entry.Id
-           ? [Box("nav-marker"),IconNode(entry.Id),pane.Value?Tx(entry.Label):Box("grow")]
-           : [IconNode(entry.Id),pane.Value?Tx(entry.Label):Box("grow")]})).ToArray());
+    Node TitleBar()=>new AwA.FluentUI.FluentTitleBar{
+       Height=35,Title=AppLocale.Text("后台管理"),IconSource=ImageSource.FromFile(Path.Combine(AssetRoot,"icon.png")),
+       IsPaneToggleVisible=false,ShowCaptionButtons=true,Background="transparent",
+       Content=new Div{Style="flex:1;"},RightHeader=Row(Btn(dark.Value?"☾":"☀",ToggleTheme,"subtle"),Btn(pinned.Value?"◆":"◇",TogglePin,"subtle")),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
+    };
+    sealed class ConfirmedWindowActions(MainView owner):AwA.FluentUI.IWindowActions{
+       public bool IsMaximized=>owner.HostWindow?.IsMaximized??false;
+       public bool IsActive=>owner.HostWindow?.Host?.Window.IsActive??true;
+       public bool BeginDragMove()=>owner.HostWindow?.BeginDragMove()??false;
+       public bool BeginDragResize(WindowResizeEdge edge)=>owner.HostWindow?.BeginDragResize(edge)??false;
+       public bool ToggleMaximize()=>owner.HostWindow?.ToggleMaximize()??false;
+       public bool Minimize()=>owner.HostWindow?.Minimize()??false;
+       public void Close()=>owner.Confirm("退出","是否确认退出？",()=>owner.HostWindow?.Close());
+    }
+    Node NavigationPane(Node content){
+      navItems??=Navigation.Select(e=>new AwA.FluentUI.NavigationViewItem(e.Label,IconGlyph(e.Id)){Tag=e.Id}).ToArray();
+      for(int i=0;i<navItems.Length;i++)navItems[i].Content=AppLocale.Text(Navigation[i].Label);
+      return new AwA.FluentUI.NavigationView{
+        MenuItems=navItems.Where(e=>(string?)e.Tag!="settings").ToArray(),FooterMenuItems=navItems.Where(e=>(string?)e.Tag=="settings").ToArray(),
+        SelectedItem=navItems.FirstOrDefault(e=>(string?)e.Tag==page.Value),SelectionChanged=item=>{if(item.Tag is string target)Go(target);},
+        PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Left,OpenPaneLength=200,CompactPaneLength=48,
+        IsPaneOpen=pane.Value,IsPaneOpenChanged=value=>pane.Value=value,IsBackButtonVisible=false,IsSettingsVisible=false,
+        IsPaneToggleButtonVisible=true,Content=content,Style="flex:1;min-height:0;min-width:0;"
+      };
+    }
     Node GlobalStrip(){
-       var summary=Box("card summary",Row(Tx("当前求生者队伍："),Tx(game.SurTeam.Name)),Row(Btn("⇅ 交换阵营",()=>{game.Swap();Refresh();})),Row(Tx("当前监管者队伍："),Tx(game.HunTeam.Name)));
-       var countdown=Box("card timer",Tx("倒计时"),Row(Field(timerInput.Value,s=>timerInput.Value=s,"width:100px;"),Btn("▷ 开始",StartTimer),Btn("■ 停止",StopTimer),Tx("预览："),Tx(timerValue.Value.ToString(CultureInfo.InvariantCulture))));
-       var format=Box("card",Row(Tx("赛制："),Btn("BO5",()=>ChangeMode(false),!isBo3.Value?"btn btn-primary":"btn"),Btn("BO3",()=>ChangeMode(true),isBo3.Value?"btn btn-primary":"btn")));
-       var progress=Row(Tx("对局进程："),Btn(ProgressName(game.GameProgress)+" ▾",OpenProgress),Btn("下一局（重置）",()=>{if(skipNextConfirm.Value)NewRound();else Confirm("重置当前对局","保留队伍、地图及总体比分，创建同进度的新对局。",NewRound);}));
-       var guidanceControls=guidanceStep.Value<0?Row(Btn("开始对局引导",()=>_ = RunGuidance(0))):Row(Btn("上一步",()=>_ = RunGuidance(-1)),Btn("下一步",()=>_ = RunGuidance(1)),Btn("结束引导",()=>guidance.StopGuidance()),Tx($"当前步骤：{guidanceStep.Value+1}"));
-       return Box("global",summary,countdown,Btn("保存当前对局状态",()=>_ = SaveGame()),Btn("导入对局状态",()=>_ = ImportGame()),format,progress,guidanceControls);
+      var summary=Box("card summary",Row(Tx("当前求生者队伍："),Tx(game.SurTeam.Name)),
+        Styled("row","justify-content:center;height:31px;",Btn("⇅ 交换阵营",()=>{game.Swap();Refresh();})),
+        Row(Tx("当前监管者队伍："),Tx(game.HunTeam.Name)));
+      var timerInputNode=new AwA.FluentUI.ComboBox("30","45","60","90","120","150","180"){Style="width:100px;max-width:100px;flex-shrink:0;height:36px;",IsEditable=true,IsTextSearchEnabled=false,Text=timerInput.Value,TextChanged=value=>timerInput.Value=value,SelectionChanged=value=>timerInput.Value=value?.ToString()??timerInput.Value,MaxDropDownHeight=150};
+      var countdown=Box("card timer",Tx("倒计时"),Styled("row","flex-wrap:nowrap;gap:10px;margin-top:12px;",timerInputNode,Btn("▷ 开始",StartTimer),Btn("□ 停止",StopTimer),Tx("预览："),Tx(shared.RemainingSeconds)));
+      var format=Styled("card","width:312px;height:52px;padding:10px;justify-content:center;",Styled("row","flex-wrap:nowrap;gap:16px;",Tx("赛制："),new AwA.FluentUI.RadioButton("BO5"){GroupName="BoMode",IsChecked=!isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(false),Style="width:104px"},new AwA.FluentUI.RadioButton("BO3"){GroupName="BoMode",IsChecked=isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(true)}));
+      var progress=new AwA.FluentUI.ComboBox(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>ProgressName((GameProgress)i)).ToArray()){Style="width:215px;height:36px;",MaxDropDownHeight=190,IsEnabled=!guidance.IsGuidanceStarted,SelectedIndex=(int)game.GameProgress+1,SelectedIndexChanged=i=>{if(i>=0){game.GameProgress=(GameProgress)(i-1);Refresh();}}};
+      var nodes=new List<Node>{summary,countdown,Btn("▣ 保存当前对局状态",()=>_ = SaveGame()),Btn("▱ 导入对局信息",()=>_ = ImportGame()),format,Tx("对局进度："),progress};
+      if(!guidance.IsGuidanceStarted)nodes.Add(Btn("开始对局引导",()=>_ = RunGuidance(0)));
+      nodes.Add(Btn("▷ 下一局（重置）",()=>{if(skipNextConfirm.Value)NewRound();else Confirm("重置当前对局","保留队伍、地图及总体比分，创建同进度的新对局。",NewRound);}));
+      if(guidance.IsGuidanceStarted){nodes.Add(Btn("上一步",()=>_ = RunGuidance(-1)));nodes.Add(Btn("下一步",()=>_ = RunGuidance(1)));nodes.Add(Btn("结束引导",()=>guidance.StopGuidance()));}
+      return Box("global",nodes.ToArray());
     }
     Node PageContent()=>page.Value switch {
        "team"=>TeamPage(),"map"=>MapPage(),"banhun"=>BanPage(Camp.Hun),"bansur"=>BanPage(Camp.Sur),"pick"=>PickPage(),
        "talent"=>TalentPage(),"score"=>ScorePage(),"data"=>GameDataPage(),"front"=>FrontPage(),"smartbp"=>SmartBpPage(),"settings"=>SettingsPage(),_=>HomePage()
     };
-    Node HomePage()=>Box("column",
-       Styled("hero","height:196px;",new Image{Source=ImageSource.FromFile(Path.Combine(AssetRoot,"HomePageHeader.png")),Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;"},
-          Box("hero-info",Tx("neo-bpsys-wpf","hero-title"),Tx("新一代的第五人格BP软件","hero-desc"),Row(Btn("前往官网",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri("https://bpsys.plfjy.top/"))),Btn("查看文档",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri("https://docs.bpsys.plfjy.top/")))))),
-       Card("更新日志",Tx("AwAUI 原生迁移 · 上游版本 3.2.7","subtitle"),Tx("保留原版比赛状态模型、资源与前台布局文件。"),Tx("GPL-3.0 · Made by 零风PLFJY","subtitle")));
+    Node HomePage()=>Box("home-layout",
+       Box("hero",new Image{Source=ImageSource.FromFile(Path.Combine(AssetRoot,"HomePageHeader.png")),Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;"},
+          Box("hero-info",Tx("neo-bpsys-wpf","hero-title"),Tx("新一代的第五人格BP软件","hero-desc"),
+              Row(new AwA.FluentUI.HyperlinkButton("⌁ 前往官网","https://bpsys.plfjy.top/"){OnNavigate=uri=>_ = Platform.Launcher.LaunchUriAsync(uri),Style="color:#d3d3d3;font-size:12px;"},new AwA.FluentUI.HyperlinkButton("⌁ 查看文档","https://docs.bpsys.plfjy.top/"){OnNavigate=uri=>_ = Platform.Launcher.LaunchUriAsync(uri),Style="color:#d3d3d3;font-size:12px;"}))),
+       Styled("home-notes","margin:10px;",new AwA.FluentUI.Expander{Header="更新公告",DefaultIsExpanded=false,Content=Tx("原版上游 3.2.7；本项目正在进行原生 AwAUI 迁移。")}),
+       Styled("row","position:absolute;right:26px;bottom:22px;",Btn("♧ 公告",()=>ShowModal(()=>Box("column",Tx("公告"),Tx("暂无迁移版公告。"),Btn("关闭",CloseModal))))));
     string ProgressName(GameProgress p){int value=(int)p;if(value<0)return "自由对局";if(value>=10)return $"第5局加赛{(value%2==0?"上":"下")}半";if(isBo3.Value&&value>=6)return $"第3局加赛{(value%2==0?"上":"下")}半";return $"第{value/2+1}局{(value%2==0?"上":"下")}半";}
     void OpenProgress()=>ShowModal(()=>Box("column",Tx("对局进程","heading"),Row(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>Btn(ProgressName((GameProgress)i),()=>{game.GameProgress=(GameProgress)i;CloseModal();Refresh();})).ToArray()),Btn("取消",CloseModal)));
     void ChangeMode(bool value){if(isBo3.Value==value)return;Confirm("切换赛制","切换 BO3/BO5 会更新当前比分显示模式。",()=>{isBo3.Value=value;shared.IsBo3Mode=value;if(value&&(int)game.GameProgress>7)game.GameProgress=GameProgress.Free;scoreService.RefreshCurrentProgress();Refresh();});}
@@ -154,14 +187,19 @@ public sealed partial class MainView : Component
     }
     async Task SaveGame(){try{string? dir=customSaveDir.Value;if(string.IsNullOrWhiteSpace(dir)){var result=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="选择对局状态保存文件夹"});if(!result.IsOk||result.Value is null)return;dir=result.Value.Path;}if(string.IsNullOrWhiteSpace(dir))throw new InvalidOperationException("请选择本地目录");
       var target=Path.Combine(dir,$"{game.StartTime:yyyy-MM-dd-HH-mm-ss}.json");if(File.Exists(target))target=Path.Combine(dir,$"{game.StartTime:yyyy-MM-dd-HH-mm-ss}-{Guid.NewGuid():N}.json");await File.WriteAllTextAsync(target,GameJson.WriteGame(game));Report("已保存 "+target);}catch(Exception ex){Report("保存失败："+ex.Message);}}
-    async Task ImportGame(){try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入原版对局状态 JSON",AllowMultiple=false});if(!result.IsOk||result.Value?.FirstOrDefault() is not {} file)return;
-       await using var stream=await file.OpenReadAsync();using var reader=new StreamReader(stream);var imported=GameJson.ReadGame(await reader.ReadToEndAsync());if(imported.SurTeam.Camp==imported.HunTeam.Camp)throw new InvalidDataException("阵营无效");
-       Confirm("导入对局状态","将替换此程序当前内存中的对局，不会修改原文件。",()=>_ = ImportValidatedGame(imported));
-       }catch(Exception ex){Report("导入失败："+ex.Message);}}
-    async Task ImportValidatedGame(Game imported){
-      try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllTextAsync(temp,GameJson.WriteGame(imported));try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
+    async Task ImportGame(){
+      try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入原版对局状态 JSON",AllowMultiple=false});if(!result.IsOk||result.Value?.FirstOrDefault() is not {} file)return;
+         await using var stream=await file.OpenReadAsync();using var buffer=new MemoryStream();await stream.CopyToAsync(buffer);if(buffer.Length>32*1024*1024)throw new InvalidDataException("存档超过32MB。");
+         byte[] originalBytes=buffer.ToArray();using(var json=System.Text.Json.JsonDocument.Parse(originalBytes)){if(json.RootElement.ValueKind!=System.Text.Json.JsonValueKind.Object)throw new InvalidDataException("不是对局存档 JSON。");}
+         Confirm("导入对局状态","将按原版导入器读取选定文件的原始字节，替换当前内存对局，不修改源文件。",()=>_ = ImportGameBytes(originalBytes));
+      }catch(Exception ex){Report("导入失败："+ex.Message);}
+    }
+    async Task ImportGameBytes(byte[] originalBytes){
+      try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllBytesAsync(temp,originalBytes);try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
     }
 }
+
+
 
 
 

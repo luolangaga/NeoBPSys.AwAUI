@@ -1,4 +1,4 @@
-using neo_bpsys_wpf.Tests.Models;
+﻿using neo_bpsys_wpf.Tests.Models;
 using neo_bpsys_wpf.Core;
 using neo_bpsys_wpf.Core.Enums;
 using neo_bpsys_wpf.Core.Models;
@@ -108,6 +108,173 @@ Run("Original match score service free settlement and recorded half",()=>{
     Assert.Equal(GameResult.Tie,score.CurrentHalf?.Result);
     score.ClearCurrentHalfResult();
     Assert.Null(score.CurrentHalf?.Result);
+});
+Run("Original real catalog multilingual aliases share canonical identity",()=>{
+    var settings=new Settings{Language=LanguageKey.zh_Hans};
+    using var shared=new PortableSharedDataService(settings,Path.Combine(AppContext.BaseDirectory,"fixtures"));
+    var select=new PortableCharacterSelectionService(shared);
+    var perfumer=select.ResolveCharacterDetailed("Perfumer",Camp.Sur);
+    Assert.True(perfumer.IsAutoApplySafe);
+    Assert.Equal("\u8c03\u9999\u5e08",perfumer.CanonicalName);
+    Assert.True(ReferenceEquals(perfumer.Character,select.ResolveCharacter("tiaoxiangshi",Camp.Sur)));
+    var doctor=select.ResolveCharacterDetailed("ishi",Camp.Sur);
+    Assert.True(doctor.IsAutoApplySafe);
+    Assert.Equal("\u533b\u751f",doctor.CanonicalName);
+    Assert.Equal("\u8c03\u9999\u5e08",select.ResolveCharacterName("Perfumr",Camp.Sur));
+    settings.Language=LanguageKey.en_US;
+    Assert.Equal("Perfumer",select.ResolveCharacterName("\u8c03\u9999\u5e08",Camp.Sur));
+    var en=select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Sur);
+    Assert.True(en.IsAutoApplySafe);
+    Assert.Equal(perfumer.Character!.ImageFileName,en.Character!.ImageFileName);
+    Assert.True(ReferenceEquals(en.Character,shared.SurCharaDict[en.CanonicalName!]));
+    Assert.False(select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Hun).IsAutoApplySafe);
+    settings.Language=LanguageKey.ja_JP;
+    var ja=select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Sur);
+    Assert.True(ja.IsAutoApplySafe);
+    Assert.Equal(perfumer.Character.ImageFileName,ja.Character!.ImageFileName);
+    Assert.True(ReferenceEquals(ja.Character,shared.SurCharaDict[ja.CanonicalName!]));
+    Assert.False(select.ResolveCharacterDetailed("\u8c03\u9999\u5e08",Camp.Hun).IsAutoApplySafe);
+    Assert.True(select.ResolveCharacterDetailed("Doctor",Camp.Sur).IsAutoApplySafe);
+});
+Run("Character selection commit, empty and survivor swap",()=>{
+    using var shared=new PortableSharedDataService(new Settings(),Path.GetTempPath());
+    shared.CurrentGame.GameProgress=GameProgress.Game1FirstHalf;
+    var survivor=new Character("Fixture A",Camp.Sur,"a.png","fa","fixturea");
+    shared.SurCharaDict.Add(survivor.Name,survivor);
+    var selector=new PortableCharacterSelectionService(shared);
+    int events=0; selector.CharacterSelected+=(_,_)=>events++;
+    var applied=selector.SelectSurvivorFromTextAsync(0,"fixturea").GetAwaiter().GetResult();
+    Assert.True(applied.Applied);
+    selector.CommitEmptySurvivorPickAsync(1).GetAwaiter().GetResult();
+    selector.SwapSurvivorsAsync(0,1).GetAwaiter().GetResult();
+    Assert.Null(shared.CurrentGame.SurPlayerList[0].Character);
+    Assert.True(ReferenceEquals(survivor,shared.CurrentGame.SurPlayerList[1].Character));
+    Assert.Equal(BpSlotCommitState.CommittedEmpty,shared.CurrentGame.BpSlotCommitState.SurvivorPicks[0]);
+    Assert.Equal(BpSlotCommitState.CommittedCharacter,shared.CurrentGame.BpSlotCommitState.SurvivorPicks[1]);
+    Assert.True(ReferenceEquals(survivor,shared.CurrentGame.SurTeam.GlobalBannedSurRecordList[1]));
+    Assert.Equal(4,events);
+    selector.BanCharacterAsync(Camp.Sur,0,survivor).GetAwaiter().GetResult();
+    Assert.Equal(BpSlotCommitState.CommittedCharacter,shared.CurrentGame.BpSlotCommitState.SurvivorBans[0]);
+    selector.CommitEmptyBanAsync(Camp.Sur,0).GetAwaiter().GetResult();
+    Assert.Equal(BpSlotCommitState.CommittedEmpty,shared.CurrentGame.BpSlotCommitState.SurvivorBans[0]);
+    selector.BanCharacterAsync(Camp.Sur,0,null).GetAwaiter().GetResult();
+    Assert.Equal(BpSlotCommitState.Pending,shared.CurrentGame.BpSlotCommitState.SurvivorBans[0]);
+});
+Run("Ambiguous alias never applies",()=>{
+    using var shared=new PortableSharedDataService(new Settings(),Path.GetTempPath());
+    shared.SurCharaDict.Add("Fixture A",new Character("Fixture A",Camp.Sur,"a.png","fx","fixturea"));
+    shared.SurCharaDict.Add("Fixture B",new Character("Fixture B",Camp.Sur,"b.png","fx","fixtureb"));
+    var selector=new PortableCharacterSelectionService(shared);
+    var resolve=selector.SelectSurvivorFromTextAsync(0,"fx").GetAwaiter().GetResult();
+    Assert.False(resolve.Applied); Assert.Null(resolve.ResolveResult.Character);
+    shared.SurCharaDict.Add("DuplicateKey1",new Character("Duplicate",Camp.Sur,"one.png")); shared.SurCharaDict.Add("DuplicateKey2",new Character("Duplicate",Camp.Sur,"two.png"));
+    Assert.False(selector.ResolveCharacterDetailed("Duplicate",Camp.Sur).IsAutoApplySafe);
+});
+Run("Portable configuration and timestamped match archive",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-awaui-fixture-"+Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    try {
+        using var host=new PortableSettingsHostService(Path.Combine(root,"Config.json"));
+        host.LoadConfig().GetAwaiter().GetResult();
+        host.Settings.Language=LanguageKey.ja_JP;
+        host.Settings.IsNextGameConfirmationSuppressed=true;
+        host.SaveConfigAsync().GetAwaiter().GetResult();
+        host.LoadConfig().GetAwaiter().GetResult();
+        Assert.Equal(LanguageKey.ja_JP,host.Settings.Language);
+        Assert.True(host.Settings.IsNextGameConfirmationSuppressed);
+        using var shared=new PortableSharedDataService(host.Settings,Path.GetTempPath());
+        var archive=new PortableMatchArchiveService(shared);
+        archive.ConfigureSaveDirectory(root,true);
+        Assert.Equal(root,archive.GetReusableSaveDirectory());
+        var guid=shared.CurrentGame.Guid;
+        string file=archive.SaveGameInfoAsync(root).GetAwaiter().GetResult();
+        Assert.True(File.Exists(file)); shared.NewGame();
+        archive.ImportGameInfoAsync(file).GetAwaiter().GetResult();
+        Assert.Equal(guid,shared.CurrentGame.Guid);
+    } finally { Directory.Delete(root,true); }
+});
+Run("Selected legacy v2 copy migrates safely, deterministic reuse, preserves layouts",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-legacy-fixture-"+Guid.NewGuid().ToString("N"));
+    string source=Path.Combine(root,"source"),output=Path.Combine(root,"output");
+    Directory.CreateDirectory(source);
+    try {
+        string config=Path.Combine(source,"Config.json"),layout=Path.Combine(source,"BpWindowConfig-BaseCanvas.json");
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"LegacyV2Config.fixture.json"),config);
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"BpWindowConfig-BaseCanvas.fixture.json"),layout);
+        File.WriteAllText(Path.Combine(source,"ScoreWindowConfig-Unselected.json"),"{}");
+        var original=File.ReadAllBytes(config);var oldLayout=File.ReadAllBytes(layout);
+        var service=new PortableLegacyV2MigrationService();
+        var result=service.MigrateAsync(config,[layout],output).GetAwaiter().GetResult();
+        Assert.True(result.Success);Assert.False(result.FrontedConverted);Assert.False(result.ReusedExistingPackage);
+        var migrated=GameJson.ReadSettings(File.ReadAllText(result.ConfigPath));
+        Assert.Equal(3,migrated.Version);Assert.Equal(LanguageKey.en_US,migrated.Language);Assert.False(migrated.IsRecordGlobalBan);
+        Assert.Equal("https://example.invalid/",migrated.ReleaseAssetGhProxyMirror);
+        Assert.True(original.SequenceEqual(File.ReadAllBytes(config)));
+        Assert.True(original.SequenceEqual(File.ReadAllBytes(result.OriginalConfigBackupPath)));
+        Assert.True(oldLayout.SequenceEqual(File.ReadAllBytes(Path.Combine(result.OutputDirectory,"legacy-input","BpWindowConfig-BaseCanvas.json"))));
+        Assert.False(File.Exists(Path.Combine(result.OutputDirectory,"legacy-input","ScoreWindowConfig-Unselected.json")));
+        var reused=service.MigrateAsync(config,[layout],output).GetAwaiter().GetResult();
+        Assert.True(reused.ReusedExistingPackage);Assert.Equal(result.PackageId,reused.PackageId);
+        bool failed=false;
+        try { service.MigrateAsync(config,[layout],Path.Combine(source,"forbidden")).GetAwaiter().GetResult(); }
+        catch(InvalidOperationException){failed=true;}
+        Assert.True(failed);Assert.False(Directory.Exists(Path.Combine(source,"forbidden")));
+        failed=false;
+        string failedOutput=Path.Combine(root,"failed-output");
+        try { service.MigrateAsync(config,[layout],failedOutput,(_,_)=>throw new InvalidDataException("fixture converter failure")).GetAwaiter().GetResult(); }
+        catch(InvalidDataException){failed=true;}
+        Assert.True(failed);Assert.True(original.SequenceEqual(File.ReadAllBytes(config)));
+        Assert.True(!Directory.Exists(failedOutput)||!Directory.EnumerateFileSystemEntries(failedOutput).Any());
+    } finally { Directory.Delete(root,true); }
+});
+Run("Original v2 blueprint conversion outputs eight real v3 layouts and hashed BPUI resource",()=>{
+    string root=Path.Combine(Path.GetTempPath(),"neo-legacy-fronted-"+Guid.NewGuid().ToString("N"));
+    string source=Path.Combine(root,"source"),output=Path.Combine(root,"output");
+    Directory.CreateDirectory(source);
+    try {
+        string config=Path.Combine(source,"Config.json");
+        File.WriteAllText(config,"""{"BpWindowSettings":{"WindowSize":{"Width":1280,"Height":720},"BgImageUri":"legacy-bp.png","TextSettings":{"TeamName":{"FontSize":34,"Color":"#FF112233","FontWeight":700}}},"ScoreWindowSettings":{"ScoreGlobalWindowSize":{"Width":900,"Height":120}}}""");
+        var fixtures=new Dictionary<string,string>{
+            ["BpWindowConfig-BaseCanvas.json"]="""{"SurTeamName":{"Left":321,"Top":654,"Width":222,"Height":30},"MapName":{"Left":45,"Top":56,"Width":130,"Height":25},"SurBanCurrentLock0":{"Left":20}}""",
+            ["CutSceneWindowConfig-BaseCanvas.json"]="""{"HunTeamMajorPoint":{"Left":444},"MapMask":{"Width":333},"GameProgress":{"Top":33}}""",
+            ["GameDataWindowConfig-BaseCanvas.json"]="""{"SurTeamName":{"Left":456}}""",
+            ["ScoreSurWindowConfig-BaseCanvas.json"]="""{"SurTeamName":{"Left":11}}""",
+            ["ScoreHunWindowConfig-BaseCanvas.json"]="""{"HunTeamName":{"Left":22}}""",
+            ["ScoreGlobalWindowConfig-BaseCanvas.json"]="""{"MainTeamName":{"Left":13,"Top":96},"MainScoreTotal":{"Left":1303},"MainTeamGame1FirstHalf":{"Left":200,"Top":80,"Width":70,"Height":32},"MainTeamGame1SecondHalf":{"Left":280,"Top":80,"Width":72,"Height":32}}""",
+            ["WidgetsWindowConfig-BpOverViewCanvas.json"]="""{"SurTeamNameInOverview":{"Left":10}}""",
+            ["WidgetsWindowConfig-MapV2Canvas.json"]="""{"Arms_Factory":{"Left":77}}""",
+            ["WidgetsWindowConfig-MapBpCanvas.json"]="""{"PickedMap":{"Left":99}}"""
+        };
+        foreach(var (name,json) in fixtures)File.WriteAllText(Path.Combine(source,name),json);
+        string resource=Path.Combine(source,"legacy-bp.png");
+        File.WriteAllBytes(resource,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQImWNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=="));
+        var original=File.ReadAllBytes(config);
+        var converter=new PortableLegacyFrontedConverter(Path.Combine(AppContext.BaseDirectory,"fixtures","templates"));
+        var service=new PortableLegacyV2MigrationService();
+        var result=service.MigrateAsync(config,fixtures.Keys.Select(name=>Path.Combine(source,name)),output,converter.ConvertAsync,selectedResourcePaths:[resource]).GetAwaiter().GetResult();
+        Assert.True(result.FrontedConverted);Assert.True(original.SequenceEqual(File.ReadAllBytes(config)));
+        string fronted=Path.Combine(result.OutputDirectory,"FrontedLayouts");
+        var manifest=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fronted,"manifest.json")))!;
+        Assert.Equal(8,manifest["Content"]!["Layouts"]!.AsArray().Count);Assert.Equal(1,manifest["Content"]!["Resources"]!.AsArray().Count);
+        var bp=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fronted,"FrontedLayouts","BpWindow.json")))!;
+        Assert.Equal(1280d,bp["WindowSettings"]!["WindowWidth"]!.GetValue<double>());
+        var text=bp["ControlLayout"]!["Controls"]!["SurTeamName"]!;
+        Assert.Equal(321d,text["Left"]!.GetValue<double>());Assert.Equal(654d,text["Top"]!.GetValue<double>());
+        Assert.Equal(34d,text["FontSize"]!.GetValue<double>());Assert.Equal("Bold",text["FontWeight"]!.GetValue<string>());
+        Assert.Equal("CurrentGame.SurTeam.Name",text["TextBinding"]!["Sources"]![0]!["Path"]!.GetValue<string>());
+        Assert.True(bp["CanvasSettings"]!["BackgroundImage"]!.GetValue<string>().StartsWith("bpui://"));
+        var score=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fronted,"FrontedLayouts","ScoreGlobalWindow.json")))!;
+        var scoreControls=score["ControlLayout"]!["Controls"]!;
+        Assert.Equal("HomeTeam.Name",scoreControls["HomeTeamName"]!["TextBinding"]!["Sources"]![0]!["Path"]!.GetValue<string>());
+        var row=scoreControls["HomeGlobalScoreRow"]!;
+        Assert.Equal(2,row["Cells"]!.AsArray().Count);Assert.Equal(80d,row["Cells"]![1]!["X"]!.GetValue<double>());
+        Assert.True(File.Exists(Path.Combine(fronted,"converted.bpui")));
+        using var zip=System.IO.Compression.ZipFile.OpenRead(Path.Combine(fronted,"converted.bpui"));
+        Assert.NotNull(zip.GetEntry("FrontedLayouts/BpWindow.json"));
+        Assert.True(zip.Entries.Count(e=>e.FullName.StartsWith("resources/"))==1);
+        Assert.True(File.ReadAllText(Path.Combine(fronted,"conversion-diagnostics.json")).Contains("MapBpV1"));
+        if(Environment.GetEnvironmentVariable("NEO_LEGACY_FIXTURE_EXPORT") is string export && export.Length>0){Directory.CreateDirectory(export);File.Copy(Path.Combine(fronted,"converted.bpui"),Path.Combine(export,"converted-fixture.bpui"),true);File.Copy(Path.Combine(fronted,"conversion-diagnostics.json"),Path.Combine(export,"conversion-diagnostics.json"),true);}
+    } finally { Directory.Delete(root,true); }
 });
 Console.WriteLine($"CORE_RESULT {pass} PASS / {fail} FAIL");
 return fail == 0 ? 0 : 1;

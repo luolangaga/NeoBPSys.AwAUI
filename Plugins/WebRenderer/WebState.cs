@@ -14,6 +14,7 @@ public sealed class WebState
     private long _generation, _sequence, _localizationRevision;
     private readonly List<Channel<string>> _clients=[];
     public event Action<string,string>? TransitionAcknowledged;
+    public event Action<int>? ClientCountChanged;
     public int ClientCount { get { lock(_gate)return _clients.Count; } }
     private static string Text(JsonNode? n)=>n?.GetValue<string>()??"";
     private static long Number(JsonNode? n)=> n is JsonValue v ? (v.TryGetValue<long>(out var l)?l:v.TryGetValue<int>(out var i)?i:0) : 0;
@@ -100,7 +101,7 @@ public sealed class WebState
     {
         var message=BuildMessage(type,payload);
         // Disconnect lagging clients rather than silently dropping ordered state.
-        for(int i=_clients.Count-1;i>=0;i--)if(!_clients[i].Writer.TryWrite(message)){_clients[i].Writer.TryComplete();_clients.RemoveAt(i);}
+        for(int i=_clients.Count-1;i>=0;i--)if(!_clients[i].Writer.TryWrite(message)){_clients[i].Writer.TryComplete();_clients.RemoveAt(i);ClientCountChanged?.Invoke(_clients.Count);}
     }
     public Channel<string> Attach(int port,string clientBuildId)
     {
@@ -110,11 +111,11 @@ public sealed class WebState
             if(_bootstrap is not null)c.Writer.TryWrite(BuildMessage("bootstrap.replace",_bootstrap));
             if(_localization is not null)c.Writer.TryWrite(BuildMessage("localization.replace",_localization));
             if(_runtime is not null)c.Writer.TryWrite(BuildMessage("snapshot",_runtime));
-            _clients.Add(c);
+            _clients.Add(c);ClientCountChanged?.Invoke(_clients.Count);
             return c;
         }
     }
-    public void Detach(Channel<string> channel){lock(_gate){_clients.Remove(channel);channel.Writer.TryComplete();}}
+    public void Detach(Channel<string> channel){lock(_gate){if(_clients.Remove(channel))ClientCountChanged?.Invoke(_clients.Count);channel.Writer.TryComplete();}}
     public void ReceiveClient(string message){
         if(JsonNode.Parse(message) is not JsonObject json)return;
         var type=Text(json["type"]);var id=Text(json["correlationId"]);

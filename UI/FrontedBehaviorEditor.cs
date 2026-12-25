@@ -1,0 +1,83 @@
+using AwAUI.Platform;
+using AwAUI;
+using AwAUI.UI;
+using NeoBPSys.AwAUI.Frontend;
+using neo_bpsys_wpf.Core;
+using System.Text.Json.Nodes;
+using System.Globalization;
+namespace NeoBPSys.AwAUI;
+public sealed partial class MainView
+{
+ string? EditedBehaviorPath(string key,FrontedPackage? package=null)
+ {
+  var index=OverrideIndex(OverrideScope(key+".behaviors",package?.PackageId));
+  if(File.Exists(index))try{var path=File.ReadAllText(index).Trim();if(File.Exists(path))return path;}catch(IOException){}
+  var original=Path.Combine(package?.Root??ResourceRoot,"FrontedBehaviors",key+".behaviors.json");
+  return File.Exists(original)?original:null;
+ }
+ void OpenBehaviorEditor(string key,FrontedPackage? package)
+ {
+  try{
+   var doc=new FrontedBehaviorDocument(EditedBehaviorPath(key,package),key);
+   var window=new Window(new WindowOptions{Title="前台行为图 — "+key,Size=new Size(1180,720),Resizable=true});
+   window.Content=new BehaviorEditor(doc,key,path=>{
+    var index=OverrideIndex(OverrideScope(key+".behaviors",package?.PackageId));Directory.CreateDirectory(Path.GetDirectoryName(index)!);File.WriteAllText(index,path);
+    InvalidateWebLayout();Report("已保存行为图；重新打开前台窗口应用。");
+   });window.Show();
+  }catch(Exception ex){Report("行为图打开失败："+ex.Message);}
+ }
+ sealed class BehaviorEditor(FrontedBehaviorDocument doc,string key,Action<string> saved):Component
+ {
+  readonly State<int> revision=new(0);readonly State<int> setIndex=new(0),behaviorIndex=new(0),nodeIndex=new(0);
+  readonly State<string> graphName=new("Graph"),status=new("");
+  string propertyName="",propertyValue="",nodeX="0",nodeY="0";
+  string file=Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".behaviors.json");
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
+  static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#24292f;"};
+  static Node Button(string text,Action action,bool accent=false)=>new AwA.FluentUI.Button(text,_=>action()){IsAccent=accent};
+  static Node Field(string label,string value,Action<string> change)=>Column(Label(label),new AwA.FluentUI.TextBox{Text=value,TextChanged=change});
+  static Node Column(params Node[] nodes)=>new Div{Style="display:flex;flex-direction:column;gap:5px;",Children=[..nodes]};
+  static Node Row(params Node[] nodes)=>new Div{Style="display:flex;flex-direction:row;gap:5px;flex-wrap:wrap;",Children=[..nodes]};
+  void Attempt(Action action){try{action();revision.Value++;}catch(Exception e){status.Value=e.Message;}}
+  static JsonNode? At(JsonArray? array,int index)=>array is not null&&index>=0&&index<array.Count?array[index]:null;
+  void SelectNode(int index,JsonNode item){
+   nodeIndex.Value=index;nodeX=item["X"]?.ToString()??"0";nodeY=item["Y"]?.ToString()??"0";revision.Value++;
+  }
+  protected override Node Build()
+  {
+   _=revision.Value;var sets=doc.Snapshot()["ControlBehaviorSets"] as JsonArray;
+   var set=At(sets,setIndex.Value);var behaviors=set?["Behaviors"] as JsonArray;var behavior=At(behaviors,behaviorIndex.Value);
+   var graph=behavior?[graphName.Value];var nodes=graph?["Nodes"] as JsonArray;var edges=graph?["Connections"] as JsonArray;var node=At(nodes,nodeIndex.Value);
+   var choices=new List<Node>{Label("控件行为")};
+   if(sets!=null)for(int i=0;i<sets.Count;i++){int index=i;var s=sets[i];choices.Add(Button(s?["DisplayName"]?.ToString()??s?["BehaviorGuid"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{setIndex.Value=index;behaviorIndex.Value=0;nodeIndex.Value=0;}),index==setIndex.Value));}
+   var items=new List<Node>{Label("行为与触发器")};
+   if(behaviors!=null)for(int i=0;i<behaviors.Count;i++){int index=i;var b=behaviors[i];items.Add(Button(b?["Name"]?.ToString()??index.ToString(),()=>Reactive.Batch(()=>{behaviorIndex.Value=index;nodeIndex.Value=0;}),index==behaviorIndex.Value));}
+   if(behavior!=null){
+    bool enabled=behavior["Enabled"]?.GetValue<bool>()??true;
+    items.Add(Button(enabled?"已启用 · 点击停用":"已停用 · 点击启用",()=>Attempt(()=>doc.SetEnabled(setIndex.Value,behaviorIndex.Value,!enabled))));
+    foreach(var name in new[]{"Trigger","StartTrigger","StopTriggers","TransitionTrigger"})if(behavior[name]!=null)items.Add(Label(name+": "+behavior[name]!.ToJsonString()));
+   }
+   var graphButtons=new[]{"Graph","StartGraph","LoopGraph","StopGraph","ExitGraph","EnterGraph"}.Where(n=>behavior?[n]!=null).Select(n=>Button(n,()=>Reactive.Batch(()=>{graphName.Value=n;nodeIndex.Value=0;}),n==graphName.Value)).ToArray();
+   var nodeChoices=new List<Node>{Label("运行节点 — "+(nodes?.Count??0)+"；连接 "+(edges?.Count??0))};
+   if(nodes!=null)for(int i=0;i<nodes.Count;i++){int index=i;var n=nodes[i]!;
+    nodeChoices.Add(Button(n["NodeType"]?.ToString()??index.ToString(),()=>SelectNode(index,n),index==nodeIndex.Value));
+   }
+   var edit=new List<Node>{Label("节点属性"),Label(node?["NodeType"]?.ToString()??"未选择节点")};
+   if(node?["Properties"] is JsonObject props)foreach(var prop in props){
+    string k=prop.Key,value=prop.Value?.ToJsonString()??"null";edit.Add(Button(k+" = "+value,()=>{propertyName=k;propertyValue=value;revision.Value++;}));
+   }
+   edit.Add(Field("属性名",propertyName,s=>propertyName=s));edit.Add(Field("JSON 属性值",propertyValue,s=>propertyValue=s));
+   edit.Add(Button("写入属性",()=>Attempt(()=>doc.SetNodeProperty(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value,propertyName,JsonNode.Parse(propertyValue)))));
+   edit.Add(Field("节点 X",nodeX,s=>nodeX=s));edit.Add(Field("节点 Y",nodeY,s=>nodeY=s));
+   edit.Add(Button("调整节点位置",()=>Attempt(()=>doc.MoveNode(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value,double.Parse(nodeX,CultureInfo.InvariantCulture),double.Parse(nodeY,CultureInfo.InvariantCulture)))));
+   edit.Add(Field("另存新文件",file,s=>file=s));edit.Add(Button("保存行为",()=>Attempt(()=>{var p=Path.GetFullPath(file);if(!p.EndsWith(".behaviors.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("行为文件扩展名应为 .behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(p)!);doc.SaveNew(p);saved(p);status.Value="已另存："+p;file=Path.Combine(Path.GetDirectoryName(p)!,key+"-"+Guid.NewGuid().ToString("N")[..8]+".behaviors.json");})));
+   Node Panel(IEnumerable<Node> list,double width)=>new Div{Style=FormattableString.Invariant($"background:white;padding:10px;border-radius:7px;width:{width}px;overflow:auto;height:590px;"),Children=[Column(list.ToArray())]};
+   return new Div{Style="display:flex;flex-direction:column;gap:10px;padding:14px;background:#edf1f5;width:100%;height:100%;",Children=[
+    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),..graphButtons]),
+    Row(Panel(choices,220),Panel(items,240),Panel(nodeChoices,230),Panel(edit,360)),Label(status.Value)]};
+  }
+ }
+}
+
+
+

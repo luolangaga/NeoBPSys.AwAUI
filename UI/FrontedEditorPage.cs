@@ -36,19 +36,20 @@ public sealed partial class MainView
    var layout=LoadEditedLayout(key,pkg);
    var window=new Window(new WindowOptions{Title="前台布局设计器 — "+layout.DisplayName(),Size=new Size(1180,720),MinWidth=800,MinHeight=550,Resizable=true});
    window.Content=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,Bindings,key,path=>{
-    SetOverride(key,pkg?.PackageId,path);Report("已保存自定义布局："+path+"；重新打开前台窗口应用。");
-   },(path,edited)=>FrontedPackageExport.SaveNew(path,key,edited,pkg,Path.Combine(ResourceRoot,"FrontedBehaviors",key+".behaviors.json")));window.Show();
+    SetOverride(key,pkg?.PackageId,path);InvalidateWebLayout();Report("已保存自定义布局："+path+"；重新打开前台窗口应用。");
+   },(path,edited)=>FrontedPackageExport.SaveNew(path,key,edited,pkg,EditedBehaviorPath(key,pkg)),()=>OpenBehaviorEditor(key,pkg));window.Show();
   }catch(Exception e){Report("设计器启动失败："+e.Message);}
  }
- sealed class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export):Component
+ sealed class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors):Component
  {
   readonly State<int> update=new(0); readonly State<string> selection=new(""),status=new(""),query=new("");
   readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"));
   string x="",y="",w="",h="",customProperty="",customValue="",newName="",background="";
   bool initialized;
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#555;"};
-  static Node Button(string text,Action click)=>new Div{Style="padding:7px 10px;border:1px solid #bfc8d5;border-radius:5px;background:#f7f8fa;cursor:pointer;",OnClick=_=>click(),Children=[new Text(text){Style="font-size:12px;color:#24292f;"}]};
-  static Node FieldBox(string label,string value,Action<string> changed,string width="100%")=>new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),new TextBox{Text=value,TextChanged=changed,Style="height:29px;width:"+width+";font-size:12px;"}]};
+  static Node Button(string text,Action click)=>new AwA.FluentUI.Button(text,_=>click());
+  static Node FieldBox(string label,string value,Action<string> changed,string width="100%")=>new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),new AwA.FluentUI.TextBox{Text=value,TextChanged=changed,Style="height:29px;width:"+width+";font-size:12px;"}]};
   static Div Column(params Node[] children)=>new(){Style="display:flex;flex-direction:column;gap:7px;",Children=[..children]};
   static Div Row(params Node[] children)=>new(){Style="display:flex;flex-direction:row;gap:6px;align-items:center;flex-wrap:wrap;",Children=[..children]};
   void Attempt(Action a){try{a();status.Value="已更新";update.Value++;}catch(Exception e){status.Value=e.Message;}}
@@ -64,6 +65,37 @@ public sealed partial class MainView
    // Subsequent edits get a new filename; never overwrite upstream/another edited file.
    savePath.Value=Path.Combine(Path.GetDirectoryName(p)!,Path.GetFileNameWithoutExtension(p)+"-next.json");
   }
+
+  Element? dragged;long dragId;double startX,startY,dragDx,dragDy,dragScale;FrontedControl? dragControl;bool resizing;
+  Node HitBox(FrontedControl item,double scale,bool resize=false)
+  {
+   var sel=item.Name==selection.Value;double left=item.X*scale,top=item.Y*scale,width=Math.Max(8,(item.Width??30)*scale),height=Math.Max(8,(item.Height??20)*scale);
+   if(resize){left+=width-9;top+=height-9;width=9;height=9;}
+   return new Div{Key=(resize?"resize-":"hit-")+item.Name,Style=FormattableString.Invariant($"position:absolute;z-index:{(resize?20000:10000+item.ZIndex)};left:{left}px;top:{top}px;width:{width}px;height:{height}px;border:{(sel?"1px solid #2f94ff":"1px solid transparent")};background:{(resize?"#2f94ff":"transparent")};cursor:{(resize?"nwse-resize":"move")};"),OnPointerDown=e=>{
+    if(e.CurrentTarget is not {} el)return;dragged=el;dragId=e.PointerId;startX=e.Position.X;startY=e.Position.Y;dragDx=dragDy=0;dragScale=scale;dragControl=item;resizing=resize;
+    try{el.SetPointerCapture(e.PointerId);}catch{dragged=null;dragControl=null;}
+    e.PreventDefault();e.StopPropagation();
+   },OnPointerMove=e=>{
+    if(dragged is null||dragId!=e.PointerId)return;
+    dragDx=e.Position.X-startX;dragDy=e.Position.Y-startY;
+    dragged.SetStyleOverride("transform",FormattableString.Invariant($"translate({dragDx}px,{dragDy}px)"));
+    Root?.Host?.RequestFrame();e.PreventDefault();
+   },OnPointerUp=e=>{
+    if(dragged is not {} el||dragId!=e.PointerId||dragControl is not {} source)return;
+    dragged=null;dragControl=null;
+    if(el.HasPointerCapture(e.PointerId))el.ReleasePointerCapture(e.PointerId);
+    el.SetStyleOverride("transform","none");
+    if(Math.Abs(dragDx)+Math.Abs(dragDy)>1)Attempt(()=>{
+     if(resizing)document.Move(source.Name,source.X,source.Y,Math.Max(1,(source.Width??20)+dragDx/dragScale),Math.Max(1,(source.Height??20)+dragDy/dragScale));
+     else document.Move(source.Name,source.X+dragDx/dragScale,source.Y+dragDy/dragScale);
+    });
+    Select(source.Name);e.PreventDefault();e.StopPropagation();
+   },OnPointerCancel=e=>{
+    if(dragged is not {} el||dragId!=e.PointerId)return;dragged=null;dragControl=null;el.SetStyleOverride("transform","none");
+    if(el.HasPointerCapture(e.PointerId))el.ReleasePointerCapture(e.PointerId);
+   }};
+  }
+
   protected override Node Build(){
    _=update.Value;var layout=document.Layout;
    if(!initialized){initialized=true;selection.Value=layout.Controls.FirstOrDefault()?.Name??"";var first=layout.Controls.FirstOrDefault();if(first!=null){x=first.X.ToString(CultureInfo.InvariantCulture);y=first.Y.ToString(CultureInfo.InvariantCulture);w=first.Width?.ToString(CultureInfo.InvariantCulture)??"";h=first.Height?.ToString(CultureInfo.InvariantCulture)??"";newName=first.Name+"_Copy";}background=layout.BackgroundImage??"";}
@@ -78,13 +110,19 @@ public sealed partial class MainView
     Label("高级属性（JSON 值，保留原格式）"),FieldBox("属性名",customProperty,s=>customProperty=s),FieldBox("值，如 \"Center\" 或 24",customValue,s=>customValue=s),Button("写入属性",()=>Attempt(()=>document.Set(selection.Value,customProperty,JsonNode.Parse(customValue)))),
     FieldBox("背景资源 URI",background,s=>background=s),Button("应用背景",()=>Attempt(()=>{if(!string.IsNullOrWhiteSpace(background)&&resources.Resolve(background)==null)throw new InvalidDataException("资源不存在或路径不安全。请填写原版 Resources/… 或当前包 bpui://… URI");document.SetBackground(string.IsNullOrWhiteSpace(background)?null:background);})),
     Label("窗口尺寸："+layout.WindowWidth+" × "+layout.WindowHeight),FieldBox("保存路径（新文件）",savePath.Value,s=>savePath.Value=s),Button("另存布局",()=>Attempt(Save)),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
-   var center=Column(Label("实时预览（当前比赛数据）"),new Div{Style="display:flex;justify-content:center;align-items:center;height:470px;background:#252a32;border-radius:7px;",Children=[preview]},Label($"逻辑画布 {layout.CanvasWidth} × {layout.CanvasHeight}；{layout.Controls.Count} 个控件"));
+   var handles=new List<Node>{preview};var scale=paneW/layout.CanvasWidth;handles.AddRange(layout.Controls.Where(c=>c.Visible).Select(c=>HitBox(c,scale)));if(c!=null)handles.Add(HitBox(c,scale,true));
+   var layer=new Div{Style=FormattableString.Invariant($"position:relative;width:{paneW}px;height:{paneH}px;overflow:hidden;"),Children=[..handles]};
+   var center=Column(Label("实时预览（拖动选择框移动，右下角调整大小）"),new Div{Style="display:flex;justify-content:center;align-items:center;height:470px;background:#252a32;border-radius:7px;",Children=[layer]},Label($"逻辑画布 {layout.CanvasWidth} × {layout.CanvasHeight}；{layout.Controls.Count} 个控件"));
    return new Div{Style="padding:14px;gap:9px;background:#edf1f5;display:flex;flex-direction:column;width:100%;height:100%;",Children=[
-    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),Button("另存布局",()=>Attempt(Save))),
+    Row(new Text("前台布局设计器"){Style="font-size:20px;color:#161d27;font-weight:600;"},Button("撤销",()=>Attempt(()=>{document.Undo();Select(selection.Value);})),Button("重做",()=>Attempt(()=>{document.Redo();Select(selection.Value);})),Button(document.IsBo3?"BO3":"默认 / BO5",()=>Attempt(()=>{document.IsBo3=!document.IsBo3;Select(selection.Value);})),Button("创建 BO3 独立布局",()=>Attempt(()=>document.EnableBo3(true))),Button("行为图",openBehaviors),Button("另存布局",()=>Attempt(Save))),
     new Div{Style="display:flex;flex-direction:row;gap:10px;min-height:0;flex:1;",Children=[new Div{Style="background:white;border-radius:7px;width:220px;padding:10px;",Children=[left]},new Div{Style="background:white;border-radius:7px;flex:1;padding:10px;",Children=[center]},new Div{Style="background:white;border-radius:7px;width:280px;padding:10px;overflow:auto;",Children=[Column(items.ToArray())]}]},
     Label(status.Value)]};
   }
  }
 }
+
+
+
+
 
 

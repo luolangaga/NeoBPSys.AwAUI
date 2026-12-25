@@ -7,6 +7,9 @@ using neo_bpsys_wpf.Core.Helpers;
 using neo_bpsys_wpf.Core.Models;
 using neo_bpsys_wpf.Core.Models.ScoreSystem;
 using System.Globalization;
+using F = AwA.FluentUI;
+using DG = AwAUI.Controls.DataGrid;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NeoBPSys.AwAUI;
 
@@ -15,8 +18,6 @@ public sealed partial class MainView
     readonly State<bool> traitVisible = new(true);
     public bool MatchTraitVisible => traitVisible.Value;
     readonly Dictionary<Team,string> dataTeamNameDrafts=new(),dataTeamColorDrafts=new();
-    int scoreSort;
-    bool scoreDescending;
     static string CampLabel(Camp? camp)=>camp==Camp.Sur?"求生者":camp==Camp.Hun?"监管者":"—";
     static string TeamLabel(TeamType? type)=>type==TeamType.HomeTeam?"主队":type==TeamType.AwayTeam?"客队":"—";
     static string MemberLabel(Player player)=>string.IsNullOrWhiteSpace(player.Member.Name)?"未设置":player.Member.Name;
@@ -44,7 +45,14 @@ public sealed partial class MainView
             var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入队伍 JSON",AllowMultiple=false});
             if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
             if(new FileInfo(path).Length>16*1024*1024)throw new InvalidDataException("队伍文件大小限制16MB");
-            var imported=GameJson.ReadTeam(await File.ReadAllTextAsync(path));
+            var json=await File.ReadAllTextAsync(path);
+            var imported=GameJson.ReadTeam(json);
+            using(var document=System.Text.Json.JsonDocument.Parse(json))
+            {
+                var color=document.RootElement.EnumerateObject().FirstOrDefault(prop=>prop.Name.Equals("ColorHex",StringComparison.OrdinalIgnoreCase));
+                if(color.Value.ValueKind!=System.Text.Json.JsonValueKind.String||!ColorHelper.TryNormalizeHex(color.Value.GetString(),out _))
+                    imported.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;
+            }
             if(imported.SurMemberList.Count<4||imported.HunMemberList.Count<1||
                imported.SurMemberList.Any(m=>m.Camp!=Camp.Sur)||imported.HunMemberList.Any(m=>m.Camp!=Camp.Hun)||
                imported.SurMemberList.Count(m=>m.IsOnField)>4||imported.HunMemberList.Count(m=>m.IsOnField)>1)
@@ -55,18 +63,25 @@ public sealed partial class MainView
         }
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("导入失败："+ex.Message));}
     }
+    async Task DataExportTeam(Team team)
+    {
+        try
+        {
+            var result=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="选择队伍 JSON 导出目录"});
+            if(!result.IsOk||result.Value?.Path is not {} folder)return;
+            string prefix=team.TeamType==TeamType.HomeTeam?"home-team":"away-team";
+            string path=Path.Combine(folder,$"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json");
+            await using var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            using var writer=new StreamWriter(stream);await writer.WriteAsync(GameJson.WriteTeam(team));await writer.FlushAsync();
+            Root?.Host?.Dispatcher?.Post(()=>Report("已导出队伍："+path));
+        }
+        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("导出失败："+ex.Message));}
+    }
     void DataTeamName(Team team)
     {
         string draft=team.Name;
         ShowModal(()=>Box("column",Tx("修改队名","heading"),Field(draft,s=>draft=s),
             Row(Btn("取消",CloseModal),Btn("确定",()=>{team.Name=draft.Trim();CloseModal();Refresh();},"btn btn-primary"))));
-    }
-    void DataTeamColor(Team team)
-    {
-        string draft=team.ColorHex;
-        ShowModal(()=>Box("column",Tx("自定义队伍颜色","heading"),DataLabel("色值 #AARRGGBB / #RRGGBB",Field(draft,s=>draft=s)),
-            Row(Btn("恢复默认",()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;CloseModal();Refresh();}),
-                Btn("取消",CloseModal),Btn("应用",()=>{if(!ColorHelper.TryNormalizeHex(draft,out var hex)){Report("请输入有效色值");return;}team.ColorHex=hex;CloseModal();Refresh();},"btn btn-primary"))));
     }
     void DataToggleMember(Team team,Member member)
     {
@@ -89,44 +104,83 @@ public sealed partial class MainView
             Row(Btn("选择选手照片",()=>_ = DataPickImage(path=>member.ImageUri=path)),Btn("清除照片",()=>{member.ImageUri=string.Empty;Refresh();})),
             Row(Btn("取消",CloseModal),Btn("保存",()=>{member.Name=name.Trim();member.GameId=id.Trim();CloseModal();Refresh();},"btn btn-primary"))));
     }
+    // The upstream Card.xaml uses padding 10, bottom/right margin 10, corner radius 8, no explicit border.
+    static Node DataCard(Node child,string style="")=>new F.Border(child){Class="card",Padding=10,CornerRadius=8,BorderThickness=0,Style="margin:0 10px 10px 0;padding:10px;border:0;border-radius:8px;"+style};
+    static F.StackPanel DataStack(params Node[] children)=>new(children){Spacing=10};
+    static F.StackPanel DataRow(params Node[] children)=>new(children){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;"};
+    static F.WrapPanel DataWrap(params Node[] children)=>new(children){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=0};
+    static Node DataIconLabel(string title,F.Symbol symbol)=>new F.StackPanel(new F.SymbolIcon(symbol){Size=16},Tx(title)){
+        Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;"};
+    static F.Button DataIconButton(string title,F.Symbol symbol,Action action,string style="")=>new(){
+        Children=[DataIconLabel(title,symbol)],OnClick=_=>action(),Style=style,AriaLabel=AppLocale.Text(title)};
+    static F.TextBox DataReadOnly(string text,string placeholder,string style="")=>new(){Text=text,IsReadOnly=true,PlaceholderText=placeholder,Style=style};
+    static Node DataFluentImage(string? path,float width,float height,F.Stretch stretch=F.Stretch.Uniform)
+        =>string.IsNullOrWhiteSpace(path)||!File.Exists(path)?new F.Border(){Width=width,Height=height,CornerRadius=8}
+            :new F.Image(ImageSource.FromFile(path)){Width=width,Height=height,Stretch=stretch,Style="border-radius:8px;"};
+    static global::AwAUI.Color TeamPickerColor(string hex)
+    {
+        if(!ColorHelper.TryParseColor(hex,out var color))return global::AwAUI.Color.FromRgb(0,120,212);
+        return global::AwAUI.Color.FromRgba(color.R,color.G,color.B,color.A);
+    }
+    static string TeamPickerHex(global::AwAUI.Color c)=>$"#{(byte)Math.Clamp(Math.Round(c.A*255),0,255):X2}{(byte)Math.Clamp(Math.Round(c.R*255),0,255):X2}{(byte)Math.Clamp(Math.Round(c.G*255),0,255):X2}{(byte)Math.Clamp(Math.Round(c.B*255),0,255):X2}";
+    void DataTeamColor(Team team)
+    {
+        string draft=dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex);
+        var picker=new F.ColorPicker{Color=TeamPickerColor(draft),ColorChanged=value=>draft=TeamPickerHex(value),IsAlphaEnabled=true,IsHexInputVisible=true,IsColorChannelTextInputVisible=true};
+        ShowModal(()=>DataStack(Tx("队伍展示颜色","title"),picker,
+            DataRow(Btn("取消",CloseModal),Btn("确认",()=>{dataTeamColorDrafts[team]=draft;CloseModal();Refresh();},"btn btn-primary"))));
+    }
     Node DataMemberCard(Team team,Member member)
     {
         bool canToggle=member.IsOnField||team.CanMemberOnField(member.Camp);
         bool canRemove=(member.Camp==Camp.Sur?team.SurMemberList.Count>4:team.HunMemberList.Count>1);
-        var toggle=Btn(member.IsOnField?"↓ 下场":"↑ 上场",()=>DataToggleMember(team,member));
-        toggle.Style=$"background-color:{(member.IsOnField?"#db7093":"#006400")};color:#ffffff;opacity:{(canToggle?"1":".38")};";
-        var delete=Btn("删除",()=>DataRemoveMember(team,member));if(!canRemove)delete.Style="opacity:.38;";
-        return Styled("row","padding:0 10px 2px;flex-wrap:nowrap;",
-            Field(member.Name,s=>{member.Name=s;frontChanged?.Invoke();},"flex:1;min-width:90px;"),toggle,
-            Btn("⋯ 更多",()=>DataMemberInfo(member)),delete);
+        var toggle=new F.ToggleButton(){Children=[DataIconLabel(member.IsOnField?"下场":"上场",member.IsOnField?F.Symbol.Download:F.Symbol.Upload)],
+            IsChecked=member.IsOnField,IsEnabled=canToggle,Style=$"width:76px;height:30px;background-color:{(member.IsOnField?"#db7093":"#006400")};color:white;",
+            IsCheckedChanged=value=>{if(value!=member.IsOnField)DataToggleMember(team,member);}
+        };
+        var delete=DataIconButton("删除",F.Symbol.Delete,()=>DataRemoveMember(team,member));delete.IsEnabled=canRemove;delete.Style="width:74px;height:30px;";
+        return new F.Grid(
+            F.Grid.At(new F.TextBox{Text=member.Name,PlaceholderText="选手名称",TextChanged=s=>{member.Name=s;frontChanged?.Invoke();},Style="min-width:90px;height:35px;"},0,0),
+            F.Grid.At(toggle,0,1),F.Grid.At(DataIconButton("更多",F.Symbol.More,()=>DataMemberInfo(member),"width:74px;height:30px;"),0,2),F.Grid.At(delete,0,3)){
+            ColumnDefinitions="*,Auto,Auto,Auto",ColumnSpacing=8,Style="margin:0 10px 10px 10px;"
+        };
     }
     Node DataRoster(Team team,Camp camp)
     {
         var list=camp==Camp.Sur?team.SurMemberList:team.HunMemberList;
-        return Box("column",Row(Tx(CampLabel(camp)+"队员"),Tx($"{list.Count(m=>m.IsOnField)}/{(camp==Camp.Sur?4:1)}","subtitle")),
-             Box("column",list.Select(m=>DataMemberCard(team,m)).ToArray()),
-             Row(Btn("＋ 添加选手",()=>{list.Add(new Member(camp));Refresh();})));
+        return new F.StackPanel(Tx(CampLabel(camp)+"选手"),
+            new F.StackPanel(list.Select(m=>DataMemberCard(team,m)).ToArray()){Style="margin-top:10px;"},
+            DataRow(DataIconButton("添加选手",F.Symbol.Add,()=>{list.Add(new Member(camp));Refresh();}))){Spacing=0};
     }
-    Node DataTeamCard(Team team)=>Styled("card","width:558px;max-width:100%;",
-        Row(Tx(TeamLabel(team.TeamType)+"信息","title"),Btn("⇥ 从 JSON 导入",()=>_ = DataImportTeam(team))),
-        Row(Field(dataTeamNameDrafts.GetValueOrDefault(team,team.Name),s=>dataTeamNameDrafts[team]=s,"width:250px;"),
-            Btn("✓ 确认",()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();})),
-        Tx("队伍展示颜色"),
-        Row(new Div{Class="btn",Style="width:60px;height:30px;padding:0;background-color:"+ColorCss(team.ColorHex)+";",OnClick=_=>DataTeamColor(team)},
-            Field(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),s=>dataTeamColorDrafts[team]=s,"width:150px;"),
-            Btn("应用颜色",()=>{if(!ColorHelper.TryNormalizeHex(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),out var hex)){Report("请输入正确色值");return;}team.ColorHex=hex;dataTeamColorDrafts.Remove(team);Refresh();}),
-            Btn("恢复默认",()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;dataTeamColorDrafts.Remove(team);Refresh();})),
-        Row(Btn("设置队徽",()=>_ = DataPickImage(path=>team.ImageUri=path)),Pic(team.Logo?.FilePath,70,70,"cover"),Tx("当前状态："+CampLabel(team.Camp)),
-            Btn("清除",()=>{team.ImageUri=string.Empty;Refresh();})),
-        DataRoster(team,Camp.Sur),DataRoster(team,Camp.Hun));
-    Node TeamPage()=>Box("roster-grid",DataTeamCard(home),DataTeamCard(away),Styled("card","width:340px;max-width:100%;",
-        Tx("当前上场选手","title"),Tx("求生者"),
-        Box("column",game.SurPlayerList.Select((p,i)=>(Node)Row(Tx($"{i+1}. {MemberLabel(p)}"),
-          Btn("更换位置",()=>ShowModal(()=>Box("column",Tx("交换求生者位置","heading"),
-            Row(Enumerable.Range(0,game.SurPlayerList.Count).Where(j=>j!=i).Select(j=>Btn($"{j+1}. {MemberLabel(game.SurPlayerList[j])}",()=>{game.SwapMembersInPlayers(i,j);CloseModal();Refresh();})).ToArray()),Btn("取消",CloseModal)))))).ToArray()),
-        Row(Tx("监管者："),Tx(MemberLabel(game.HunPlayer)))));
+    Node DataTeamCard(Team team)=>DataCard(DataStack(
+        DataRow(Tx(team.TeamType==TeamType.HomeTeam?"主场队伍信息":"客场队伍信息","title"),DataIconButton("从 JSON 文件导入",F.Symbol.Import,()=>_ = DataImportTeam(team),"width:160px;height:30px;")),
+        DataRow(new F.TextBox{Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"},
+            DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();},"width:74px;height:30px;")),
+        new F.StackPanel(Tx("队伍颜色"),
+            new F.StackPanel(
+              new F.Button{Content="",Style="width:60px;height:30px;padding:0;border-radius:2px;background-color:"+ColorCss(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex))+";",OnClick=_=>DataTeamColor(team)},
+              new F.TextBox{Text=dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),PlaceholderText="Hex 颜色",MaxLength=9,TextChanged=s=>dataTeamColorDrafts[team]=s,Style="width:150px;height:35px;",Submitted=_=>DataApplyColor(team)},
+              DataIconButton("应用颜色",F.Symbol.Accept,()=>DataApplyColor(team),"width:102px;height:30px;"),
+              DataIconButton("恢复默认",F.Symbol.Undo,()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;dataTeamColorDrafts.Remove(team);Refresh();},"width:102px;height:30px;")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;margin-top:6px;"},
+            Tx("","subtitle")){Spacing=0},
+        new F.StackPanel(DataIconButton("设置队伍logo",F.Symbol.Edit,()=>_ = DataPickImage(path=>team.ImageUri=path),"width:132px;height:30px;"),
+            new F.Border(DataFluentImage(team.Logo?.FilePath,70,70,F.Stretch.UniformToFill)){Style="margin:10px 0 10px 20px;",Width=70,Height=70,CornerRadius=8},
+            new F.Border(Tx("当前状态："+CampLabel(team.Camp))){Width=150,Style="margin-left:20px;"}){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Style="align-items:center;"},
+        DataRoster(team,Camp.Sur),DataRoster(team,Camp.Hun)),"width:464px;max-width:100%;");
+    void DataApplyColor(Team team)
+    {
+        if(!ColorHelper.TryNormalizeHex(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),out var hex)){Report("请输入正确色值");return;}
+        team.ColorHex=hex;dataTeamColorDrafts.Remove(team);Refresh();
+    }
+    Node TeamPage()=>DataWrap(DataTeamCard(home),DataTeamCard(away),
+        DataCard(DataStack(Tx("当前上场选手","title"),Tx("求生者"),
+          new F.StackPanel(game.SurPlayerList.Select((p,i)=>(Node)DataRow(
+            DataReadOnly(p.Member.Name,"选手姓名","min-width:250px;"),
+            new F.StackPanel(Enumerable.Range(0,game.SurPlayerList.Count).Where(j=>j!=i).Select(j=>Btn((j+1).ToString(),()=>{game.SwapMembersInPlayers(i,j);Refresh();})).ToArray()){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10}
+          )).ToArray()){Spacing=10},
+          Tx("监管者"),DataReadOnly(game.HunPlayer.Member.Name,"选手姓名","min-width:250px;"))));
     static readonly (GameResult Result,string Label,int Sur,int Hun)[] DataScoreResults =
-    [(GameResult.Escape4,"四出",5,0),(GameResult.Escape3,"三出",3,1),(GameResult.Tie,"平局",2,2),(GameResult.Out3,"三杀",1,3),(GameResult.Out4,"四杀",0,5)];
+    [(GameResult.Escape4,"4跑",5,0),(GameResult.Escape3,"3跑",3,1),(GameResult.Tie,"平局",2,2),(GameResult.Out3,"3抓",1,3),(GameResult.Out4,"4抓",0,5)];
     void DataRefreshScore()
     {
         game.MatchScore.Recalculate(IsBo3());
@@ -149,13 +203,9 @@ public sealed partial class MainView
         MatchDataActions.Settle(game);DataRefreshScore();
     }
     Node DataNumber(string name,int value,Action<int> set)
-    {
-        int edited=value;
-        return DataLabel(name,Row(Btn("−",()=>{set(Math.Max(0,edited-1));DataRefreshScore();}),
-            Field(value.ToString(CultureInfo.InvariantCulture),s=>{
-                if(int.TryParse(s,out var n)&&n>=0){edited=n;set(n);game.MatchScore.RefreshCurrentDisplay(game.GameProgress,game.SurTeam.TeamType,game.HunTeam.TeamType,IsBo3());frontChanged?.Invoke();}
-            },"width:56px;"),Btn("＋",()=>{if(edited<int.MaxValue)set(edited+1);DataRefreshScore();})));
-    }
+        =>DataRow(Tx(name),new F.NumberBox{Value=value,Minimum=0,Maximum=int.MaxValue,SmallChange=1,AcceptsExpression=false,
+             SpinButtonPlacementMode=F.NumberBoxSpinButtonPlacementMode.Compact,Style="width:180px;",Culture=CultureInfo.InvariantCulture,
+             NumberFormatter=n=>Math.Round(n).ToString("0",CultureInfo.InvariantCulture),ValueChanged=n=>{if(!double.IsFinite(n))return;set((int)Math.Clamp(Math.Round(n),0,int.MaxValue));DataRefreshScore();}});
     Node DataFreeTeam(Team t,FreeTeamScoreState s)=>Card(t.Name+" "+TeamLabel(t.TeamType),Row(
         DataNumber("当前小比分",s.CurrentMinorScore,n=>s.CurrentMinorScore=n),
         DataNumber("总小比分",s.TotalMinorScore,n=>s.TotalMinorScore=n),
@@ -169,49 +219,91 @@ public sealed partial class MainView
             Btn("阵营："+CampLabel(h.HomeCamp)+"/"+CampLabel(h.AwayCamp),()=>{(h.HomeCamp,h.AwayCamp)=(h.AwayCamp,h.HomeCamp);h.IsInitialized=true;DataRefreshScore();}),
             Btn("清除",()=>{h.Reset();DataRefreshScore();})),
         Row(DataNumber("主队",h.HomeMinorScore,n=>{h.HomeMinorScore=n;h.IsInitialized=true;}),DataNumber("客队",h.AwayMinorScore,n=>{h.AwayMinorScore=n;h.IsInitialized=true;})));
+    sealed record DataScoreRow(string GameLabel,string HalfLabel,string RowStatusText,string ResultText,string HomeCampText,string AwayCampText,
+        string HomeMinorScoreText,string AwayMinorScoreText,string HomeTotalMinorScoreText,string AwayTotalMinorScoreText,bool IsCurrentProgress);
+    int scoreTableVersion;
+    void ResetScoreTableSort(){scoreTableVersion++;Refresh();}
+    // Native Grid sorts by the explicit ten known public properties. These properties are retained for AOT only.
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties,typeof(DataScoreRow))]
     Node DataStandardTable()
     {
-        var games=game.MatchScore.Games.Where(g=>ScoreGameVisibility.IsVisibleInBoMode(g.Key,IsBo3())).ToArray();
-        var rows=games.SelectMany(g=>new[]{(g:g,h:g.FirstHalf,i:0),(g:g,h:g.SecondHalf,i:1)}).ToArray();
-        Func<(ScoreGame g,ScoreHalf h,int i),int> key=scoreSort switch{1=>r=>(int?)r.h.Result??-1,2=>r=>r.h.HomeMinorScore??-1,3=>r=>r.h.AwayMinorScore??-1,_=>r=>r.g.Key.GameNumber*4+(r.g.Key.GameKind==ScoreGameKind.Overtime?2:0)+r.i};
-        var sorted=scoreDescending?rows.OrderByDescending(key):rows.OrderBy(key);
-        return Card("全局比分",Row(new[]{"场次","结果","主队","客队"}.Select((label,i)=>Btn(label+(scoreSort==i?(scoreDescending?" ↓":" ↑"):""),()=>{
-             if(scoreSort==i)scoreDescending=!scoreDescending;else{scoreSort=i;scoreDescending=false;}Refresh();})).ToArray()),
-             Box("column",sorted.Select(r=> (Node)Styled("choice","justify-content:space-between;flex-wrap:wrap;",
-                Tx(DataGameLabel(r.g.Key)+(r.i==0?" 上半":" 下半")),Tx(r.h.Result is {} result?DataScoreResults.First(x=>x.Result==result).Label:"未完成"),
-                Tx(r.h.HomeDisplayText),Tx(r.h.AwayDisplayText),
-                Tx(TeamLabel(r.h.SurTeamTypeWhenRecorded)+" 求生 / "+TeamLabel(r.h.HunTeamTypeWhenRecorded)+" 监管","subtitle"),
-                Btn("编辑",()=>ShowModal(()=>Box("column",Tx("编辑结果","heading"),DataScoreButtons(r.h),
-                  Row(Btn("清除",()=>{DataResetHalf(r.h);CloseModal();DataRefreshScore();}),Btn("完成",CloseModal))))))).ToArray()));
+        int totalHome=0,totalAway=0;
+        var rows=new List<DataScoreRow>();
+        foreach(var score in game.MatchScore.Games.Where(g=>ScoreGameVisibility.IsVisibleInBoMode(g.Key,IsBo3())).OrderBy(g=>g.Key.GameNumber).ThenBy(g=>g.Key.GameKind))
+            foreach(var half in new[]{score.FirstHalf,score.SecondHalf})
+            {
+                totalHome+=half.HomeMinorScore??0;totalAway+=half.AwayMinorScore??0;
+                bool current=half.Progress==game.GameProgress;
+                string CampFor(TeamType team)=>half.SurTeamTypeWhenRecorded==team?CampLabel(Camp.Sur):half.HunTeamTypeWhenRecorded==team?CampLabel(Camp.Hun):"-";
+                rows.Add(new(DataGameLabel(score.Key),half.HalfKind==ScoreHalfKind.FirstHalf?"上半场":"下半场",current?"当前":half.HasResult?"已记录":"未记录",
+                    half.Result is {} result?DataScoreResults.First(x=>x.Result==result).Label:"-",CampFor(TeamType.HomeTeam),CampFor(TeamType.AwayTeam),
+                    half.HomeDisplayText,half.AwayDisplayText,totalHome.ToString(),totalAway.ToString(),current));
+            }
+        DG.DataGridTemplateColumn Column(string header,int width,string sort,Func<DataScoreRow,string> formatter)=>new(){
+            Header=AppLocale.Text(header),Width=DG.DataGridLength.Pixel(width),SortMemberPath=sort,CanUserSort=true,IsReadOnly=true,
+            CellTemplate=item=>item is DataScoreRow row?new Text(AppLocale.Text(formatter(row))){Style=row.IsCurrentProgress?"font-weight:600;":""}:new Text("")
+        };
+        return DataCard(DataStack(DataRow(Tx("比分预览表","title"),Btn("恢复默认排序",ResetScoreTableSort)),
+            new F.TableView{
+                Key="score-table-"+scoreTableVersion,ItemsSource=rows,IsReadOnly=true,CanSortColumns=true,IsVirtualized=true,RowHeight=40,HeaderHeight=40,Style="min-height:320px;width:100%;",
+                SelectionMode=DG.SelectionMode.Single,HeadersVisibility=DG.DataGridHeadersVisibility.Column,
+                RowKey=obj=>obj is DataScoreRow row?row.GameLabel+row.HalfLabel:obj,
+                Columns=[
+                    Column("场次",90,nameof(DataScoreRow.GameLabel),r=>r.GameLabel),Column("半场",80,nameof(DataScoreRow.HalfLabel),r=>r.HalfLabel),
+                    Column("状态",80,nameof(DataScoreRow.RowStatusText),r=>r.RowStatusText),Column("结果",80,nameof(DataScoreRow.ResultText),r=>r.ResultText),
+                    Column("主队阵营",110,nameof(DataScoreRow.HomeCampText),r=>r.HomeCampText),Column("客队阵营",110,nameof(DataScoreRow.AwayCampText),r=>r.AwayCampText),
+                    Column("主队小比分",120,nameof(DataScoreRow.HomeMinorScoreText),r=>r.HomeMinorScoreText),Column("客队小比分",120,nameof(DataScoreRow.AwayMinorScoreText),r=>r.AwayMinorScoreText),
+                    Column("主队总小比分",120,nameof(DataScoreRow.HomeTotalMinorScoreText),r=>r.HomeTotalMinorScoreText),Column("客队总小比分",120,nameof(DataScoreRow.AwayTotalMinorScoreText),r=>r.AwayTotalMinorScoreText)
+                ]}));
     }
     Node ScorePage()
     {
         var state=game.MatchScore;
         state.RefreshCurrentDisplay(game.GameProgress,game.SurTeam.TeamType,game.HunTeam.TeamType,IsBo3());
-        var free=game.GameProgress==GameProgress.Free;
-        return Box("column",Tx("比分","heading"),Card("当前比分",
-            Row(Tx(game.SurTeam.Name+" · 求生者"),Tx(state.CurrentSurTeamMinorScoreText,"heading"),Tx(":"),Tx(state.CurrentHunTeamMinorScoreText,"heading"),Tx(game.HunTeam.Name+" · 监管者")),
-            DataScoreButtons(),Row(Btn("清除当前比分",DataClearScore),free?Btn("结算大比分",DataSettleFree):Tx("当前进程："+ProgressName(game.GameProgress)),
-            Btn("重置比分",()=>Confirm("重置比分","清除当前赛制的全部比分？",()=>{
-                if(free)state.FreeScore.Reset();else foreach(var g in state.Games){DataResetHalf(g.FirstHalf);DataResetHalf(g.SecondHalf);}DataRefreshScore();})))),
-            free?Box("column",DataFreeTeam(home,state.FreeScore.Home),DataFreeTeam(away,state.FreeScore.Away),
-               Card("全局比分",state.FreeScore.GlobalGames.Where(g=>ScoreGameVisibility.IsVisibleInBoMode(g.Key,IsBo3())).Select(g=>Card(DataGameLabel(g.Key),Row(DataFreeHalf(g.FirstHalf),DataFreeHalf(g.SecondHalf)))).ToArray()))
-            :DataStandardTable(),Card("总体比分",Row(Tx(home.Name),Tx(state.HomeMajorText),Tx(state.HomeTotalMinorScore.ToString()),Tx(away.Name),Tx(state.AwayMajorText),Tx(state.AwayTotalMinorScore.ToString()))));
+        bool free=game.GameProgress==GameProgress.Free;
+        Node Preset(GameResult result,int minWidth=100)
+        {
+            var p=DataScoreResults.First(p=>p.Result==result);
+            string style=$"min-width:{minWidth}px;height:40px;margin:10px;";
+            if(free)return new F.Button(AppLocale.Text(p.Label),_=>DataSetScore(result)){Style=style};
+            return new F.ToggleButton(AppLocale.Text(p.Label)){Style=style,IsChecked=state.GetHalf(game.GameProgress,IsBo3())?.Result==result,IsCheckedChanged=v=>{if(v==true)DataSetScore(result);}};
+        }
+        Node ActionButton(string title,Action action,int width=150)=>new F.Button(AppLocale.Text(title),_=>action()){Style=$"width:{width}px;height:40px;margin:10px;"};
+        void Reset()=>Confirm("重置比分","清除当前赛制的全部比分？",()=>{
+            if(free)state.FreeScore.Reset();else foreach(var g in state.Games){DataResetHalf(g.FirstHalf);DataResetHalf(g.SecondHalf);}DataRefreshScore();});
+        var left=new F.StackPanel(Preset(GameResult.Escape4),Preset(GameResult.Escape3));
+        var middle=new F.StackPanel(Preset(GameResult.Tie,140)){Style="margin-top:30px;"};
+        var right=new F.StackPanel(Preset(GameResult.Out4),Preset(GameResult.Out3));
+        var commands=free?new F.StackPanel(ActionButton("大比分结算",DataSettleFree),ActionButton("清除当前小比分",DataClearScore),ActionButton("总清零",Reset))
+            :new F.StackPanel(ActionButton("总清零",Reset),ActionButton("清除当前半场比分",DataClearScore));
+        var col=new List<Node>{F.Grid.At(left,0,0),F.Grid.At(middle,0,1),F.Grid.At(right,0,2),F.Grid.At(commands,0,3)};
+        if(free)col.Add(F.Grid.At(new F.StackPanel(ActionButton("手动编辑游戏内比分",OpenFreeInGameScoreEditor,150),ActionButton("手动编辑全局比分",OpenFreeGlobalScoreEditor,136)),0,4));
+        var selector=new F.Grid(col.ToArray()){ColumnDefinitions=free?"Auto,Auto,Auto,Auto,Auto":"Auto,Auto,Auto,Auto,350",Style="margin-top:10px;"};
+        var info=new F.StackPanel(Tx(home.Name+$"  W:{state.HomeMajorWin} D:{state.HomeMajorTie}  小比分:{state.HomeCurrentMinorScoreText}  总小比分:{state.HomeTotalMinorScore}"),
+            Tx(away.Name+$"  W:{state.AwayMajorWin} D:{state.AwayMajorTie}  小比分:{state.AwayCurrentMinorScoreText}  总小比分:{state.AwayTotalMinorScore}")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=20,Style="justify-content:center;align-items:center;margin-bottom:10px;"};
+        var control=DataCard(DataStack(DataRow(Tx("比分控制","title"),free?new Text(AppLocale.Text("当前为自由对局模式，比分自然叠加，不按照对局进度自动计算")){Style="color:#ffdc00;font-weight:600;font-size:14px;"}:new F.Border()),selector,info));
+        return DataStack(control,free?new F.Border():DataStandardTable());
     }
     Node DataStats(Player player,bool hunter)
     {
         var d=player.Data;
-        Node Input(string title,string value,Action<string> set)=>Styled("row","justify-content:space-between;flex-wrap:nowrap;",Tx(title),Field(value,s=>{set(s);frontChanged?.Invoke();},"width:86px;"));
+        Node Input(string title,string value,Action<string> set)=>DataRow(Tx(title),new F.TextBox{
+            Text=value,PlaceholderText=AppLocale.Text(title),TextChanged=s=>{set(s);frontChanged?.Invoke();},Style="width:150px;height:35px;"});
         Node[] stats=hunter?
             [Input("剩余密码机",d.RemainingCipher,s=>d.RemainingCipher=s),Input("破坏板子",d.PalletsDestroyed,s=>d.PalletsDestroyed=s),Input("命中求生者",d.SurvivorHits,s=>d.SurvivorHits=s),Input("恐惧震慑",d.TerrorShocks,s=>d.TerrorShocks=s),Input("击倒",d.Knockdowns,s=>d.Knockdowns=s)]:
-            [Input("破译进度 %",d.DecodingProgress,s=>d.DecodingProgress=s),Input("砸板命中",d.PalletStrikes,s=>d.PalletStrikes=s),Input("救人次数",d.Rescues,s=>d.Rescues=s),Input("治疗次数",d.Heals,s=>d.Heals=s),Input("牵制时间",d.ContainmentTime,s=>d.ContainmentTime=s)];
-        return Styled("card","width:230px;max-width:100%;",Tx(player.Character?.Name??"未选择角色"),Box("column",stats));
+            [Input("破译进度",d.DecodingProgress,s=>d.DecodingProgress=s),Input("砸板命中次数",d.PalletStrikes,s=>d.PalletStrikes=s),Input("救人次数",d.Rescues,s=>d.Rescues=s),Input("治疗次数",d.Heals,s=>d.Heals=s),Input("牵制时长 (秒)",d.ContainmentTime,s=>d.ContainmentTime=s)];
+        return DataCard(DataStack(DataReadOnly(player.Character?.Name??"","角色名称","width:244px;height:35px;"),DataStack(stats)),"width:264px;");
     }
-    Node GameDataPage()=>Box("column",Row(Tx("赛后数据","heading"),Btn("OCR 识别图片",()=>_ = DataRecognizeImage())),Tx("求生者","title"),Box("roster-grid",game.SurPlayerList.Select(p=>DataStats(p,false)).ToArray()),
-        Tx("监管者","title"),Row(DataStats(game.HunPlayer,true)),
-        Btn("清除所有数据",()=>Confirm("清除赛后数据","清除当前对局全部数据？",()=>{
-            foreach(var p in game.SurPlayerList)p.Data=new PlayerData();game.HunPlayer.Data=new PlayerData();Refresh();
-        })));
+    Node GameDataPage()
+    {
+        var scan=Btn("自动识别并填写赛后数据",()=>_ = DataRecognizeImage());
+        scan.IsEnabled=!dataOcrRunning;
+        return new F.StackPanel(
+            DataCard(DataStack(Tx("SmartBP","title"),DataRow(scan),
+                dataOcrRunning?DataStack(DataRow(new F.ProgressRing{Diameter=16,IsIndeterminate=true},new F.ProgressBar{IsIndeterminate=true,Style="height:6px;flex:1;" }),Tx("正在识别赛后数据","subtitle")):new F.Border())),
+            Tx("求生者","title"),DataWrap(game.SurPlayerList.Select(p=>DataStats(p,false)).ToArray()),
+            Tx("监管者","title"),DataWrap(DataStats(game.HunPlayer,true))){Spacing=10};
+    }
     bool dataOcrRunning;
     async Task DataRecognizeImage()
     {
@@ -248,39 +340,48 @@ public sealed partial class MainView
     }
     Node DataTalentToggle(string label,string file,bool selected,Action change)
     {
-        return new Div{Class=selected?"choice selected":"choice",Style="width:115px;flex-direction:column;gap:5px;",OnClick=_=>{change();Refresh();},
-            Children=[Pic(Path.Combine(ResourceRoot,file.Replace('/',Path.DirectorySeparatorChar)),42,42),Tx(label),Tx(selected?"已选择 ✓":"未选择","subtitle")]};
+        return new F.ToggleButton{
+            Children=[new F.StackPanel(DataFluentImage(Path.Combine(ResourceRoot,file.Replace('/',Path.DirectorySeparatorChar)),50,50),
+                Tx(label)){Spacing=5,Style="align-items:center;"}],Style="margin:0 10px 10px 0;",
+            IsChecked=selected,IsCheckedChanged=value=>{if(value==true){change();Refresh();}}
+        };
     }
     Node DataTalents(Player p,bool hunter)
     {
         var t=p.Talent;
-        Node Toggle(string file,bool value,Action action)=>new Div
-        {
-            Class=value?"choice selected":"choice",Style="width:50px;height:50px;padding:4px;justify-content:center;",
-            OnClick=_=>{action();Refresh();},Children=[Pic(Path.Combine(ResourceRoot,"talent",hunter?"hun":"sur",dark.Value?"white":"black",file+".png"),40,40)]
+        Node Toggle(string label,string file,bool value,Action action)=>new F.ToggleButton{
+            IsChecked=value,Style="width:50px;height:50px;padding:4px;",
+            AriaLabel=label,Children=[DataFluentImage(Path.Combine(ResourceRoot,"talent",hunter?"hun":"sur",dark.Value?"white":"black",file+".png"),26,26)],
+            IsCheckedChanged=v=>{if(v!=value){action();Refresh();}}
         };
         Node top,left,right,bottom;
         if(hunter)
         {
-            top=Toggle("ConfinedSpace",t.ConfinedSpace,()=>t.ConfinedSpace=!t.ConfinedSpace);
-            left=Toggle("Insolence",t.Insolence,()=>t.Insolence=!t.Insolence);
-            right=Toggle("TrumpCard",t.TrumpCard,()=>t.TrumpCard=!t.TrumpCard);
-            bottom=Toggle("Detention",t.Detention,()=>t.Detention=!t.Detention);
+            top=Toggle("禁闭空间","ConfinedSpace",t.ConfinedSpace,()=>t.ConfinedSpace=!t.ConfinedSpace);
+            left=Toggle("张狂","Insolence",t.Insolence,()=>t.Insolence=!t.Insolence);
+            right=Toggle("底牌","TrumpCard",t.TrumpCard,()=>t.TrumpCard=!t.TrumpCard);
+            bottom=Toggle("挽留","Detention",t.Detention,()=>t.Detention=!t.Detention);
         }
         else
         {
-            top=Toggle("FlywheelEffect",t.FlywheelEffect,()=>t.FlywheelEffect=!t.FlywheelEffect);
-            left=Toggle("KneeJerkReflex",t.KneeJerkReflex,()=>t.KneeJerkReflex=!t.KneeJerkReflex);
-            right=Toggle("BorrowedTime",t.BorrowedTime,()=>t.BorrowedTime=!t.BorrowedTime);
-            bottom=Toggle("TideTurner",t.TideTurner,()=>t.TideTurner=!t.TideTurner);
+            top=Toggle("飞轮效应","FlywheelEffect",t.FlywheelEffect,()=>t.FlywheelEffect=!t.FlywheelEffect);
+            left=Toggle("膝跳反射","KneeJerkReflex",t.KneeJerkReflex,()=>t.KneeJerkReflex=!t.KneeJerkReflex);
+            right=Toggle("回光返照","BorrowedTime",t.BorrowedTime,()=>t.BorrowedTime=!t.BorrowedTime);
+            bottom=Toggle("化险为夷","TideTurner",t.TideTurner,()=>t.TideTurner=!t.TideTurner);
         }
-        return Styled("column","width:180px;padding:10px;gap:5px;align-items:center;",
-            Styled("choice","width:100%;",Tx(p.Character?.Name??"未选择角色")),
-            top,Styled("row","gap:60px;flex-wrap:nowrap;",left,right),bottom);
+        return new F.StackPanel(DataReadOnly(p.Character?.Name??"","角色名称","width:180px;height:34px;margin:10px 0;"),
+            new F.StackPanel(top,new F.StackPanel(left,right){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=60},bottom){
+                Style="align-items:center;margin:10px;"}){Width=180,Style="margin:0 10px 10px 0;"};
     }
-    static readonly (TraitType Type,string Label)[] DataTraits=[(TraitType.Teleport,"传送"),(TraitType.Listen,"聆听"),(TraitType.Peeper,"窥视者"),(TraitType.Blink,"闪现"),(TraitType.Abnormal,"失常"),(TraitType.Excitement,"兴奋"),(TraitType.Patroller,"巡视者"),(TraitType.Warp,"移形")];
-    Node TalentPage()=>Box("column",Tx("天赋与辅助特质","heading"),Card("求生者天赋",Box("roster-grid",game.SurPlayerList.Select(p=>DataTalents(p,false)).ToArray())),
-        Card("监管者天赋",DataTalents(game.HunPlayer,true)),Card("辅助特质",
-            Row(Btn(traitVisible.Value?"显示辅助特质 ✓":"隐藏辅助特质",()=>{traitVisible.Value=!traitVisible.Value;Refresh();}),Btn("清除",()=>{game.HunPlayer.Trait=new Trait(null);Refresh();})),
-            traitVisible.Value?Row(DataTraits.Select(t=>DataTalentToggle(t.Label,$"trait/{(dark.Value?"white":"black")}/{t.Type}.png",game.HunPlayer.Trait.TraitName==t.Type,()=>game.HunPlayer.Trait=new Trait(t.Type))).ToArray()):Box("column")));
+    static readonly (TraitType Type,string Label)[] DataTraits=[(TraitType.Listen,"聆听"),(TraitType.Abnormal,"失常"),(TraitType.Excitement,"兴奋"),(TraitType.Patroller,"巡视者"),(TraitType.Teleport,"传送"),(TraitType.Peeper,"窥视者"),(TraitType.Blink,"闪现"),(TraitType.Warp,"移形")];
+    Node TalentPage()=>DataWrap(
+        DataCard(DataStack(Tx("求生者天赋","title"),DataWrap(game.SurPlayerList.Select(p=>DataTalents(p,false)).ToArray()))),
+        DataCard(DataStack(Tx("监管者天赋","title"),DataTalents(game.HunPlayer,true))),
+        DataCard(DataStack(Tx("监管者辅助特质","title"),
+          new F.ToggleSwitch{IsOn=traitVisible.Value,OnContent=AppLocale.Text("启用"),OffContent=AppLocale.Text("启用"),IsOnChanged=v=>{traitVisible.Value=v;Refresh();}},
+          traitVisible.Value?DataWrap(DataTraits.Select(t=>DataTalentToggle(t.Label,$"trait/{(dark.Value?"white":"black")}/{t.Type}.png",game.HunPlayer.Trait.TraitName==t.Type,()=>game.HunPlayer.Trait=new Trait(t.Type))).ToArray()):new F.Border())));
 }
+
+
+
+

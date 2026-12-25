@@ -1,0 +1,16 @@
+ M Directory.Build.props
+ M src/AwA.FluentUI/AwA.FluentUI.csproj
+ M src/AwA.FluentUI/Editors/Calendar.cs
+ M src/AwA.FluentUI/Editors/RichText.cs
+ M src/AwA.FluentUI/Navigation/Menus.cs
+ M src/AwA.FluentUI/Navigation/Navigation.cs
+ M src/AwA.FluentUI/Navigation/Navigation.css
+ M src/AwA.FluentUI/Navigation/Transitions.cs
+ M src/AwA.FluentUI/Visuals/AnimatedVisual.cs
+ M src/AwA.FluentUI/Window/FluentTitleBar.cs
+ M src/AwA.FluentUI/Window/FluentWindowChrome.cs
+ M src/AwA.FluentUI/Window/FluentWindowShell.cs
+ M src/AwA.FluentUI/Window/WindowSnapLayouts.cs
+ M vendor/Generator/ComponentGlueGenerator.cs
+ M vendor/Generator/IComponentSymbolContract.cs
+ M vendor/Generator/ReactiveMembersGenerator.cs

@@ -1,0 +1,32 @@
+[
+  {
+    "Page": "banhun",
+    "Ready": true,
+    "Ms": 765,
+    "Memory": 160317440,
+    "Hwnd": {
+      "value": 101125982
+    },
+    "Exit": null
+  },
+  {
+    "Page": "bansur",
+    "Ready": true,
+    "Ms": 535,
+    "Memory": 175886336,
+    "Hwnd": {
+      "value": 2950072
+    },
+    "Exit": null
+  },
+  {
+    "Page": "pick",
+    "Ready": true,
+    "Ms": 403,
+    "Memory": 176697344,
+    "Hwnd": {
+      "value": 14025518
+    },
+    "Exit": null
+  }
+]

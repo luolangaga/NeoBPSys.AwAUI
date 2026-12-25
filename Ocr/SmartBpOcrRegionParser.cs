@@ -105,7 +105,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
             else
             {
                 slots[group.Key].CharacterName = best.Character.ResolvedCharacterName!;
-                ApplyRecognitionMetadata(slots[group.Key], best.Character, best.Line.BoundingBox);
+                ApplyRecognitionMetadata(slots[group.Key], best.Character, best.Line.BoundingBox, best.Line.Confidence);
             }
             diagnostics.Add($"{field}: centerX={best.Line.CenterX:0.0}/{regionWidth:0.0} -> fixed slot {group.Key}.");
         }
@@ -551,7 +551,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         if (resolved.ResolvedCharacterName != null)
         {
             slot.CharacterName = resolved.ResolvedCharacterName!;
-            ApplyRecognitionMetadata(slot, resolved, item.BoundingBox);
+            ApplyRecognitionMetadata(slot, resolved, item.BoundingBox, item.Confidence);
         }
         else if (SmartBpBusinessStateParser.IsUnselected(item.Text))
         {
@@ -717,7 +717,7 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
         if (anchor != null)
         {
             slot.CharacterName = anchor.Character.ResolvedCharacterName!;
-            ApplyRecognitionMetadata(slot, anchor.Character, anchor.Line.BoundingBox);
+            ApplyRecognitionMetadata(slot, anchor.Character, anchor.Line.BoundingBox, anchor.Line.Confidence);
             slot.PlayerId = FindNearestPlayerIdBelow(anchor.Line, 0, [anchor.Line], contentLines, Camp.Hun);
         }
 
@@ -768,11 +768,11 @@ public sealed class SmartBpOcrRegionParser(ISmartBpOcrTextResolver resolver)
     private static void ApplyRecognitionMetadata(
         SmartBpRecognizedCharacterSlot slot,
         SmartBpNormalizedCharacter character,
-        Rect? boundingBox = null)
+        Rect? boundingBox = null, double ocrConfidence = 0)
     {
         slot.SlotState = SmartBpRecognizedSlotState.Selected;
-        slot.RecognitionConfidence = character.Confidence;
-        slot.IsAutoApplySafe = character.IsAutoApplySafe && character.Confidence >= .90;
+        slot.RecognitionConfidence = Math.Min(character.Confidence,ocrConfidence);
+        slot.IsAutoApplySafe = character.IsAutoApplySafe && slot.RecognitionConfidence >= .90;
         slot.RecognitionReason = $"matchMode={character.MatchMode}; {character.RecognitionReason ?? character.Warnings.FirstOrDefault()}";
         slot.BoundingBox = boundingBox;
     }

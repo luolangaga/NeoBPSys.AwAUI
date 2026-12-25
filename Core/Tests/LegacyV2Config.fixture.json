@@ -1,0 +1,9 @@
+﻿{
+  "Version": null,
+  "Language": "en_US",
+  "IsRecordGlobalBan": false,
+  "GhProxyMirror": "https://example.invalid/",
+  "BpWindowSettings": { "WindowSize": { "Width": 1280, "Height": 720 }, "BgImageUri": "legacy-bp.png" },
+  "WidgetsWindowSettings": { "BpOverviewBgUri": "legacy-overview.png", "MapBpV2BgUri": "legacy-map.png" },
+  "ScoreWindowSettings": { "ScoreGlobalWindowSize": { "Width": 900, "Height": 120 } }
+}

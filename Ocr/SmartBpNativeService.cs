@@ -83,11 +83,24 @@ public sealed class SmartBpNativeService
         if(count>0)
         {
           var evidence=new List<OcrTextLine>(result.Lines.Where(l=>l.BoundingBox.Width<r.Width/count));
+          // A long merged text line can still expose correct word-level native bounding boxes.
+          if(result.Lines.Any(l=>l.BoundingBox.Width>=r.Width/count))
+          {
+              var words=await _engine.RecognizeAsync(local,11,true,token).ConfigureAwait(false);
+              evidence.AddRange(words.Lines.Where(l=>l.BoundingBox.Width<r.Width/count));
+          }
           for(int i=0;i<count;i++)
           {
             int x=local.Width*i/count,end=local.Width*(i+1)/count;
-            var column=await _engine.RecognizeAsync(local.Crop(new Rect(x,0,end-x,local.Height)),11,false,token).ConfigureAwait(false);
+            var crop=local.Crop(new Rect(x,0,end-x,local.Height));
+            var column=await _engine.RecognizeAsync(crop,11,false,token).ConfigureAwait(false);
             evidence.AddRange(column.Lines.Select(l=>l with {BoundingBox=l.BoundingBox with {X=l.BoundingBox.X+x},CenterX=l.CenterX+x}));
+            // PSM 7 recovers a merged single character-name line when sparse-text mode fragments glyphs.
+            if(column.Lines.Count>0&&(column.Lines.Count!=1||column.Lines[0].Confidence<.8))
+            {
+                var single=await _engine.RecognizeAsync(crop,7,false,token).ConfigureAwait(false);
+                evidence.AddRange(single.Lines.Select(l=>l with {BoundingBox=l.BoundingBox with {X=l.BoundingBox.X+x},CenterX=l.CenterX+x}));
+            }
           }
           result=new(evidence,string.Join("\n",evidence.Select(x=>x.Text)),result.Provider);
         }

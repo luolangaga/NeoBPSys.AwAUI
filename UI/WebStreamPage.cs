@@ -15,6 +15,8 @@ public sealed partial class MainView
     readonly State<string> webStatus=new("未启动"), webPort=new("19527");
     readonly State<bool> webBusy=new(false);
     readonly List<(string Id,FrontedLayout Layout)> webLayouts=[];
+    readonly List<JsonObject> webBehaviors=[];
+    int webClientCount;
     readonly Dictionary<string,(long Stamp,long Length,JsonObject Asset)> webImageCache=new(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim webSend=new(1);
     long webGeneration,webSequence;
@@ -46,6 +48,7 @@ public sealed partial class MainView
         {
             var stream=new WebStreamClient();
             webStream=stream;
+            webClientCount=0;stream.MessageReceived+=message=>{if(message["type"]?.GetValue<string>()=="sidecar.clientsChanged"){int next=message["payload"]?["count"]?.GetValue<int>()??0;int previous=Interlocked.Exchange(ref webClientCount,next);if(next>previous)Root?.Host?.Dispatcher?.Post(()=>_ = ReplayWebState());}};
             await stream.StartAsync(WebHostPath(),port);
             await PublishWebSnapshot(true);
             frontChanged+=OnWebFrontChanged;
@@ -60,9 +63,10 @@ public sealed partial class MainView
         frontChanged-=OnWebFrontChanged;
         var stream=webStream;webStream=null;
         if(stream is not null){await webSend.WaitAsync();try{await stream.DisposeAsync();}finally{webSend.Release();}}
-        webLayouts.Clear();webImageCache.Clear();webLastValues=null;webMode="";
+        webLayouts.Clear();webBehaviors.Clear();webImageCache.Clear();webLastValues=null;webMode="";
         webStatus.Value="已停止";
     }
+    void InvalidateWebLayout(){webMode="";OnWebFrontChanged();}
     void OnWebFrontChanged()
     {
         if(webStream?.IsRunning!=true||webQueued)return;
@@ -81,11 +85,16 @@ public sealed partial class MainView
             {
                 var package=string.IsNullOrWhiteSpace(packageDir.Value)?null:FrontedPackage.LoadDirectory(packageDir.Value);
                 var resolver=package is null?new FrontedResourceResolver(ResourceRoot):package.CreateResourceResolver(ResourceRoot);
-                var specs=new List<WebSnapshotBuilder.Window>();webLayouts.Clear();
-                var keys=package is null?WindowTypes.Select(w=>w.Key):package.Windows.Select(w=>w.Window);
+                var specs=new List<WebSnapshotBuilder.Window>();webLayouts.Clear();webBehaviors.Clear();
+                var keys=WindowTypes.Select(w=>w.Key).Concat(package?.Windows.Select(w=>w.Window)??Array.Empty<string>()).Distinct(StringComparer.Ordinal);
                 foreach(var key in keys)
                 {
-                    var layout=package is null?FrontedLayout.Load(LayoutFile(key),isBo3.Value):package.OpenLayout(key,isBo3.Value);
+                                        if(package is not null&&!package.Windows.Any(w=>w.Window.Equals(key,StringComparison.Ordinal)))
+                    {
+                        specs.Add(new(key,WindowTypes.FirstOrDefault(w=>w.Key==key).Title??key,null));
+                        continue;
+                    }
+                    var layout=LoadEditedLayout(key,package);
                     webLayouts.Add((key,layout));
                     var raw=JsonNode.Parse(layout.Raw.GetRawText())!.AsObject();
                     // Explicit BO3 projection makes the browser match the native effective layout.
@@ -96,17 +105,18 @@ public sealed partial class MainView
                         raw["CanvasSettings"]!["EnableBoModeStates"]=false;
                     }
                     JsonObject? behavior=null;
-                    var behaviorFile=Path.Combine(ResourceRoot,"FrontedBehaviors",key+".behaviors.json");
+                    var behaviorFile=EditedBehaviorPath(key,package);
                     if(key.IndexOfAny(Path.GetInvalidFileNameChars())<0&&File.Exists(behaviorFile))behavior=JsonNode.Parse(File.ReadAllText(behaviorFile)) as JsonObject;
+                    if(behavior is not null)webBehaviors.Add(behavior);
                     specs.Add(new(key,layout.DisplayName(locale.Value.Replace('-','_')),raw,behavior));
                 }
                 var roots=package is null?new[]{AssetRoot}:new[]{AssetRoot,package.Root};
                 var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
                 webSequence=0;webLastValues=null;
-                await stream.SendAsync("bootstrap.replace",boot);
+                await SendWebBootstrapAsync(stream,boot);
                 webMode=mode;
             }
-            var values=new JsonObject();
+            var values=new JsonObject{["IsBo3Mode"]=ResolvedWebValue("boolean",JsonValue.Create(isBo3.Value))};
             foreach(var (key,layout) in webLayouts)
             foreach(var control in layout.Controls)
             {
@@ -136,6 +146,85 @@ public sealed partial class MainView
                 webLastValues=values;
             }
         }
+        finally{webSend.Release();}
+    }
+    async Task ReplayWebState()
+    {
+        if(webStream?.IsRunning!=true)return;
+        foreach(var pair in game.MapV2Dictionary)
+        {
+            var map=pair.Value;
+            await WebBehaviorEventAsync("MapV2.PickingBorderStateChanged",new JsonObject{["MapKey"]=pair.Key,["IsMapV2Breathing"]=map.IsBreathing,["IsMapBanned"]=map.IsBanned,["IsPickingBorderVisible"]=map.IsBreathing&&!map.IsBanned},source:"WebRendererStateReplay");
+        }
+        var current=guidance.GetRuntimeSnapshot();
+        if(current.IsStarted&&current.CurrentAction is {} action)
+            await WebBehaviorEventAsync("Guidance.StepChanged",new JsonObject{["StepIndex"]=current.CurrentStepIndex,["Action"]=action.ToString(),["Indexes"]=new JsonArray(current.CurrentIndexes.Select(i=>(JsonNode?)i).ToArray()),["Index"]=current.CurrentIndexes.Count>0?JsonValue.Create(current.CurrentIndexes[0]):null,["Time"]=JsonValue.Create(current.CurrentTime)},source:"WebRendererStateReplay");
+    }
+    static JsonNode? BehaviorValue(object? value,int depth=0)
+    {
+        if(depth>8)return null;
+        return value switch
+        {
+            null=>null,JsonNode n=>n.DeepClone(),string text=>JsonValue.Create(text),bool b=>JsonValue.Create(b),
+            int i=>JsonValue.Create(i),long i=>JsonValue.Create(i),float f when float.IsFinite(f)=>JsonValue.Create(f),
+            double d when double.IsFinite(d)=>JsonValue.Create(d),Enum e=>JsonValue.Create(e.ToString()),
+            IReadOnlyDictionary<string,object?> map=>new JsonObject(map.Take(128).Select(x=>new KeyValuePair<string,JsonNode?>(x.Key,BehaviorValue(x.Value,depth+1)))),
+            System.Collections.IEnumerable values=>new JsonArray(values.Cast<object?>().Take(128).Select(x=>BehaviorValue(x,depth+1)).ToArray()),
+            _=>null
+        };
+    }
+    async Task WebDispatchNativeBehaviorAsync(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)
+    {
+        if(webStream?.IsRunning!=true)return;
+        var data=(JsonObject)BehaviorValue(payload)!;
+        var stream=webStream;var requests=new JsonArray();
+        foreach(var document in webBehaviors)
+            if(document["ControlBehaviorSets"] is JsonArray sets)foreach(var set in sets)
+                if(set is JsonObject obj&&obj["Behaviors"] is JsonArray behaviors&&behaviors.Any(b=>b?["Kind"]?.GetValue<string>()=="Transition"&&b?["TransitionTrigger"]?["EventType"]?.GetValue<string>()==eventType))
+                    requests.Add((JsonNode)new JsonObject{["TargetBehaviorGuid"]=obj["BehaviorGuid"]?.DeepClone(),["TransitionType"]=eventType,["Payload"]=data.DeepClone()});
+        await WebBehaviorEventAsync(eventType,data,source:source);
+        if(requests.Count==0||Volatile.Read(ref webClientCount)==0||stream!=webStream)return;
+        string id=Guid.NewGuid().ToString("N");
+        var exit=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Received(JsonObject response){if(response["type"]?.GetValue<string>()=="transition.exitCompleted"&&response["payload"]?["correlationId"]?.GetValue<string>()==id)exit.TrySetResult(true);}
+        stream.MessageReceived+=Received;
+        try{
+            await webSend.WaitAsync();
+            try{
+                await stream.SendAsync("transition.prepare",new JsonObject{["correlationId"]=id,["generation"]=webGeneration,["requests"]=requests});
+                try{await exit.Task.WaitAsync(TimeSpan.FromMilliseconds(850));}catch(TimeoutException){}
+            }finally{webSend.Release();}
+            await PublishWebSnapshot(false);
+            await stream.SendAsync("transition.committed",new JsonObject{["correlationId"]=id,["requiredGeneration"]=webGeneration,["requiredSequence"]=webSequence});
+        }catch(Exception ex){webStatus.Value="转场同步失败："+ex.Message;try{await stream.SendAsync("transition.cancel",new JsonObject{["correlationId"]=id});}catch{}}
+        finally{stream.MessageReceived-=Received;}
+    }
+    static async Task SendWebBootstrapAsync(WebStreamClient stream,JsonObject boot)
+    {
+        var ack=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Handle(JsonObject message)
+        {
+            if(message["type"]?.GetValue<string>()=="bootstrap.applied")ack.TrySetResult(true);
+            else if(message["type"]?.GetValue<string>()=="error"&&message["payload"]?["type"]?.GetValue<string>()=="bootstrap.replace")
+                ack.TrySetException(new InvalidDataException(message["payload"]?["message"]?.GetValue<string>()??"Bootstrap rejected"));
+        }
+        stream.MessageReceived+=Handle;
+        try{await stream.SendAsync("bootstrap.replace",boot);await ack.Task.WaitAsync(TimeSpan.FromSeconds(10));}
+        finally{stream.MessageReceived-=Handle;}
+    }
+    async Task WebBehaviorEventAsync(string eventType,JsonObject payload,string? windowType=null,string? source="AwAUI")
+    {
+        var stream=webStream;
+        if(stream?.IsRunning!=true)return;
+        await webSend.WaitAsync();
+        try{
+            if(webStream!=stream)return;
+            await stream.SendAsync("behavior.event",new JsonObject{
+                ["SchemaVersion"]=1,["EventType"]=eventType,["WindowType"]=windowType,["CanvasName"]="BaseCanvas",
+                ["Timestamp"]=DateTimeOffset.UtcNow.ToString("O"),["Source"]=source,["IsPreview"]=false,
+                ["Payload"]=payload.DeepClone(),["Diagnostics"]=new JsonArray()
+            });
+        }catch(Exception ex){webStatus.Value="行为同步失败："+ex.Message;}
         finally{webSend.Release();}
     }
     static string? ResolveWebResource(string reference,FrontedResourceResolver resolver)
@@ -194,3 +283,4 @@ public sealed partial class MainView
         }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
     }
 }
+

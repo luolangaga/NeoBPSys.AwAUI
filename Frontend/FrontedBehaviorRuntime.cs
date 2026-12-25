@@ -1,0 +1,289 @@
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+
+namespace NeoBPSys.AwAUI.Frontend;
+
+/// <summary>Native AOT interpreter for the original FrontedBehaviors V1 JSON graph.</summary>
+public sealed class FrontedBehaviorRuntime : IDisposable
+{
+    public sealed record Event(string Name,IReadOnlyDictionary<string,object?> Payload,string? Source);
+    sealed record Entry(string Guid,string Display,JsonElement Behavior);
+    sealed record Context(Entry Entry,Event Event);
+    sealed record Run(CancellationTokenSource Cancel,bool Loop);
+
+    readonly Entry[] entries;
+    readonly Dictionary<string,JsonElement[]> parts=new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string,ConcurrentDictionary<string,string>> visuals=new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string,Run> runs=new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string,Run> exits=new(StringComparer.OrdinalIgnoreCase);
+    readonly object gate=new();
+    readonly HashSet<string> targets=new(StringComparer.OrdinalIgnoreCase);
+    static readonly IReadOnlyDictionary<string,string> EmptyVisual=new Dictionary<string,string>();
+    bool disposed;
+    public event Action? Changed;
+    public Action<string>? Diagnostic {get;set;}
+    static event Action<string,IReadOnlyDictionary<string,object?>,string?>? Published;
+    public static void Publish(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)=>Published?.Invoke(eventType,payload,source);
+    public static FrontedBehaviorRuntime Load(string path)=>new(JsonDocument.Parse(File.ReadAllText(path)));
+    public static FrontedBehaviorRuntime Empty()=>new(JsonDocument.Parse("{\"ControlBehaviorSets\":[]}"));
+    FrontedBehaviorRuntime(JsonDocument doc)
+    {
+        using var ownedDocument=doc;
+        if(!doc.RootElement.TryGetProperty("ControlBehaviorSets",out var sets)||sets.ValueKind!=JsonValueKind.Array)
+            throw new InvalidDataException("Behavior document must contain ControlBehaviorSets");
+        var list=new List<Entry>();
+        foreach(var set in sets.EnumerateArray())
+        {
+            var guid=Str(set,"BehaviorGuid");
+            if(string.IsNullOrWhiteSpace(guid))continue;
+            parts[guid]=Arr(set,"AnimationParts").Select(p=>p.Clone()).ToArray();
+            foreach(var behavior in Arr(set,"Behaviors"))
+                if(!behavior.TryGetProperty("Enabled",out var flag)||flag.ValueKind!=JsonValueKind.False)
+                    list.Add(new(guid,Str(set,"DisplayName"),behavior.Clone()));
+        }
+        entries=list.ToArray();
+        foreach(var entry in entries)
+        {
+            targets.Add(entry.Guid);
+            foreach(var graph in entry.Behavior.EnumerateObject().Where(p=>p.Name.EndsWith("Graph",StringComparison.Ordinal)))
+                foreach(var node in Arr(graph.Value,"Nodes"))
+                {
+                    var target=Str(Prop(node,"Properties"),"Target");
+                    if(target.StartsWith("guid:",StringComparison.OrdinalIgnoreCase))targets.Add(target[5..]);
+                    else if(target.StartsWith("part:",StringComparison.OrdinalIgnoreCase))
+                    {var values=target.Split(':',3);if(values.Length==3)targets.Add(values[1]);}
+                }
+        }
+        Published+=Dispatch;
+    }
+    static JsonElement Prop(JsonElement e,string name)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(name,out var v)?v:default;
+    static string Str(JsonElement e,string name,string fallback="")=>Prop(e,name) is var n&&n.ValueKind!=JsonValueKind.Undefined&&n.ValueKind!=JsonValueKind.Null?n.ToString():fallback;
+    static IEnumerable<JsonElement> Arr(JsonElement e,string prop)=>Prop(e,prop) is var a&&a.ValueKind==JsonValueKind.Array?a.EnumerateArray():Enumerable.Empty<JsonElement>();
+    static int Int(JsonElement e,string name,int fallback)=>int.TryParse(Str(e,name),NumberStyles.Integer,CultureInfo.InvariantCulture,out var v)?v:fallback;
+    static string Key(string guid,string? part,string layer)=>guid+"|"+(part??"")+"|"+(layer.Equals("Content",StringComparison.OrdinalIgnoreCase)?"Content":"Control");
+    public IReadOnlyList<JsonElement> Parts(string guid)=>parts.TryGetValue(guid,out var p)?p:Array.Empty<JsonElement>();
+    public bool HasTarget(string guid)=>targets.Contains(guid);
+    public bool IsExiting(string guid)=>exits.ContainsKey(guid);
+    public IReadOnlyDictionary<string,string> Visual(string guid,string? part=null,string layer="Control")=>
+        visuals.TryGetValue(Key(guid,part,layer),out var v)?new Dictionary<string,string>(v):EmptyVisual;
+    static object? Resolve(string expression,Context c)
+    {
+        if(expression.StartsWith("Event.",StringComparison.Ordinal))
+        {
+            var key=expression[6..];return c.Event.Payload.TryGetValue(key,out var v)?v:c.Event.Payload.TryGetValue(expression,out v)?v:null;
+        }
+        return expression;
+    }
+    static string Text(object? v)=>v switch {null=>"",bool b=>b?"true":"false",JsonElement j when j.ValueKind==JsonValueKind.True=>"true",JsonElement j when j.ValueKind==JsonValueKind.False=>"false",IFormattable f=>f.ToString(null,CultureInfo.InvariantCulture),_=>v.ToString()??""};
+    static bool Compare(object? left,string operation,object? right)
+    {
+        bool Equal(object? a,object? b)=>string.Equals(Text(a),Text(b),StringComparison.OrdinalIgnoreCase);
+        bool Contains(object? a,object? b)=>a switch{
+            JsonElement j when j.ValueKind==JsonValueKind.Array=>j.EnumerateArray().Any(v=>Equal(v,b)),
+            IEnumerable items when a is not string=>items.Cast<object?>().Any(v=>Equal(v,b)),
+            string text=>text.Split(',',StringSplitOptions.TrimEntries).Any(v=>Equal(v,b)),_=>false};
+        return operation switch{"Equals"=>Equal(left,right),"NotEquals"=>!Equal(left,right),"Contains"=>Contains(left,right),"NotContains"=>!Contains(left,right),_=>false};
+    }
+    static bool Matches(JsonElement trigger,Context c)
+    {
+        if(trigger.ValueKind!=JsonValueKind.Object||!string.Equals(Str(trigger,"EventType"),c.Event.Name,StringComparison.Ordinal))return false;
+        string source=Str(trigger,"Source");
+        if(source.Length>0&&!string.Equals(source,c.Event.Source,StringComparison.Ordinal))return false;
+        return Arr(trigger,"Filters").All(f=>Compare(Resolve(Str(f,"Left"),c),Str(f,"Operator","Equals"),
+            Str(f,"RightValueKind")=="Expression"?Resolve(Str(f,"Right"),c):Str(f,"Right")));
+    }
+    public void Dispatch(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)
+    {
+        if(disposed)return;
+        var e=new Event(eventType,new Dictionary<string,object?>(payload,StringComparer.OrdinalIgnoreCase),source);
+        foreach(var entry in entries)
+        {
+            var c=new Context(entry,e);
+            var b=entry.Behavior;string kind=Str(b,"Kind");
+            if(kind=="Loop")
+            {
+                bool stop=Arr(b,"StopTriggers").Any(t=>Matches(t,c));
+                bool start=Matches(Prop(b,"StartTrigger"),c);
+                // A step update may end one loop and start another: stop takes precedence for the same behavior.
+                if(stop)StopLoop(c);
+                if(start&&!stop)Start(c,true);
+            }
+            else if(kind=="Transition"&&Matches(Prop(b,"TransitionTrigger"),c))Start(c,false,true);
+            else if(kind=="OneShot"&&Matches(Prop(b,"Trigger"),c))Start(c,false);
+        }
+    }
+    string RunKey(Context c)=>c.Entry.Guid+"|"+Str(c.Entry.Behavior,"BehaviorId",c.Entry.Display);
+    void Start(Context c,bool loop,bool transition=false)
+    {
+        var id=RunKey(c);
+        Run run;
+        lock(gate)
+        {
+            if(disposed)return;
+            if(runs.TryGetValue(id,out var old))
+            {
+                string policy=loop?Str(Prop(c.Entry.Behavior,"LoopPolicy"),"ReentryPolicy","IgnoreIfRunning"):Str(c.Entry.Behavior,"ReentryPolicy","InterruptPrevious");
+                if(policy=="IgnoreIfRunning"&&old.Loop)return;
+                try{old.Cancel.Cancel();}catch(ObjectDisposedException){}
+            }
+            run=new(new CancellationTokenSource(),loop);runs[id]=run;
+            if(transition)exits[c.Entry.Guid]=run;
+        }
+        if(transition)Signal();
+        _=RunAsync(c,id,run,transition);
+    }
+    async Task RunAsync(Context c,string id,Run run,bool transition)
+    {
+        var b=c.Entry.Behavior;var token=run.Cancel.Token;
+        try
+        {
+            if(run.Loop)
+            {
+                await Execute(Prop(b,"StartGraph"),c,token).ConfigureAwait(false);
+                var policy=Prop(b,"LoopPolicy");
+                int repeat=Int(policy,"RepeatCount",-1),interval=Math.Clamp(Int(policy,"IntervalMs",0),0,60000);
+                for(int i=0;repeat<0||i<repeat;i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await Execute(Prop(b,"LoopGraph"),c,token).ConfigureAwait(false);
+                    // Prevent empty/in-place looping from monopolizing a thread.
+                    await Task.Delay(Math.Max(16,interval),token).ConfigureAwait(false);
+                }
+            }
+            else if(transition)
+            {
+                await Execute(Prop(b,"ExitGraph"),c,token).ConfigureAwait(false);
+                if(exits.TryGetValue(c.Entry.Guid,out var active)&&ReferenceEquals(active,run))
+                    exits.TryRemove(new KeyValuePair<string,Run>(c.Entry.Guid,run));
+                Signal();
+                await Execute(Prop(b,"EnterGraph"),c,token).ConfigureAwait(false);
+            }
+            else await Execute(Prop(b,"Graph"),c,token).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException){}
+        catch(Exception e){Diagnostic?.Invoke(c.Entry.Display+": "+e.Message);}
+        finally
+        {
+            if(exits.TryRemove(new KeyValuePair<string,Run>(c.Entry.Guid,run)))Signal();
+            runs.TryRemove(new KeyValuePair<string,Run>(id,run));run.Cancel.Dispose();
+        }
+    }
+    void StopLoop(Context c)
+    {
+        var id=RunKey(c);Run? run;
+        lock(gate)
+        {
+            if(disposed||!runs.TryRemove(id,out run))return;
+            run.Cancel.Cancel();
+        }
+        if(Str(Prop(c.Entry.Behavior,"LoopPolicy"),"StopMode","RunStopGraph")=="RunStopGraph")
+        {
+            var stop=new Run(new CancellationTokenSource(),false);
+            lock(gate){if(disposed){stop.Cancel.Dispose();return;}runs[id]=stop;}
+            _=StopAsync(c,id,stop);
+        }
+    }
+    async Task StopAsync(Context c,string id,Run run)
+    {
+        try{await Execute(Prop(c.Entry.Behavior,"StopGraph"),c,run.Cancel.Token).ConfigureAwait(false);}
+        catch(OperationCanceledException){}
+        catch(Exception e){Diagnostic?.Invoke(c.Entry.Display+": "+e.Message);}
+        finally{runs.TryRemove(new KeyValuePair<string,Run>(id,run));run.Cancel.Dispose();}
+    }
+    async Task Execute(JsonElement graph,Context ctx,CancellationToken token)
+    {
+        var nodes=Arr(graph,"Nodes").Where(n=>Str(n,"NodeId").Length>0).ToDictionary(n=>Str(n,"NodeId"),StringComparer.Ordinal);
+        var edges=Arr(graph,"Connections").ToArray();var visited= new ConcurrentDictionary<string,byte>(StringComparer.Ordinal);
+        var start=nodes.Values.FirstOrDefault(n=>Str(n,"NodeType")=="flow.start");
+        if(start.ValueKind!=JsonValueKind.Object)return;
+        int steps=0;
+        async Task Walk(JsonElement node)
+        {
+            token.ThrowIfCancellationRequested();if(Interlocked.Increment(ref steps)>1000)throw new InvalidDataException("Behavior graph traversal limit");
+            string id=Str(node,"NodeId");if(!visited.TryAdd(id,0))return;
+            var p=Prop(node,"Properties");string type=Str(node,"NodeType");
+            JsonElement Next(string port)
+            {
+                var edge=edges.FirstOrDefault(e=>Str(e,"SourceNodeId")==id&&Str(e,"SourcePort")==port);
+                return nodes.TryGetValue(Str(edge,"TargetNodeId"),out var dest)?dest:default;
+            }
+            Task Out(string port)=>Next(port) is var dest&&dest.ValueKind==JsonValueKind.Object?Walk(dest):Task.CompletedTask;
+            switch(type)
+            {
+                case "flow.start":await Out("Out").ConfigureAwait(false);break;
+                case "flow.end":break;
+                case "flow.if":
+                    await Out(Compare(Resolve(Str(p,"Left"),ctx),Str(p,"Operator","Equals"),Resolve(Str(p,"Right"),ctx))?"True":"False").ConfigureAwait(false);break;
+                case "flow.parallel":
+                    await Task.WhenAll(Enumerable.Range(1,Math.Clamp(Int(p,"BranchCount",3),1,20)).Select(i=>Out("Branch"+i))).ConfigureAwait(false);
+                    await Out("Out").ConfigureAwait(false);break;
+                case "flow.delay":await Task.Delay(Math.Clamp(Int(p,"DurationMs",0),0,60000),token).ConfigureAwait(false);await Out("Out").ConfigureAwait(false);break;
+                case "action.setProperty": case "action.resetProperty": case "action.animateProperty":
+                    await Action(type,p,ctx,token).ConfigureAwait(false);await Out("Out").ConfigureAwait(false);break;
+                default:Diagnostic?.Invoke("Unsupported graph node: "+type);break;
+            }
+        }
+        await Walk(start).ConfigureAwait(false);
+    }
+    async Task Action(string kind,JsonElement p,Context c,CancellationToken token)
+    {
+        string target=Str(p,"Target","Self"),guid=c.Entry.Guid;string? part=null;
+        if(target.StartsWith("guid:",StringComparison.OrdinalIgnoreCase))guid=target[5..];
+        else if(target.StartsWith("part:",StringComparison.OrdinalIgnoreCase))
+        {var split=target.Split(':',3);if(split.Length!=3)return;guid=split[1];part=split[2];}
+        else if(!target.Equals("Self",StringComparison.OrdinalIgnoreCase)){Diagnostic?.Invoke("Unknown behavior target: "+target);return;}
+        string key=Key(guid,part,Str(p,"TargetLayer","Control")),property=Str(p,"PropertyName");
+        if(property.Length==0)return;
+        if(kind=="action.resetProperty")
+        {
+            if(property=="All")visuals.TryRemove(key,out _);
+            else if(visuals.TryGetValue(key,out var v))v.TryRemove(property,out _);
+            Signal();return;
+        }
+        void Set(string value){token.ThrowIfCancellationRequested();if(disposed)return;visuals.GetOrAdd(key,_=>new(StringComparer.OrdinalIgnoreCase))[property]=value;Signal();}
+        if(kind=="action.setProperty"){Set(Str(p,"Value"));return;}
+        string from=Str(p,"From","0"),to=Str(p,"To");
+        int duration=Math.Clamp(Int(p,"DurationMs",0),0,60000);
+        if(!TryNumber(from,out var a,out var unit)||!TryNumber(to,out var b,out var unit2)||unit!=unit2)
+        {Set(to);return;}
+        Set(from);if(duration==0){Set(to);return;}
+        async Task Animate()
+        {
+            var timer=Stopwatch.StartNew();
+            while(timer.ElapsedMilliseconds<duration)
+            {
+                await Task.Delay(16,token).ConfigureAwait(false);
+                double x=Math.Clamp(timer.Elapsed.TotalMilliseconds/duration,0,1);
+                string easing=Str(p,"Easing","Linear");
+                double f=easing switch{"EaseIn"=>x*x,"EaseOut"=>1-(1-x)*(1-x),"EaseInOut"=>x<.5?2*x*x:1-Math.Pow(-2*x+2,2)/2,_=>x};
+                Set((a+(b-a)*f).ToString("0.####",CultureInfo.InvariantCulture)+unit);
+            }
+            Set(to);
+        }
+        // Bundled graph uses true; wait for each original duration to preserve sync and branch joins.
+        await Animate().ConfigureAwait(false);
+    }
+    static bool TryNumber(string s,out double n,out string unit)
+    {
+        unit=s.EndsWith('%')?"%":s.EndsWith("px",StringComparison.OrdinalIgnoreCase)?"px":"";
+        return double.TryParse(unit.Length==0?s:s[..^unit.Length],NumberStyles.Float,CultureInfo.InvariantCulture,out n)&&double.IsFinite(n);
+    }
+    void Signal(){if(!disposed)Changed?.Invoke();}
+    public void Dispose()
+    {
+        lock(gate)
+        {
+            if(disposed)return;disposed=true;Published-=Dispatch;
+            foreach(var run in runs.Values)try{run.Cancel.Cancel();}catch(ObjectDisposedException){}
+            runs.Clear();exits.Clear();visuals.Clear();
+        }
+        // Keep JsonDocument alive until cancelled tasks finish; no unmanaged resource needs prompt release.
+        // All graph JsonElements are held by the runtime and collected on release.
+    }
+}
+
+
+

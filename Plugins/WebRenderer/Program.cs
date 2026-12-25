@@ -28,6 +28,7 @@ async Task Reply(string type,JsonNode? payload){
     await writes.WaitAsync(cancel.Token);
     try{await output.WriteLineAsync(new JsonObject{["protocolVersion"]=8,["sequence"]=++outbound,["type"]=type,["payload"]=payload?.DeepClone()}.ToJsonString().AsMemory(),cancel.Token);}finally{writes.Release();}
 }
+state.ClientCountChanged+=count=>_ = Reply("sidecar.clientsChanged",new JsonObject{["count"]=count});
 state.TransitionAcknowledged+=(type,id)=>_ = Reply(type,new JsonObject{["correlationId"]=id});
 await Reply("sidecar.ready",new JsonObject{["port"]=host.Address.Port,["listenAddress"]="127.0.0.1"});
 try{

@@ -5,7 +5,12 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/**;WgcHost/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup><EmbeddedResource Include="Assets/*.json" /></ItemGroup>
+  <ItemGroup><Content Include="Runtime/**/*" Exclude="Runtime/wgc/*" Link="OcrRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))"><Content Include="Runtime/wgc/NeoBPSys.WgcHost.exe" Link="OcrRuntime/wgc/NeoBPSys.WgcHost.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <Target Name="BuildWgcHost" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Inputs="$(MSBuildProjectDirectory)/WgcHost/Program.cs;$(MSBuildProjectDirectory)/WgcHost/NeoBPSys.WgcHost.csproj" Outputs="$(MSBuildProjectDirectory)/Runtime/wgc/NeoBPSys.WgcHost.exe">
+    <MSBuild Projects="WgcHost/NeoBPSys.WgcHost.csproj" Targets="Restore;Publish" Properties="Configuration=Release;RuntimeIdentifier=win-x64;PublishAot=true;PublishDir=$(MSBuildProjectDirectory)/Runtime/wgc/" BuildInParallel="false" />
+  </Target>
 </Project>

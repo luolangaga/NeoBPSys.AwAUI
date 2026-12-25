@@ -25,6 +25,7 @@ internal static class AppLocale
     }
     static Dictionary<string,string> Read(string path)=>XDocument.Load(path).Root?.Elements("data").Where(e=>e.Attribute("name") is not null&&e.Element("value") is not null).ToDictionary(e=>e.Attribute("name")!.Value,e=>e.Element("value")!.Value,StringComparer.Ordinal)??new();
     public static string Key(string name,string fallback)=>values.TryGetValue(name,out var value)?value:fallback;
-    public static string Text(string value)=>byText.TryGetValue(value,out var result)?result:value;
+    public static string Text(string? value)=>value is null?"":byText.TryGetValue(value,out var result)?result:value;
 }
+
 

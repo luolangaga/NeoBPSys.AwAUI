@@ -1,4 +1,5 @@
 ﻿using F23.StringSimilarity;
+using hyjiacan.py4n;
 using neo_bpsys_wpf.Core.Abstractions.Services;
 using neo_bpsys_wpf.Core.Enums;
 using neo_bpsys_wpf.Core.Events;
@@ -61,6 +62,9 @@ public partial class PortableCharacterSelectionService(PortableSharedDataService
         if (aliases.Length > 1)
             return Ambiguous(rawText, camp, 1, "alias-exact", aliases.Select(item => item.Name));
 
+        if(GetCandidates(oppositeCamp).Any(candidate=>CandidateAliases(candidate.Character).Contains(normalizedText)))
+            return Unresolved(rawText,camp,1,"opposite-camp-alias-veto","opposite camp localized alias");
+
         var contains = candidates
             .Where(candidate =>
                 normalizedText.Length >= 2 &&
@@ -82,7 +86,8 @@ public partial class PortableCharacterSelectionService(PortableSharedDataService
         var scored = candidates
             .Select(candidate => new ScoredCandidate(
                 candidate,
-                _characterSimilarity.Similarity(candidate.Normalized, normalizedText)))
+                Math.Max(_characterSimilarity.Similarity(candidate.Normalized, normalizedText),
+                    normalizedText.Length >= 4 ? CandidateAliases(candidate.Character).Where(alias=>alias.Length>=4).Select(alias=>_characterSimilarity.Similarity(alias,normalizedText)).DefaultIfEmpty(0).Max() : 0)))
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.Candidate.Name, StringComparer.Ordinal)
             .ToArray();
@@ -374,7 +379,7 @@ public partial class PortableCharacterSelectionService(PortableSharedDataService
                 character.Name,
                 NormalizeCharacterName(character.Name)))
             .Where(candidate => candidate.Normalized.Length > 0)
-            .DistinctBy(candidate => candidate.Name, StringComparer.Ordinal);
+            .DistinctBy(candidate => (candidate.Name, candidate.Character.ImageFileName));
     }
 
     // Original localized catalogs share stable image file names; convert aliases to active locale's actual model.
@@ -391,7 +396,7 @@ public partial class PortableCharacterSelectionService(PortableSharedDataService
                 var key=(value.Camp,value.ImageFileName);
                 if (!result.TryGetValue(key,out var set)) result[key]=set=new(StringComparer.Ordinal);
                 var character=new Character(name,value.Camp,value.ImageFileName,value.Abbrev,value.FullSpell);
-                foreach(var alias in new[]{name,character.FullSpell,character.Abbrev})
+                foreach(var alias in new[]{name,character.FullSpell,character.Abbrev}.Concat(EnumeratePinyinAlternatives(name)))
                 {
                     var normalized=NormalizeCharacterName(alias);
                     if(normalized.Length>0) set.Add(normalized);
@@ -400,6 +405,22 @@ public partial class PortableCharacterSelectionService(PortableSharedDataService
         }
         return result;
     }
+    // Polyphonic characters (e.g. Chinese diao/tiao) can have several valid full spellings.
+    // Keep combinations bounded and never auto-apply ambiguity across canonical characters.
+    private static IEnumerable<string> EnumeratePinyinAlternatives(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !name.All(IsCjk)) yield break;
+        const PinyinFormat format=PinyinFormat.WITHOUT_TONE|PinyinFormat.LOWERCASE|PinyinFormat.WITH_U_AND_COLON|PinyinFormat.WITH_V;
+        List<string> combinations=[""];
+        foreach(var symbol in name)
+        {
+            var variants=Pinyin4Net.GetPinyin(symbol,format);
+            if(variants is null || variants.Length==0) yield break;
+            combinations=combinations.SelectMany(prefix=>variants.Select(v=>prefix+v)).Distinct(StringComparer.Ordinal).Take(64).ToList();
+        }
+        foreach(var variant in combinations) yield return variant;
+    }
+
     private HashSet<string> CandidateAliases(Character character)
     {
         var set = _localizedAliases.TryGetValue((character.Camp,character.ImageFileName),out var values)

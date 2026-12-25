@@ -23,6 +23,7 @@ public sealed partial class ExplicitWindowFrameSource(WindowCaptureTarget target
     [LibraryImport("user32.dll")] private static partial int IsWindow(nint hwnd);
     [LibraryImport("user32.dll")] private static partial int IsWindowVisible(nint hwnd);
     [LibraryImport("user32.dll")] private static partial int IsIconic(nint hwnd);
+    [LibraryImport("user32.dll")] private static partial int IsHungAppWindow(nint hwnd);
     [LibraryImport("user32.dll")] private static partial uint GetWindowThreadProcessId(nint hwnd,out uint pid);
     [LibraryImport("user32.dll")] private static partial int GetClientRect(nint hwnd,out NativeRect rect);
     [LibraryImport("user32.dll")] private static partial int PrintWindow(nint hwnd,nint hdc,uint flags);
@@ -60,6 +61,7 @@ public sealed partial class ExplicitWindowFrameSource(WindowCaptureTarget target
         if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("窗口画面仅支持 Windows。");
         if(target.Handle==0||IsWindow(target.Handle)==0||IsWindowVisible(target.Handle)==0||IsIconic(target.Handle)!=0)
             throw new InvalidOperationException("选定窗口已关闭、隐藏或最小化，请恢复窗口后重新选择。");
+        if(IsHungAppWindow(target.Handle)!=0)throw new InvalidOperationException("The selected game window is not responding; capture stopped.");
         if(GetWindowThreadProcessId(target.Handle,out var pid)!=target.ThreadId||pid!=target.ProcessId||!string.Equals(GetTitle(target.Handle),target.Title,StringComparison.Ordinal))
             throw new InvalidOperationException("选定窗口身份已改变，请重新选择，不会采集其他窗口。");
     }

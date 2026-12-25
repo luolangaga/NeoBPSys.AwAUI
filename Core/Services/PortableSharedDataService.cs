@@ -24,7 +24,7 @@ namespace neo_bpsys_wpf.Core.Services;
 /// </summary>
 public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposable
 {
-    public Settings Settings { get; }
+    public Settings Settings { get; private set; }
     public string ResourceRoot => _resourceRoot;
     private readonly Action<string>? _notice;
     private readonly string _resourceRoot;
@@ -73,7 +73,21 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
 
 
         SubscribeCurrentGameRelatedEvents(CurrentGame);
+        Settings.PropertyChanged += OnSettingsPropertyChanged;
 
+    }
+
+    public void AttachSettings(Settings settings)
+    {
+        if (ReferenceEquals(Settings,settings)) return;
+        Settings.PropertyChanged-=OnSettingsPropertyChanged;
+        Settings=settings;
+        Settings.PropertyChanged+=OnSettingsPropertyChanged;
+        ReadCharaListFromFile(Settings.CultureInfo);
+    }
+    private void OnSettingsPropertyChanged(object? sender,PropertyChangedEventArgs args)
+    {
+        if(args.PropertyName==nameof(Settings.CultureInfo)) ReadCharaListFromFile(Settings.CultureInfo);
     }
 
     public void ReadCharaListFromFile(CultureInfo cultureInfo)
@@ -851,6 +865,7 @@ public sealed class PortableSharedDataService : INotifyPropertyChanged, IDisposa
     {
         Interlocked.Increment(ref _timerGeneration);
         _timer.Dispose();
+        Settings.PropertyChanged -= OnSettingsPropertyChanged;
         UnsubscribeCurrentGameRelatedEvents(CurrentGame);
     }
 }

@@ -1,0 +1,4 @@
+# Native OCR runtime (Windows x64)
+Native DLLs are the unchanged x64 assets from the official NuGet Tesseract 5.2.0 package used by upstream, by Charles Weld, Apache-2.0. The managed reflection-based wrapper is deliberately excluded. Package: https://api.nuget.org/v3-flatcontainer/tesseract/5.2.0/tesseract.5.2.0.nupkg, SHA256 202d82fc7c7d8384df7da57206d5e1f456ccdabd648c46e67cdfaa3a911d4795. Tesseract/Leptonica runtime requires Microsoft Visual C++ 2015–2022 Redistributable installed on Windows. Do not silently install the redistributable.
+The English fast model is from the installed Debian Tesseract English model package (upstream tesseract-ocr/tessdata_fast), and Chinese simplified fast model is from official tesseract-ocr/tessdata_fast. Model files Apache-2.0; see MODEL-NOTICE.txt and LICENSE-APACHE-2.0.txt.
+Third-party notices from native distribution must be retained and checked before public release. No modified native binaries or model files. 

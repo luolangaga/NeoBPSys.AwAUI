@@ -87,6 +87,9 @@ internal static class WebSelfTest
         using var bridgeHttp=new HttpClient{BaseAddress=bridge.BrowserAddress};
         Assert((await bridgeHttp.GetStringAsync("api/windows")).Contains("PickWindow"),"real child process HTTP");
         await bridge.SendAsync("runtime.snapshot",runtime);
+        var countSignal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transitionSignal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.MessageReceived+=message=>{if(message["type"]?.GetValue<string>()=="sidecar.clientsChanged"&&message["payload"]?["count"]?.GetValue<int>()==1)countSignal.TrySetResult(true);if(message["type"]?.GetValue<string>()=="transition.exitCompleted"&&message["payload"]?["correlationId"]?.GetValue<string>()=="fixture-transition")transitionSignal.TrySetResult(true);};
         using var bridgeSocket=new ClientWebSocket();
         using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10));
         await bridgeSocket.ConnectAsync(new UriBuilder(bridge.BrowserAddress!){Scheme="ws",Path="/ws"}.Uri,deadline.Token);
@@ -98,6 +101,16 @@ internal static class WebSelfTest
             if(parsed["type"]?.GetValue<string>()=="snapshot")live=parsed["payload"]?["Values"]?["Score"]?["Value"]?.GetValue<int>()==3;
         }
         Assert(live,"actual executable IPC-to-WebSocket snapshot");
+        Assert(await countSignal.Task.WaitAsync(TimeSpan.FromSeconds(10)),"actual WebSocket client count IPC");
+        await bridge.SendAsync("transition.prepare",new JsonObject{["correlationId"]="fixture-transition",["requests"]=new JsonArray()});
+        var buffer=new byte[65536];using(var body=new MemoryStream()){
+            WebSocketReceiveResult received;
+            do{received=await bridgeSocket.ReceiveAsync(buffer,deadline.Token);body.Write(buffer,0,received.Count);}while(!received.EndOfMessage);
+            var command=JsonNode.Parse(body.ToArray())!;
+            Assert(command["type"]?.GetValue<string>()=="transition.prepare","transition command reaches WebSocket");
+        }
+        await bridgeSocket.SendAsync(Encoding.UTF8.GetBytes("""{"type":"transition.exitCompleted","correlationId":"fixture-transition"}"""),WebSocketMessageType.Text,true,deadline.Token);
+        Assert(await transitionSignal.Task.WaitAsync(TimeSpan.FromSeconds(10)),"browser transition acknowledgement IPC");
         bridgeSocket.Abort();
         Console.WriteLine($"PASS {count}/{count}");
     }

@@ -8,9 +8,11 @@ using System.Text.Json;
 namespace NeoBPSys.AwAUI.Frontend;
 public static class FrontedWindowHost
 {
+ static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window,FrontedBehaviorRuntime> Runtimes=new();
+ public static void Dispatch(Window window,string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null){if(Runtimes.TryGetValue(window,out var runtime))runtime.Dispatch(eventType,payload,source);}
  public static Window Open(string layoutPath,string resourceRoot,IFrontedBindingSource bindings,bool isBo3=false)
-  =>Open(FrontedLayout.Load(layoutPath,isBo3),new FrontedResourceResolver(resourceRoot),bindings);
- public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true)
+  =>Open(FrontedLayout.Load(layoutPath,isBo3),new FrontedResourceResolver(resourceRoot),bindings,behaviorPath:Path.Combine(resourceRoot,"FrontedBehaviors",Path.GetFileNameWithoutExtension(layoutPath)+".behaviors.json"));
+ public static Window Open(FrontedLayout layout,FrontedResourceResolver resources,IFrontedBindingSource bindings,bool activate=true,string? behaviorPath=null)
  {
   ArgumentNullException.ThrowIfNull(layout);ArgumentNullException.ThrowIfNull(resources);ArgumentNullException.ThrowIfNull(bindings);
   // The original front-end is an undecorated capture window when per-pixel transparency is requested.
@@ -21,11 +23,13 @@ public static class FrontedWindowHost
   if(layout.WindowSettings.OptNum("WindowLeft") is double x&&layout.WindowSettings.OptNum("WindowTop") is double y)
   { o.Position=new Point((float)x,(float)y);o.StartupLocation=WindowStartupLocation.Manual; }
   var w=new Window(o);
-  w.Content=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight};
+  var runtime=behaviorPath!=null&&File.Exists(behaviorPath)?FrontedBehaviorRuntime.Load(behaviorPath):null;
+  if(runtime!=null)Runtimes.Add(w,runtime);
+  w.Content=new FrontedCanvas{Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=layout.WindowWidth,InitialHeight=layout.WindowHeight,BehaviorRuntime=runtime};
   w.Show();return w;
  }
 }
-public sealed class FrontedCanvas : Component
+public sealed partial class FrontedCanvas : Component
 {
  public required FrontedLayout Layout {get;set;}
  public required FrontedResourceResolver Resources {get;set;}
@@ -47,11 +51,11 @@ public sealed class FrontedCanvas : Component
   if(TrackWindowSize && Root is {} root)root.LayoutCompleted+=OnLayout;
   Bindings.Changed+=Changed;
   RegisterFonts();
-  Changed();
+  Changed();AttachBehaviors();
  }
  protected override void OnUnmount()
  {
-  mounted=false;Bindings.Changed-=Changed;
+  mounted=false;Bindings.Changed-=Changed;DetachBehaviors();
   if(Root is {} root)root.LayoutCompleted-=OnLayout;
   imageSources.Clear();tints.Clear();
  }
@@ -89,9 +93,10 @@ public sealed class FrontedCanvas : Component
   int ordinal=1;
   foreach(var c in Layout.Controls.Where(c=>c.Visible))
   {
-   var node=Control(c,v,ordinal++);
+   var node=RenderBehaviorControl(c,v,ordinal++);
    if(node!=null)nodes.Add(node);
   }
+  if(BehaviorRuntime!=null)Root?.RequestAfterLayout(ApplyBehaviorVisuals);
   return new Div{Style=F($"position:relative;width:{w}px;height:{h}px;overflow:hidden;background-color:{FrontedText.Color(Layout.BackgroundColor)};"),Children=[..nodes]};
  }
  static string F(FormattableString f)=>f.ToString(CultureInfo.InvariantCulture);
@@ -143,10 +148,10 @@ public sealed class FrontedCanvas : Component
   }
   return s;
  }
- Node? Control(FrontedControl c,FrontedViewport v,int z)
+ Node? Control(FrontedControl c,FrontedViewport v,int z,string? overridePlacement=null)
  {
   var r=c.Raw;var w=c.Width*v.ScaleX;var h=c.Height*v.ScaleY;
-  string placement=Pos(v.X(c.X),v.Y(c.Y),w,h)+F($"z-index:{z};")+Effects(r,v);
+  string placement=overridePlacement??(Pos(v.X(c.X),v.Y(c.Y),w,h)+F($"z-index:{z};")+Effects(r,v));
   switch(c.Type)
   {
    case "Text":
@@ -181,6 +186,7 @@ public sealed class FrontedCanvas : Component
   double font=Math.Max(1,r.Num("FontSize",16))*Math.Min(v.ScaleX,v.ScaleY);
   string weight=r.Str("FontWeight") switch {"Bold"=>"700","SemiBold" or "DemiBold"=>"600","ExtraBold"=>"800","Black"=>"900","Light"=>"300",_=>"400"};
   string wrapping=r.Str("TextWrapping")=="NoWrap"?"white-space:nowrap;":"white-space:pre-wrap;";
+  if(r.OptNum("Height") is null)placement+=F($"min-height:{Math.Ceiling(font*1.4)}px;");
   var margin=F($"margin:{r.Num("ContentMarginTop")*v.ScaleY}px {r.Num("ContentMarginRight")*v.ScaleX}px {r.Num("ContentMarginBottom")*v.ScaleY}px {r.Num("ContentMarginLeft")*v.ScaleX}px;");
   return new Div{Key=key,Style=placement+"display:flex;flex-direction:column;justify-content:"+Alignment(r.Str("VerticalAlignment"))+";align-items:stretch;overflow:hidden;background-color:"+ResolveColor(r,"BackgroundColor")+";",
     Children=[new Text(text){Style=F($"color:{color};font-family:{SafeFont(r.Str("FontFamily"))};font-weight:{weight};font-size:{font}px;text-align:{align};")+wrapping+margin}]};
@@ -190,6 +196,7 @@ public sealed class FrontedCanvas : Component
   var r=c.Raw;var path=r.Str("BindingPath");var value=path==null?null:Bindings.Resolve(path);
   FrontedImage? asset=value switch{FrontedImage a=>a,string s when Path.IsPathRooted(s)=>new FrontedImage(s),string s=>Resources.Resolve(s) is {} p?new FrontedImage(p):null,_=>null};
   asset??=Resources.Resolve(r.Str("ImagePath")) is {} staticPath?new FrontedImage(staticPath):null;
+  if(BehaviorRuntime!=null&&r.Str("BehaviorGuid") is {} guid){if(BehaviorRuntime.IsExiting(guid)&&exitingImages.TryGetValue(guid,out var old))asset=old;else exitingImages[guid]=asset;}
   double? w=c.Width*v.ScaleX,h=c.Height*v.ScaleY;
   string radius=r.OptNum("CornerRadius") is {} rad?F($"border-radius:{Math.Max(0,rad)*Math.Min(v.ScaleX,v.ScaleY)}px;"):"";
   string clip=c.Type=="BorderedImage"||r.Flag("ClipToBounds")?"overflow:hidden;":"";
@@ -202,17 +209,17 @@ public sealed class FrontedCanvas : Component
   if((r.Flag("Lockable")||r.Flag("BanLockAvailable"))&&Visibility(r,"LockVisibleWhen","LockVisibilityBindingPath",false)
    &&Resources.Resolve(r.Str("LockImagePath")??r.Str("BanLockImagePath")) is {} lockImage)
    children.Add(ImageNode(lockImage,w,h,r.Str("LockStretch"),"position:absolute;width:100%;height:100%;left:0;top:0;","lock",false));
-  if((r.Flag("PickingBorder")||r.Flag("PickingBorderAvailable"))&&Visibility(r,"PickingBorderVisibleWhen","PickingBorderVisibilityBindingPath",r.Flag("PickingBorder"))&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} border)
+  if((BehaviorRuntime is null||r.Str("BehaviorGuid") is not {} behaviorGuid||!BehaviorRuntime.HasTarget(behaviorGuid))&&(r.Flag("PickingBorder")||r.Flag("PickingBorderAvailable"))&&Visibility(r,"PickingBorderVisibleWhen","PickingBorderVisibilityBindingPath",r.Flag("PickingBorder"))&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} border)
    children.Add(ImageNode(border,w,h,r.Str("PickingBorderStretch"),"position:absolute;width:100%;height:100%;left:0;top:0;","picking",false));
   return new Div{Key=c.Name,Style=placement+radius+clip,Children=[..children]};
  }
  Node RenderShape(FrontedControl c,string placement,FrontedViewport v)
  {
   var r=c.Raw;bool tint=c.Type.StartsWith("BackgroundTint",StringComparison.Ordinal);
-  string color=tint?ResolveColor(r,"TintColor","TintBindingPath"):ResolveColor(r,"FillColor",r.Flag("UseFillBinding")?"FillBindingPath":null);
+  string color=tint?ResolveColor(r,"TintColor","TintBindingPath"):ResolveColor(r,"FillColor","FillBindingPath","#fff");
   string s=placement+F($"border-radius:{Math.Max(0,r.Num("RadiusX"))*v.ScaleX}px;");
-  if(r.Num("FillMode")==1||(!r.OptNum("FillMode").HasValue&&r.Flag("UseGradient")))
-   s+=F($"background:linear-gradient({r.Num("GradientAngle")}deg,{ResolveColor(r,"GradientStartColor",r.Flag("UseGradientStartBinding")?"GradientStartBindingPath":null)},{ResolveColor(r,"GradientEndColor",r.Flag("UseGradientEndBinding")?"GradientEndBindingPath":null)});");
+  if(r.Num("FillMode")==1||r.Str("FillMode")=="LinearGradient"||r.Flag("UseGradient"))
+   s+=F($"background:linear-gradient({(r.Num("GradientAngle")+90)%360}deg,{ResolveColor(r,"FillColor",string.IsNullOrWhiteSpace(r.Str("FillBindingPath"))?"GradientStartBindingPath":"FillBindingPath","#fff")},{ResolveColor(r,"GradientEndColor","GradientEndBindingPath")});");
   else s+="background-color:"+color+";";
   if(r.Num("StrokeThickness")>0)s+=F($"border:{r.Num("StrokeThickness")*Math.Min(v.ScaleX,v.ScaleY)}px solid {ResolveColor(r,"StrokeColor")};");
   if(c.Type.EndsWith("Polygon",StringComparison.Ordinal))
@@ -247,7 +254,7 @@ public sealed class FrontedCanvas : Component
     case 2:items.Add(MapText("name",map?.MapName??key,r,"MapName",p,v));break;
     case 3:items.Add(MapText("camp",map?.CampName??"",r,"CampName",p,v));break;
     case 4:
-     if(map?.IsPicking==true&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} picking)items.Add(ImageNode(picking,w,h,"Fill",p,"map-picking",false));
+     if((BehaviorRuntime is null||r.Str("BehaviorGuid") is not {} behaviorGuid||!BehaviorRuntime.HasTarget(behaviorGuid))&&map?.IsPicking==true&&Resources.Resolve(r.Str("PickingBorderImagePath")) is {} picking)items.Add(ImageNode(picking,w,h,"Fill",p,"map-picking",false));
      break;
    }
   }
@@ -301,3 +308,9 @@ public sealed class FrontedCanvas : Component
  }
 
 }
+
+
+
+
+
+

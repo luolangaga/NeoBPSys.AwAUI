@@ -34,8 +34,10 @@ var parser=new SmartBpOcrRegionParser(resolver);
 var bp=parser.ParseDetailed(SmartBpRecognitionRegion.RightTop,[L("记者",190,50),L("画家",570,50)],regionWidth:1000);
 Check(bp.Result.Slots.Count==4&&bp.Result.Slots[0].CharacterName=="记者"&&bp.Result.Slots[2].CharacterName=="画家"&&bp.Result.Slots[1].SlotState==SmartBpRecognizedSlotState.Unknown,"fixed slots, missing slot not shifted");
 Check(SmartBpNativeService.ReadDefaultLayout().Regions.Count==7,"original 7 OCR regions");
+StabilityFixture.Test(Check);
 if(args.Contains("--capture-self")) WindowCaptureFixture.Test(Check);
-if(args.Length>=2)
+if(args.Length==2&&args[0]=="--wgc-self") WindowCaptureFixture.Test(Check,args[1]);
+if(args.Length>=2&&!args[0].StartsWith("--"))
 {
  using var engine=new NativeTesseractOcr(args[0],"chi_sim+eng",args.Length>2?args[2]:null);
  var service=new SmartBpNativeService(engine);
@@ -47,6 +49,10 @@ if(args.Length>=2)
  foreach(var slot in real.Regions[SmartBpRecognitionRegion.RightTop].Result.Slots) Console.WriteLine($"REAL SLOT {slot.Index} {slot.CharacterName} safe={slot.IsAutoApplySafe} {slot.RecognitionConfidence}");
  Check(real.Phase=="屏蔽求生者","native real generated Chinese BP phase");
  Check(real.Regions[SmartBpRecognitionRegion.RightTop].Result.Slots.Any(s=>s.CharacterName=="画家"),"native real generated Chinese character");
+ var centered=await service.RecognizeBpAsync(new ExplicitFileFrameSource(Path.Combine(folder,"synthetic-ban-centered.png")));
+ Console.WriteLine("CENTERED "+string.Join("|",centered.Regions[SmartBpRecognitionRegion.RightTop].Result.Slots.Select(x=>x.CharacterName)));
+ Check(centered.Phase=="屏蔽求生者","native centered phase");
+ Check(centered.Regions[SmartBpRecognitionRegion.RightTop].Result.Slots.Select(x=>x.CharacterName).SequenceEqual(new[]{"记者","画家","魔术师","调香师"}),"native centered 4 character slots");
  var png=await OcrFrame.LoadExplicitFileAsync(Path.Combine(folder,"synthetic-table.png"));
  var bmp=await OcrFrame.LoadExplicitFileAsync(Path.Combine(folder,"synthetic-table.bmp"));
  Check(png.Gray.SequenceEqual(bmp.Gray),"PNG/BMP grayscale parity");

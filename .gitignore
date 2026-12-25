@@ -12,3 +12,12 @@ design/*.zip
 design/*.log
 *.user
 *.pdb
+design/WpfReferenceCapture/
+OcrVerifyArtifacts/
+NeoBP-Ocr-*.zip
+*.tsbuildinfo
+*.log
+NeoBPSys-Core-*.zip
+design/AwAReferenceCapture/
+Ocr/Runtime/wgc/NeoBPSys.WgcHost.exe
+vendor/local-feed/Luolan.AwA.FluentUI.0.1.0-preview.4.nupkg

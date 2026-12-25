@@ -10,7 +10,7 @@ namespace NeoBPSys.WebStream;
 /// <summary>Portable snapshot adapter for original v3 layouts and local resources.</summary>
 public static class WebSnapshotBuilder
 {
-    public sealed record Window(string Type,string DisplayName,JsonObject Layout,JsonObject? Behavior=null);
+    public sealed record Window(string Type,string DisplayName,JsonObject? Layout,JsonObject? Behavior=null);
     public static JsonObject Build(IEnumerable<Window> windows,string packageId,long generation,Func<string,string?> resolveResource,string approvedResourceDirectory,string culture="zh-CN",IEnumerable<string>? additionalRoots=null)
     {
         if(generation<=0 || string.IsNullOrWhiteSpace(packageId))throw new ArgumentException("Invalid layout generation/package.");
@@ -40,8 +40,8 @@ public static class WebSnapshotBuilder
                 resources[reference]="/bpui-assets/"+token;
             }
             staticTexts["window:"+item.Type]=item.DisplayName;
-            foreach(var pair in FindControlText(item.Type,item.Layout)) staticTexts[pair.Key]=pair.Value;
-            output.Add((JsonNode)new JsonObject{["FullWindowType"]=item.Type,["DisplayName"]=item.DisplayName,["Layout"]=item.Layout.DeepClone(),
+            foreach(var pair in item.Layout is null?Enumerable.Empty<KeyValuePair<string,string>>():FindControlText(item.Type,item.Layout)) staticTexts[pair.Key]=pair.Value;
+            output.Add((JsonNode)new JsonObject{["FullWindowType"]=item.Type,["DisplayName"]=item.DisplayName,["Layout"]=item.Layout?.DeepClone(),
                 ["BehaviorDocument"]=item.Behavior?.DeepClone(),["Resources"]=resources,["Diagnostics"]=diagnostics,
                 ["DefaultPickingBorderResourceUrl"]=resources["Resources/pickingBorder.png"]?.DeepClone()});
         }

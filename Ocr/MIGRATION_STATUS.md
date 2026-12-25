@@ -66,3 +66,14 @@
 - 新增 ExplicitWindowFrameSource：显式窗口选择，Win32 PrintWindow 客户区捕获，不读取整个桌面。每帧检查 HWND 可见、非最小化、PID/TID/标题一致；空白图停止。不支持 PrintWindow 的真实游戏需后续 WGC 后端，未访问实际游戏。
 - 新增连续监视 UI，单一识别循环、未变化帧跳过、1.5 秒间隔，显式停止。仅预览并人工确认候选，未宣称原版全自动 BP 编排已移植。
 - Windows x64 Native AOT 独立 fixture 发布成功。原算法 17 项 + 自有合成离屏窗口 640×360 灰度捕获及改名身份拒绝二项，19/19 通过。未运行用户窗口采集。实际原生引擎本机需部署可信 Tesseract DLL/模型；Linux 真引擎初次 21/22，后续两项改进需重新核对。
+
+## 第二阶段：真实引擎、自动 BP 与 WGC
+
+- 已将与原版同版本的 NuGet Tesseract 5.2.0 原生 x64 运行库（未采用含托管反射的包装层）、Leptonica 与 chi_sim/eng fast 模型作为 Runtime 内容复制到输出/发布，包含 SHA256 来源核对、Apache2、Leptonica 与模型声明。需要 Windows VC++ Runtime，不静默装系统依赖；公开分发前仍应复核原生二进制全部静态库声明。
+- Windows x64 Native AOT fixture 已从发布目录的 OcrRuntime 实际加载该原生 DLL 与模型，并输出真实中文 OCR；赛后测试五行、25/25 数值准确。两个合成 BP 样本各有一个角色漏报但均获得正确阶段：总 40/42，不隐藏失败。原版 5 张截图已真实执行 OCR，其中部分阶段误报等待中，仍需要真实赛事验证和模型校准。
+- 优先使用真实 Windows.Graphics.Capture + D3D11 静态 WinRT Native AOT helper（约 4 MB）；不依赖 SharpDX/WPF。持久化会话只采明确选定 HWND，每个新帧重复验证 PID/TID/标题，系统采集提示保留，窗口最小化/关闭/身份变化时终止；无新帧不重复旧证据，尺寸变化重建 frame pool；请求超时后终止自有 helper，不捕整个桌面。兼容模式为 PrintWindow 指定客户区且拒绝空白。
+- 原生 fixture 最新 40/40（另独立于真实 OCR 模型回归）：17 原解析/数值；18 多帧、阶段判断、漏报/误报/重复、不能跨阶段写入；5 自有合成离屏 HWND 的 PrintWindow/WGC 实捕、无新帧拒绝及两路身份变化拒绝。未捕获用户实际游戏或其他窗口。
+- BpStableEvidenceTracker 采用原版阶段规则的关键优先级：前置大厅/规则/过场阻断，局内/选区/加载停止，未知阶段不写入，当前可见阶段限制对应槽。仅在明确启用后使用连续三帧高置信度匹配，原生 OCR 置信度与词库匹配置信度取低值；只有 Pending 空槽自动填入，已提交数据、显式空禁用、低置信度/未选择/歧义不清除、不覆盖，绝不因 OCR 切局；原生 UI 手动确认及撤销最后自动填充。
+- OCR UI 采用宿主同一 Character 解析服务，中文 canonical 在中/英/日界面统一实际角色对象，Core fixture 验证，反阵营拒绝。
+
+仍未移植原自动 BP 全部 catch-up/历史帧/reconciliation/生命周期流程、区域变化快照优化、OpenCV 多变体网格、Rapid/Paddle 模型下载管理；不宣称原版所有识别引擎和高级调试协议全等。真实游戏 WGC/直播运行场景未验证，仅实验数据和自有窗口。

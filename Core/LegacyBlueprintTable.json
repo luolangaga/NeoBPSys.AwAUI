@@ -1,0 +1,4761 @@
+[
+  {
+    "window": "BpWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurTeamLogo",
+    "target": "SurTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.Logo",
+    "geometry": [
+      615.0,
+      670.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"SurTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.Logo\"",
+      "615",
+      "670",
+      "50",
+      "50",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurTeamMajorPoint",
+    "target": "SurTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMajorText",
+    "geometry": [
+      607.0,
+      776.0
+    ],
+    "args": [
+      "\"SurTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMajorText\"",
+      "\"BpWindow.MajorPoints\"",
+      "607",
+      "776"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurTeamName",
+    "target": "SurTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.TeamName",
+    "binding": "CurrentGame.SurTeam.Name",
+    "geometry": [
+      580.0,
+      720.0,
+      120.0,
+      null
+    ],
+    "args": [
+      "\"SurTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.SurTeam.Name\"",
+      "\"BpWindow.TeamName\"",
+      "580",
+      "720",
+      "120",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "GameScoresSur",
+    "target": "GameScoresSur",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMinorScoreText",
+    "geometry": [
+      622.0,
+      746.0,
+      36.0,
+      30.0
+    ],
+    "args": [
+      "\"GameScoresSur\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMinorScoreText\"",
+      "\"BpWindow.GameScores\"",
+      "622",
+      "746",
+      "36",
+      "30"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "Timer",
+    "target": "Timer",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.Timer",
+    "binding": "RemainingSeconds",
+    "geometry": [
+      671.0,
+      672.0,
+      100.0,
+      null
+    ],
+    "args": [
+      "\"Timer\"",
+      "\"Text\"",
+      "\"RemainingSeconds\"",
+      "\"BpWindow.Timer\"",
+      "671",
+      "672",
+      "100",
+      "null",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "GameScoresHun",
+    "target": "GameScoresHun",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMinorScoreText",
+    "geometry": [
+      784.0,
+      746.0,
+      36.0,
+      30.0
+    ],
+    "args": [
+      "\"GameScoresHun\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMinorScoreText\"",
+      "\"BpWindow.GameScores\"",
+      "784",
+      "746",
+      "36",
+      "30"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunTeamName",
+    "target": "HunTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.TeamName",
+    "binding": "CurrentGame.HunTeam.Name",
+    "geometry": [
+      742.0,
+      720.0,
+      120.0,
+      null
+    ],
+    "args": [
+      "\"HunTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.HunTeam.Name\"",
+      "\"BpWindow.TeamName\"",
+      "742",
+      "720",
+      "120",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunTeamMajorPoint",
+    "target": "HunTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMajorText",
+    "geometry": [
+      770.0,
+      776.0
+    ],
+    "args": [
+      "\"HunTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMajorText\"",
+      "\"BpWindow.MajorPoints\"",
+      "770",
+      "776"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunTeamLogo",
+    "target": "HunTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.Logo",
+    "geometry": [
+      776.0,
+      670.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"HunTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.Logo\"",
+      "776",
+      "670",
+      "50",
+      "50",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunBanCurrent0",
+    "target": "HunBanCurrent0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentHunBannedList[0].HeaderImageSingleColor",
+    "geometry": [
+      11.5,
+      562.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"HunBanCurrent0\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentHunBannedList[0].HeaderImageSingleColor\"",
+      "11.5",
+      "562.5",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Hun\", 0)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunBanCurrent1",
+    "target": "HunBanCurrent1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentHunBannedList[1].HeaderImageSingleColor",
+    "geometry": [
+      64.0,
+      562.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"HunBanCurrent1\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentHunBannedList[1].HeaderImageSingleColor\"",
+      "64",
+      "562.5",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Hun\", 1)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunBanCurrentLock0",
+    "target": "HunBanCurrent0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunBanCurrentLock0\"",
+      "\"HunBanCurrent0\"",
+      "\"Folded into HunBanCurrent0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunBanCurrentLock1",
+    "target": "HunBanCurrent1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunBanCurrentLock1\"",
+      "\"HunBanCurrent1\"",
+      "\"Folded into HunBanCurrent1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrent0",
+    "target": "SurBanCurrent0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[0].HeaderImageSingleColor",
+    "geometry": [
+      1226.5,
+      563.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurBanCurrent0\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[0].HeaderImageSingleColor\"",
+      "1226.5",
+      "563",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Sur\", 0)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrent1",
+    "target": "SurBanCurrent1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[1].HeaderImageSingleColor",
+    "geometry": [
+      1279.0,
+      563.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurBanCurrent1\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[1].HeaderImageSingleColor\"",
+      "1279",
+      "563",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Sur\", 1)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrent2",
+    "target": "SurBanCurrent2",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[2].HeaderImageSingleColor",
+    "geometry": [
+      1331.5,
+      563.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurBanCurrent2\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[2].HeaderImageSingleColor\"",
+      "1331.5",
+      "563",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Sur\", 2)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrent3",
+    "target": "SurBanCurrent3",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[3].HeaderImageSingleColor",
+    "geometry": [
+      1384.0,
+      563.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurBanCurrent3\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[3].HeaderImageSingleColor\"",
+      "1384",
+      "563",
+      "44.5",
+      "44.5",
+      "specialProperties: CurrentBanLock(\"Sur\", 3)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrentLock0",
+    "target": "SurBanCurrent0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock0\"",
+      "\"SurBanCurrent0\"",
+      "\"Folded into SurBanCurrent0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrentLock1",
+    "target": "SurBanCurrent1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock1\"",
+      "\"SurBanCurrent1\"",
+      "\"Folded into SurBanCurrent1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrentLock2",
+    "target": "SurBanCurrent2",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock2\"",
+      "\"SurBanCurrent2\"",
+      "\"Folded into SurBanCurrent2 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurBanCurrentLock3",
+    "target": "SurBanCurrent3",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock3\"",
+      "\"SurBanCurrent3\"",
+      "\"Folded into SurBanCurrent3 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPick0",
+    "target": "SurPick0",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[0].PictureShown",
+    "geometry": [
+      0.0,
+      620.0,
+      141.0,
+      160.0
+    ],
+    "args": [
+      "\"SurPick0\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[0].PictureShown\"",
+      "0",
+      "620",
+      "141",
+      "160",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "specialProperties: PickingBorder()"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPick1",
+    "target": "SurPick1",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[1].PictureShown",
+    "geometry": [
+      143.0,
+      620.0,
+      141.0,
+      160.0
+    ],
+    "args": [
+      "\"SurPick1\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[1].PictureShown\"",
+      "143",
+      "620",
+      "141",
+      "160",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "specialProperties: PickingBorder()"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPick2",
+    "target": "SurPick2",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[2].PictureShown",
+    "geometry": [
+      286.0,
+      620.0,
+      141.0,
+      160.0
+    ],
+    "args": [
+      "\"SurPick2\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[2].PictureShown\"",
+      "286",
+      "620",
+      "141",
+      "160",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "specialProperties: PickingBorder()"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPick3",
+    "target": "SurPick3",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[3].PictureShown",
+    "geometry": [
+      428.0,
+      620.0,
+      140.0,
+      160.0
+    ],
+    "args": [
+      "\"SurPick3\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[3].PictureShown\"",
+      "428",
+      "620",
+      "140",
+      "160",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "specialProperties: PickingBorder()"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPickingBorder0",
+    "target": "SurPick0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurPickingBorder0\"",
+      "\"SurPick0\"",
+      "\"Folded into SurPick0 picking border metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPickingBorder1",
+    "target": "SurPick1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurPickingBorder1\"",
+      "\"SurPick1\"",
+      "\"Folded into SurPick1 picking border metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPickingBorder2",
+    "target": "SurPick2",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurPickingBorder2\"",
+      "\"SurPick2\"",
+      "\"Folded into SurPick2 picking border metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurPickingBorder3",
+    "target": "SurPick3",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurPickingBorder3\"",
+      "\"SurPick3\"",
+      "\"Folded into SurPick3 picking border metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "Map",
+    "target": "Map",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.PickedMapImageLarge",
+    "geometry": [
+      572.0,
+      616.0,
+      297.0,
+      194.0
+    ],
+    "args": [
+      "\"Map\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.PickedMapImageLarge\"",
+      "572",
+      "616",
+      "297",
+      "194",
+      "zIndex: -1",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "MapName",
+    "target": "MapName",
+    "kind": "Text",
+    "controlType": "MapNameText",
+    "style": "BpWindow.MapName",
+    "binding": "CurrentGame.PickedMap",
+    "geometry": [
+      572.0,
+      616.0,
+      296.0,
+      30.0
+    ],
+    "args": [
+      "\"MapName\"",
+      "\"MapNameText\"",
+      "\"CurrentGame.PickedMap\"",
+      "\"BpWindow.MapName\"",
+      "572",
+      "616",
+      "296",
+      "30",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "GameProgress",
+    "target": "GameProgress",
+    "kind": "Text",
+    "controlType": "GameProgressText",
+    "style": "BpWindow.GameProgress",
+    "binding": null,
+    "geometry": [
+      572.0,
+      646.0,
+      296.0,
+      20.0
+    ],
+    "args": [
+      "\"GameProgress\"",
+      "\"GameProgressText\"",
+      "null",
+      "\"BpWindow.GameProgress\"",
+      "572",
+      "646",
+      "296",
+      "20",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBan0",
+    "target": "HunGlobalBan0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.GlobalBannedHunList[0].HeaderImageSingleColor",
+    "geometry": [
+      1380.5,
+      50.5,
+      45.0,
+      45.0
+    ],
+    "args": [
+      "\"HunGlobalBan0\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.GlobalBannedHunList[0].HeaderImageSingleColor\"",
+      "1380.5",
+      "50.5",
+      "45",
+      "45",
+      "specialProperties: GlobalBanLock(\"Hun\", 0)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBan1",
+    "target": "HunGlobalBan1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.GlobalBannedHunList[1].HeaderImageSingleColor",
+    "geometry": [
+      1380.5,
+      151.5,
+      45.0,
+      45.0
+    ],
+    "args": [
+      "\"HunGlobalBan1\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.GlobalBannedHunList[1].HeaderImageSingleColor\"",
+      "1380.5",
+      "151.5",
+      "45",
+      "45",
+      "specialProperties: GlobalBanLock(\"Hun\", 1)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBan2",
+    "target": "HunGlobalBan2",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.GlobalBannedHunList[2].HeaderImageSingleColor",
+    "geometry": [
+      1380.5,
+      250.0,
+      45.0,
+      45.0
+    ],
+    "args": [
+      "\"HunGlobalBan2\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.GlobalBannedHunList[2].HeaderImageSingleColor\"",
+      "1380.5",
+      "250",
+      "45",
+      "45",
+      "specialProperties: GlobalBanLock(\"Hun\", 2)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBanLock0",
+    "target": "HunGlobalBan0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunGlobalBanLock0\"",
+      "\"HunGlobalBan0\"",
+      "\"Folded into HunGlobalBan0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBanLock1",
+    "target": "HunGlobalBan1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunGlobalBanLock1\"",
+      "\"HunGlobalBan1\"",
+      "\"Folded into HunGlobalBan1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunGlobalBanLock2",
+    "target": "HunGlobalBan2",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunGlobalBanLock2\"",
+      "\"HunGlobalBan2\"",
+      "\"Folded into HunGlobalBan2 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan0",
+    "target": "SurGlobalBan0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[0].HeaderImageSingleColor",
+    "geometry": [
+      13.0,
+      50.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan0\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[0].HeaderImageSingleColor\"",
+      "13",
+      "50.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 0)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan1",
+    "target": "SurGlobalBan1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[1].HeaderImageSingleColor",
+    "geometry": [
+      65.5,
+      50.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan1\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[1].HeaderImageSingleColor\"",
+      "65.5",
+      "50.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 1)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan2",
+    "target": "SurGlobalBan2",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[2].HeaderImageSingleColor",
+    "geometry": [
+      118.0,
+      50.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan2\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[2].HeaderImageSingleColor\"",
+      "118",
+      "50.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 2)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan3",
+    "target": "SurGlobalBan3",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[3].HeaderImageSingleColor",
+    "geometry": [
+      169.0,
+      50.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan3\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[3].HeaderImageSingleColor\"",
+      "169",
+      "50.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 3)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan4",
+    "target": "SurGlobalBan4",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[4].HeaderImageSingleColor",
+    "geometry": [
+      13.0,
+      150.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan4\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[4].HeaderImageSingleColor\"",
+      "13",
+      "150.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 4)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan5",
+    "target": "SurGlobalBan5",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[5].HeaderImageSingleColor",
+    "geometry": [
+      65.5,
+      150.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan5\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[5].HeaderImageSingleColor\"",
+      "65.5",
+      "150.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 5)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan6",
+    "target": "SurGlobalBan6",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[6].HeaderImageSingleColor",
+    "geometry": [
+      118.0,
+      150.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan6\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[6].HeaderImageSingleColor\"",
+      "118",
+      "150.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 6)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan7",
+    "target": "SurGlobalBan7",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[7].HeaderImageSingleColor",
+    "geometry": [
+      169.0,
+      150.5,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan7\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[7].HeaderImageSingleColor\"",
+      "169",
+      "150.5",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 7)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan8",
+    "target": "SurGlobalBan8",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[8].HeaderImageSingleColor",
+    "geometry": [
+      13.0,
+      250.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan8\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[8].HeaderImageSingleColor\"",
+      "13",
+      "250",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 8)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan9",
+    "target": "SurGlobalBan9",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[9].HeaderImageSingleColor",
+    "geometry": [
+      65.5,
+      250.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan9\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[9].HeaderImageSingleColor\"",
+      "65.5",
+      "250",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 9)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan10",
+    "target": "SurGlobalBan10",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[10].HeaderImageSingleColor",
+    "geometry": [
+      118.0,
+      250.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan10\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[10].HeaderImageSingleColor\"",
+      "118",
+      "250",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 10)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBan11",
+    "target": "SurGlobalBan11",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.GlobalBannedSurList[11].HeaderImageSingleColor",
+    "geometry": [
+      169.0,
+      250.0,
+      44.5,
+      44.5
+    ],
+    "args": [
+      "\"SurGlobalBan11\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.GlobalBannedSurList[11].HeaderImageSingleColor\"",
+      "169",
+      "250",
+      "44.5",
+      "44.5",
+      "specialProperties: GlobalBanLock(\"Sur\", 11)"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock0",
+    "target": "SurGlobalBan0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock0\"",
+      "\"SurGlobalBan0\"",
+      "\"Folded into SurGlobalBan0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock1",
+    "target": "SurGlobalBan1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock1\"",
+      "\"SurGlobalBan1\"",
+      "\"Folded into SurGlobalBan1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock2",
+    "target": "SurGlobalBan2",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock2\"",
+      "\"SurGlobalBan2\"",
+      "\"Folded into SurGlobalBan2 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock3",
+    "target": "SurGlobalBan3",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock3\"",
+      "\"SurGlobalBan3\"",
+      "\"Folded into SurGlobalBan3 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock4",
+    "target": "SurGlobalBan4",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock4\"",
+      "\"SurGlobalBan4\"",
+      "\"Folded into SurGlobalBan4 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock5",
+    "target": "SurGlobalBan5",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock5\"",
+      "\"SurGlobalBan5\"",
+      "\"Folded into SurGlobalBan5 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock6",
+    "target": "SurGlobalBan6",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock6\"",
+      "\"SurGlobalBan6\"",
+      "\"Folded into SurGlobalBan6 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock7",
+    "target": "SurGlobalBan7",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock7\"",
+      "\"SurGlobalBan7\"",
+      "\"Folded into SurGlobalBan7 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock8",
+    "target": "SurGlobalBan8",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock8\"",
+      "\"SurGlobalBan8\"",
+      "\"Folded into SurGlobalBan8 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock9",
+    "target": "SurGlobalBan9",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock9\"",
+      "\"SurGlobalBan9\"",
+      "\"Folded into SurGlobalBan9 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock10",
+    "target": "SurGlobalBan10",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock10\"",
+      "\"SurGlobalBan10\"",
+      "\"Folded into SurGlobalBan10 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurGlobalBanLock11",
+    "target": "SurGlobalBan11",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurGlobalBanLock11\"",
+      "\"SurGlobalBan11\"",
+      "\"Folded into SurGlobalBan11 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunPick",
+    "target": "HunPick",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.HunPlayer.PictureShown",
+    "geometry": [
+      872.0,
+      620.0,
+      568.0,
+      161.0
+    ],
+    "args": [
+      "\"HunPick\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.HunPlayer.PictureShown\"",
+      "872",
+      "620",
+      "568",
+      "161",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"Uniform\"",
+      "clipToBounds: true",
+      "specialProperties: PickingBorder()"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunPickingBorder",
+    "target": "HunPick",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunPickingBorder\"",
+      "\"HunPick\"",
+      "\"Folded into HunPick picking border metadata.\""
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurId0",
+    "target": "SurId0",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[0].Member.Name",
+    "geometry": [
+      1.0,
+      781.0,
+      139.0,
+      28.0
+    ],
+    "args": [
+      "\"SurId0\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[0].Member.Name\"",
+      "\"BpWindow.PlayerId\"",
+      "1",
+      "781",
+      "139",
+      "28"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurId1",
+    "target": "SurId1",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[1].Member.Name",
+    "geometry": [
+      145.0,
+      781.0,
+      139.0,
+      28.0
+    ],
+    "args": [
+      "\"SurId1\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[1].Member.Name\"",
+      "\"BpWindow.PlayerId\"",
+      "145",
+      "781",
+      "139",
+      "28"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurId2",
+    "target": "SurId2",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[2].Member.Name",
+    "geometry": [
+      287.0,
+      781.0,
+      139.0,
+      28.0
+    ],
+    "args": [
+      "\"SurId2\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[2].Member.Name\"",
+      "\"BpWindow.PlayerId\"",
+      "287",
+      "781",
+      "139",
+      "28"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "SurId3",
+    "target": "SurId3",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[3].Member.Name",
+    "geometry": [
+      430.0,
+      781.0,
+      139.0,
+      28.0
+    ],
+    "args": [
+      "\"SurId3\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[3].Member.Name\"",
+      "\"BpWindow.PlayerId\"",
+      "430",
+      "781",
+      "139",
+      "28"
+    ]
+  },
+  {
+    "window": "BpWindow",
+    "legacy": "HunId",
+    "target": "HunId",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "BpWindow.PlayerId",
+    "binding": "CurrentGame.HunPlayer.Member.Name",
+    "geometry": [
+      871.0,
+      781.0,
+      569.0,
+      28.0
+    ],
+    "args": [
+      "\"HunId\"",
+      "\"Text\"",
+      "\"CurrentGame.HunPlayer.Member.Name\"",
+      "\"BpWindow.PlayerId\"",
+      "871",
+      "781",
+      "569",
+      "28"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTeamLogo",
+    "target": "SurTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.Logo",
+    "geometry": [
+      251.0,
+      14.0,
+      85.0,
+      85.0
+    ],
+    "args": [
+      "\"SurTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.Logo\"",
+      "251",
+      "14",
+      "85",
+      "85",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTeamMajorPoint",
+    "target": "SurTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMajorText",
+    "geometry": [
+      380.0,
+      42.0
+    ],
+    "args": [
+      "\"SurTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMajorText\"",
+      "\"CutSceneWindow.MajorPoints\"",
+      "380",
+      "42"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTeamName",
+    "target": "SurTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.TeamName",
+    "binding": "CurrentGame.SurTeam.Name",
+    "geometry": [
+      10.0,
+      38.0,
+      207.0,
+      null
+    ],
+    "args": [
+      "\"SurTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.SurTeam.Name\"",
+      "\"CutSceneWindow.TeamName\"",
+      "10",
+      "38",
+      "207",
+      "null",
+      "textWrapping: \"WrapWithOverflow\"",
+      "contentMarginRight: -14",
+      "horizontalAlignment: \"Stretch\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunTeamName",
+    "target": "HunTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.TeamName",
+    "binding": "CurrentGame.HunTeam.Name",
+    "geometry": [
+      1223.0,
+      38.0,
+      207.0,
+      null
+    ],
+    "args": [
+      "\"HunTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.HunTeam.Name\"",
+      "\"CutSceneWindow.TeamName\"",
+      "1223",
+      "38",
+      "207",
+      "null",
+      "textWrapping: \"WrapWithOverflow\"",
+      "contentMarginLeft: -14",
+      "horizontalAlignment: \"Left\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunTeamMajorPoint",
+    "target": "HunTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMajorText",
+    "geometry": [
+      971.0,
+      42.0
+    ],
+    "args": [
+      "\"HunTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMajorText\"",
+      "\"CutSceneWindow.MajorPoints\"",
+      "971",
+      "42"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunTeamLogo",
+    "target": "HunTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.Logo",
+    "geometry": [
+      1104.0,
+      14.0,
+      84.0,
+      85.0
+    ],
+    "args": [
+      "\"HunTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.Logo\"",
+      "1104",
+      "14",
+      "84",
+      "85",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "Map",
+    "target": "Map",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.PickedMapImage",
+    "geometry": [
+      488.0,
+      0.0,
+      463.0,
+      112.0
+    ],
+    "args": [
+      "\"Map\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.PickedMapImage\"",
+      "488",
+      "0",
+      "463",
+      "112",
+      "zIndex: -1",
+      "sizingMode: ImageSizingMode.FillContainer",
+      "stretch: \"UniformToFill\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "MapMask",
+    "target": "MapMask",
+    "kind": "Rectangle",
+    "controlType": "Rectangle",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      487.0,
+      83.0,
+      465.0,
+      29.0
+    ],
+    "args": [
+      "\"MapMask\"",
+      "\"#FF000000\"",
+      "487",
+      "83",
+      "465",
+      "29"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "MapName",
+    "target": "MapName",
+    "kind": "Text",
+    "controlType": "MapNameText",
+    "style": "CutSceneWindow.MapName",
+    "binding": "CurrentGame.PickedMap",
+    "geometry": [
+      488.0,
+      51.0,
+      463.0,
+      null
+    ],
+    "args": [
+      "\"MapName\"",
+      "\"MapNameText\"",
+      "\"CurrentGame.PickedMap\"",
+      "\"CutSceneWindow.MapName\"",
+      "488",
+      "51",
+      "463",
+      "null"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "GameProgress",
+    "target": "GameProgress",
+    "kind": "Text",
+    "controlType": "GameProgressText",
+    "style": "CutSceneWindow.GameProgress",
+    "binding": null,
+    "geometry": [
+      488.0,
+      82.0,
+      463.0,
+      30.0
+    ],
+    "args": [
+      "\"GameProgress\"",
+      "\"GameProgressText\"",
+      "null",
+      "\"CutSceneWindow.GameProgress\"",
+      "488",
+      "82",
+      "463",
+      "30",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurPick0",
+    "target": "SurPick0",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[0].Character.BigImage",
+    "geometry": [
+      1.0,
+      115.0,
+      346.0,
+      308.5
+    ],
+    "args": [
+      "\"SurPick0\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[0].Character.BigImage\"",
+      "1",
+      "115",
+      "346",
+      "308.5",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "verticalAlignment: \"Top\"",
+      "specialProperties: Props((\"ImageWidth\", \"556.5\"))"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurPick1",
+    "target": "SurPick1",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[1].Character.BigImage",
+    "geometry": [
+      351.0,
+      115.0,
+      346.0,
+      308.5
+    ],
+    "args": [
+      "\"SurPick1\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[1].Character.BigImage\"",
+      "351",
+      "115",
+      "346",
+      "308.5",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "verticalAlignment: \"Top\"",
+      "specialProperties: Props((\"ImageWidth\", \"556.5\"))"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurPick2",
+    "target": "SurPick2",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[2].Character.BigImage",
+    "geometry": [
+      1.0,
+      465.0,
+      346.0,
+      306.5
+    ],
+    "args": [
+      "\"SurPick2\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[2].Character.BigImage\"",
+      "1",
+      "465",
+      "346",
+      "306.5",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "verticalAlignment: \"Top\"",
+      "specialProperties: Props((\"ImageWidth\", \"556.5\"))"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurPick3",
+    "target": "SurPick3",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[3].Character.BigImage",
+    "geometry": [
+      350.0,
+      465.0,
+      346.0,
+      306.5
+    ],
+    "args": [
+      "\"SurPick3\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[3].Character.BigImage\"",
+      "350",
+      "465",
+      "346",
+      "306.5",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "verticalAlignment: \"Top\"",
+      "specialProperties: Props((\"ImageWidth\", \"556.5\"))"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunPick",
+    "target": "HunPick",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.HunPlayer.Character.BigImage",
+    "geometry": [
+      702.0,
+      114.5,
+      739.0,
+      635.0
+    ],
+    "args": [
+      "\"HunPick\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.HunPlayer.Character.BigImage\"",
+      "702",
+      "114.5",
+      "739",
+      "635",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true",
+      "verticalAlignment: \"Top\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurId0",
+    "target": "SurId0",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.SurPlayerId",
+    "binding": "CurrentGame.SurPlayerList[0].Member.Name",
+    "geometry": [
+      10.0,
+      422.0
+    ],
+    "args": [
+      "\"SurId0\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[0].Member.Name\"",
+      "\"CutSceneWindow.SurPlayerId\"",
+      "10",
+      "422"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurId1",
+    "target": "SurId1",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.SurPlayerId",
+    "binding": "CurrentGame.SurPlayerList[1].Member.Name",
+    "geometry": [
+      353.0,
+      425.0,
+      null,
+      32.0
+    ],
+    "args": [
+      "\"SurId1\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[1].Member.Name\"",
+      "\"CutSceneWindow.SurPlayerId\"",
+      "353",
+      "425",
+      "null",
+      "32"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurId2",
+    "target": "SurId2",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.SurPlayerId",
+    "binding": "CurrentGame.SurPlayerList[2].Member.Name",
+    "geometry": [
+      1.0,
+      776.0,
+      null,
+      31.0
+    ],
+    "args": [
+      "\"SurId2\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[2].Member.Name\"",
+      "\"CutSceneWindow.SurPlayerId\"",
+      "1",
+      "776",
+      "null",
+      "31"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurId3",
+    "target": "SurId3",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.SurPlayerId",
+    "binding": "CurrentGame.SurPlayerList[3].Member.Name",
+    "geometry": [
+      364.0,
+      774.0,
+      null,
+      32.0
+    ],
+    "args": [
+      "\"SurId3\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[3].Member.Name\"",
+      "\"CutSceneWindow.SurPlayerId\"",
+      "364",
+      "774",
+      "null",
+      "32"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunId",
+    "target": "HunId",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "CutSceneWindow.HunPlayerId",
+    "binding": "CurrentGame.HunPlayer.Member.Name",
+    "geometry": [
+      720.0,
+      755.0,
+      382.0,
+      55.0
+    ],
+    "args": [
+      "\"HunId\"",
+      "\"Text\"",
+      "\"CurrentGame.HunPlayer.Member.Name\"",
+      "\"CutSceneWindow.HunPlayerId\"",
+      "720",
+      "755",
+      "382",
+      "55"
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTalent0",
+    "target": "SurTalent0",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      164.0,
+      424.0,
+      178.0,
+      36.0
+    ],
+    "args": [
+      "\"SurTalent0\"",
+      "TalentTraitDisplayKind.SurvivorTalent",
+      "0",
+      "164",
+      "424",
+      "178",
+      "36",
+      "\"Right\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTalent1",
+    "target": "SurTalent1",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      522.0,
+      424.0,
+      172.0,
+      37.0
+    ],
+    "args": [
+      "\"SurTalent1\"",
+      "TalentTraitDisplayKind.SurvivorTalent",
+      "1",
+      "522",
+      "424",
+      "172",
+      "37",
+      "\"Right\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTalent2",
+    "target": "SurTalent2",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      160.0,
+      774.0,
+      182.0,
+      37.0
+    ],
+    "args": [
+      "\"SurTalent2\"",
+      "TalentTraitDisplayKind.SurvivorTalent",
+      "2",
+      "160",
+      "774",
+      "182",
+      "37",
+      "\"Right\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "SurTalent3",
+    "target": "SurTalent3",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      514.0,
+      771.0,
+      null,
+      37.0
+    ],
+    "args": [
+      "\"SurTalent3\"",
+      "TalentTraitDisplayKind.SurvivorTalent",
+      "3",
+      "514",
+      "771",
+      "null",
+      "37",
+      "\"Right\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "HunTalent",
+    "target": "HunTalent",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      1102.0,
+      762.0,
+      173.0,
+      43.0
+    ],
+    "args": [
+      "\"HunTalent\"",
+      "TalentTraitDisplayKind.HunterTalent",
+      "null",
+      "1102",
+      "762",
+      "173",
+      "43",
+      "\"Left\""
+    ]
+  },
+  {
+    "window": "CutSceneWindow",
+    "legacy": "Trait",
+    "target": "Trait",
+    "kind": "Talent",
+    "controlType": "TalentTraitDisplay",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      1290.0,
+      753.0,
+      56.0,
+      56.0
+    ],
+    "args": [
+      "\"Trait\"",
+      "TalentTraitDisplayKind.HunterTrait",
+      "null",
+      "1290",
+      "753",
+      "56",
+      "56",
+      "\"Left\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurTeamLogo",
+    "target": "SurTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.Logo",
+    "geometry": [
+      96.0,
+      177.0,
+      85.0,
+      85.0
+    ],
+    "args": [
+      "\"SurTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.Logo\"",
+      "96",
+      "177",
+      "85",
+      "85",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurTeamMajorPoint",
+    "target": "SurTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMajorText",
+    "geometry": [
+      285.0,
+      229.0
+    ],
+    "args": [
+      "\"SurTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMajorText\"",
+      "\"GameDataWindow.MajorPoints\"",
+      "285",
+      "229"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurTeamName",
+    "target": "SurTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.TeamName",
+    "binding": "CurrentGame.SurTeam.Name",
+    "geometry": [
+      186.0,
+      176.0,
+      290.0,
+      null
+    ],
+    "args": [
+      "\"SurTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.SurTeam.Name\"",
+      "\"GameDataWindow.TeamName\"",
+      "186",
+      "176",
+      "290",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "GameScoresSur",
+    "target": "GameScoresSur",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMinorScoreText",
+    "geometry": [
+      476.0,
+      182.0,
+      52.0,
+      81.0
+    ],
+    "args": [
+      "\"GameScoresSur\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMinorScoreText\"",
+      "\"GameDataWindow.GameScores\"",
+      "476",
+      "182",
+      "52",
+      "81"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Map",
+    "target": "Map",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.PickedMapImage",
+    "geometry": [
+      556.0,
+      151.0,
+      328.0,
+      132.0
+    ],
+    "args": [
+      "\"Map\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.PickedMapImage\"",
+      "556",
+      "151",
+      "328",
+      "132",
+      "zIndex: -1",
+      "sizingMode: ImageSizingMode.FillContainer",
+      "stretch: \"UniformToFill\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "MapMask",
+    "target": "MapMask",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"MapMask\"",
+      "\"The legacy map mask is part of the old Map visual and has no separate Designer v3 control.\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "MapName",
+    "target": "MapName",
+    "kind": "Text",
+    "controlType": "MapNameText",
+    "style": "GameDataWindow.MapName",
+    "binding": "CurrentGame.PickedMap",
+    "geometry": [
+      556.0,
+      220.0,
+      328.0,
+      30.0
+    ],
+    "args": [
+      "\"MapName\"",
+      "\"MapNameText\"",
+      "\"CurrentGame.PickedMap\"",
+      "\"GameDataWindow.MapName\"",
+      "556",
+      "220",
+      "328",
+      "30",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "PickedMapName",
+    "target": "MapName",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"PickedMapName\"",
+      "\"MapName\"",
+      "\"Folded into the MapName business control, which renders the picked map name.\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "GameProgress",
+    "target": "GameProgress",
+    "kind": "Text",
+    "controlType": "GameProgressText",
+    "style": "GameDataWindow.GameProgress",
+    "binding": null,
+    "geometry": [
+      556.0,
+      253.0,
+      328.0,
+      30.0
+    ],
+    "args": [
+      "\"GameProgress\"",
+      "\"GameProgressText\"",
+      "null",
+      "\"GameDataWindow.GameProgress\"",
+      "556",
+      "253",
+      "328",
+      "30",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "GameScoresHun",
+    "target": "GameScoresHun",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMinorScoreText",
+    "geometry": [
+      919.0,
+      182.0,
+      52.0,
+      81.0
+    ],
+    "args": [
+      "\"GameScoresHun\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMinorScoreText\"",
+      "\"GameDataWindow.GameScores\"",
+      "919",
+      "182",
+      "52",
+      "81"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunTeamName",
+    "target": "HunTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.TeamName",
+    "binding": "CurrentGame.HunTeam.Name",
+    "geometry": [
+      976.0,
+      177.0,
+      302.0,
+      null
+    ],
+    "args": [
+      "\"HunTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.HunTeam.Name\"",
+      "\"GameDataWindow.TeamName\"",
+      "976",
+      "177",
+      "302",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunTeamMajorPoint",
+    "target": "HunTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMajorText",
+    "geometry": [
+      1081.0,
+      236.0
+    ],
+    "args": [
+      "\"HunTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMajorText\"",
+      "\"GameDataWindow.MajorPoints\"",
+      "1081",
+      "236"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunTeamLogo",
+    "target": "HunTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.Logo",
+    "geometry": [
+      1278.0,
+      176.0,
+      85.0,
+      86.0
+    ],
+    "args": [
+      "\"HunTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.Logo\"",
+      "1278",
+      "176",
+      "85",
+      "86",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_Character",
+    "target": "Header_Character",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      47.0,
+      307.0,
+      80.0
+    ],
+    "args": [
+      "\"Header_Character\"",
+      "\"Character\"",
+      "47",
+      "307",
+      "80"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_ID",
+    "target": "Header_ID",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      154.0,
+      307.0,
+      100.0
+    ],
+    "args": [
+      "\"Header_ID\"",
+      "\"ID\"",
+      "154",
+      "307",
+      "100"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_DecodingProgress",
+    "target": "Header_DecodingProgress",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      331.0,
+      307.0,
+      150.0
+    ],
+    "args": [
+      "\"Header_DecodingProgress\"",
+      "\"DecodingProgress\"",
+      "331",
+      "307",
+      "150"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_PalletStrikes",
+    "target": "Header_PalletStrikes",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      485.0,
+      307.0,
+      150.0
+    ],
+    "args": [
+      "\"Header_PalletStrikes\"",
+      "\"PalletStrikes\"",
+      "485",
+      "307",
+      "150"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_Rescues",
+    "target": "Header_Rescues",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      634.0,
+      307.0,
+      120.0
+    ],
+    "args": [
+      "\"Header_Rescues\"",
+      "\"Rescues\"",
+      "634",
+      "307",
+      "120"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_Heals",
+    "target": "Header_Heals",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      774.0,
+      307.0,
+      120.0
+    ],
+    "args": [
+      "\"Header_Heals\"",
+      "\"Heals\"",
+      "774",
+      "307",
+      "120"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_ContainmentTime",
+    "target": "Header_ContainmentTime",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurDataHeader",
+    "binding": null,
+    "geometry": [
+      894.0,
+      307.0,
+      176.0
+    ],
+    "args": [
+      "\"Header_ContainmentTime\"",
+      "\"ContainmentTime\"",
+      "894",
+      "307",
+      "176"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Player0Header",
+    "target": "Player0Header",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[0].PictureShownHeader",
+    "geometry": [
+      47.0,
+      354.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"Player0Header\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[0].PictureShownHeader\"",
+      "47",
+      "354",
+      "50",
+      "50",
+      "sizingMode: ImageSizingMode.Auto",
+      "stretch: \"Uniform\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Player1Header",
+    "target": "Player1Header",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[1].PictureShownHeader",
+    "geometry": [
+      47.0,
+      414.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"Player1Header\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[1].PictureShownHeader\"",
+      "47",
+      "414",
+      "50",
+      "50",
+      "sizingMode: ImageSizingMode.Auto",
+      "stretch: \"Uniform\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Player2Header",
+    "target": "Player2Header",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[2].PictureShownHeader",
+    "geometry": [
+      47.0,
+      473.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"Player2Header\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[2].PictureShownHeader\"",
+      "47",
+      "473",
+      "50",
+      "50",
+      "sizingMode: ImageSizingMode.Auto",
+      "stretch: \"Uniform\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Player3Header",
+    "target": "Player3Header",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[3].PictureShownHeader",
+    "geometry": [
+      47.0,
+      534.0,
+      50.0,
+      50.0
+    ],
+    "args": [
+      "\"Player3Header\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[3].PictureShownHeader\"",
+      "47",
+      "534",
+      "50",
+      "50",
+      "sizingMode: ImageSizingMode.Auto",
+      "stretch: \"Uniform\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurId0",
+    "target": "SurId0",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[0].Member.Name",
+    "geometry": [
+      115.0,
+      354.0
+    ],
+    "args": [
+      "\"SurId0\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[0].Member.Name\"",
+      "\"GameDataWindow.PlayerId\"",
+      "115",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurId1",
+    "target": "SurId1",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[1].Member.Name",
+    "geometry": [
+      115.0,
+      414.0
+    ],
+    "args": [
+      "\"SurId1\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[1].Member.Name\"",
+      "\"GameDataWindow.PlayerId\"",
+      "115",
+      "414"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurId2",
+    "target": "SurId2",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[2].Member.Name",
+    "geometry": [
+      115.0,
+      474.0
+    ],
+    "args": [
+      "\"SurId2\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[2].Member.Name\"",
+      "\"GameDataWindow.PlayerId\"",
+      "115",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "SurId3",
+    "target": "SurId3",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.PlayerId",
+    "binding": "CurrentGame.SurPlayerList[3].Member.Name",
+    "geometry": [
+      115.0,
+      534.0
+    ],
+    "args": [
+      "\"SurId3\"",
+      "\"Text\"",
+      "\"CurrentGame.SurPlayerList[3].Member.Name\"",
+      "\"GameDataWindow.PlayerId\"",
+      "115",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur0MachineDecoded",
+    "target": "Sur0MachineDecoded",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[0].Data.DecodingProgress",
+    "geometry": [
+      377.0,
+      354.0
+    ],
+    "args": [
+      "\"Sur0MachineDecoded\"",
+      "\"CurrentGame.SurPlayerList[0].Data.DecodingProgress\"",
+      "\"GameDataWindow.SurData\"",
+      "377",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur1MachineDecoded",
+    "target": "Sur1MachineDecoded",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[1].Data.DecodingProgress",
+    "geometry": [
+      377.0,
+      414.0
+    ],
+    "args": [
+      "\"Sur1MachineDecoded\"",
+      "\"CurrentGame.SurPlayerList[1].Data.DecodingProgress\"",
+      "\"GameDataWindow.SurData\"",
+      "377",
+      "414"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur2MachineDecoded",
+    "target": "Sur2MachineDecoded",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[2].Data.DecodingProgress",
+    "geometry": [
+      377.0,
+      474.0
+    ],
+    "args": [
+      "\"Sur2MachineDecoded\"",
+      "\"CurrentGame.SurPlayerList[2].Data.DecodingProgress\"",
+      "\"GameDataWindow.SurData\"",
+      "377",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur3MachineDecoded",
+    "target": "Sur3MachineDecoded",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[3].Data.DecodingProgress",
+    "geometry": [
+      377.0,
+      534.0
+    ],
+    "args": [
+      "\"Sur3MachineDecoded\"",
+      "\"CurrentGame.SurPlayerList[3].Data.DecodingProgress\"",
+      "\"GameDataWindow.SurData\"",
+      "377",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur0PalletStunTimes",
+    "target": "Sur0PalletStunTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[0].Data.PalletStrikes",
+    "geometry": [
+      531.0,
+      354.0
+    ],
+    "args": [
+      "\"Sur0PalletStunTimes\"",
+      "\"CurrentGame.SurPlayerList[0].Data.PalletStrikes\"",
+      "\"GameDataWindow.SurData\"",
+      "531",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur1PalletStunTimes",
+    "target": "Sur1PalletStunTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[1].Data.PalletStrikes",
+    "geometry": [
+      531.0,
+      413.0
+    ],
+    "args": [
+      "\"Sur1PalletStunTimes\"",
+      "\"CurrentGame.SurPlayerList[1].Data.PalletStrikes\"",
+      "\"GameDataWindow.SurData\"",
+      "531",
+      "413"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur2PalletStunTimes",
+    "target": "Sur2PalletStunTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[2].Data.PalletStrikes",
+    "geometry": [
+      531.0,
+      474.0
+    ],
+    "args": [
+      "\"Sur2PalletStunTimes\"",
+      "\"CurrentGame.SurPlayerList[2].Data.PalletStrikes\"",
+      "\"GameDataWindow.SurData\"",
+      "531",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur3PalletStunTimes",
+    "target": "Sur3PalletStunTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[3].Data.PalletStrikes",
+    "geometry": [
+      531.0,
+      534.0
+    ],
+    "args": [
+      "\"Sur3PalletStunTimes\"",
+      "\"CurrentGame.SurPlayerList[3].Data.PalletStrikes\"",
+      "\"GameDataWindow.SurData\"",
+      "531",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur0RescueTimes",
+    "target": "Sur0RescueTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[0].Data.Rescues",
+    "geometry": [
+      666.0,
+      354.0
+    ],
+    "args": [
+      "\"Sur0RescueTimes\"",
+      "\"CurrentGame.SurPlayerList[0].Data.Rescues\"",
+      "\"GameDataWindow.SurData\"",
+      "666",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur1RescueTimes",
+    "target": "Sur1RescueTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[1].Data.Rescues",
+    "geometry": [
+      666.0,
+      414.0
+    ],
+    "args": [
+      "\"Sur1RescueTimes\"",
+      "\"CurrentGame.SurPlayerList[1].Data.Rescues\"",
+      "\"GameDataWindow.SurData\"",
+      "666",
+      "414"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur2RescueTimes",
+    "target": "Sur2RescueTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[2].Data.Rescues",
+    "geometry": [
+      666.0,
+      474.0
+    ],
+    "args": [
+      "\"Sur2RescueTimes\"",
+      "\"CurrentGame.SurPlayerList[2].Data.Rescues\"",
+      "\"GameDataWindow.SurData\"",
+      "666",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur3RescueTimes",
+    "target": "Sur3RescueTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[3].Data.Rescues",
+    "geometry": [
+      666.0,
+      534.0
+    ],
+    "args": [
+      "\"Sur3RescueTimes\"",
+      "\"CurrentGame.SurPlayerList[3].Data.Rescues\"",
+      "\"GameDataWindow.SurData\"",
+      "666",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur0HealedTimes",
+    "target": "Sur0HealedTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[0].Data.Heals",
+    "geometry": [
+      809.0,
+      354.0
+    ],
+    "args": [
+      "\"Sur0HealedTimes\"",
+      "\"CurrentGame.SurPlayerList[0].Data.Heals\"",
+      "\"GameDataWindow.SurData\"",
+      "809",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur1HealedTimes",
+    "target": "Sur1HealedTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[1].Data.Heals",
+    "geometry": [
+      809.0,
+      414.0
+    ],
+    "args": [
+      "\"Sur1HealedTimes\"",
+      "\"CurrentGame.SurPlayerList[1].Data.Heals\"",
+      "\"GameDataWindow.SurData\"",
+      "809",
+      "414"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur2HealedTimes",
+    "target": "Sur2HealedTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[2].Data.Heals",
+    "geometry": [
+      809.0,
+      474.0
+    ],
+    "args": [
+      "\"Sur2HealedTimes\"",
+      "\"CurrentGame.SurPlayerList[2].Data.Heals\"",
+      "\"GameDataWindow.SurData\"",
+      "809",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur3HealedTimes",
+    "target": "Sur3HealedTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[3].Data.Heals",
+    "geometry": [
+      809.0,
+      534.0
+    ],
+    "args": [
+      "\"Sur3HealedTimes\"",
+      "\"CurrentGame.SurPlayerList[3].Data.Heals\"",
+      "\"GameDataWindow.SurData\"",
+      "809",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur0KiteTime",
+    "target": "Sur0KiteTime",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[0].Data.ContainmentTime",
+    "geometry": [
+      963.0,
+      354.0
+    ],
+    "args": [
+      "\"Sur0KiteTime\"",
+      "\"CurrentGame.SurPlayerList[0].Data.ContainmentTime\"",
+      "\"GameDataWindow.SurData\"",
+      "963",
+      "354"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur1KiteTime",
+    "target": "Sur1KiteTime",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[1].Data.ContainmentTime",
+    "geometry": [
+      963.0,
+      413.0
+    ],
+    "args": [
+      "\"Sur1KiteTime\"",
+      "\"CurrentGame.SurPlayerList[1].Data.ContainmentTime\"",
+      "\"GameDataWindow.SurData\"",
+      "963",
+      "413"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur2KiteTime",
+    "target": "Sur2KiteTime",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[2].Data.ContainmentTime",
+    "geometry": [
+      963.0,
+      474.0
+    ],
+    "args": [
+      "\"Sur2KiteTime\"",
+      "\"CurrentGame.SurPlayerList[2].Data.ContainmentTime\"",
+      "\"GameDataWindow.SurData\"",
+      "963",
+      "474"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Sur3KiteTime",
+    "target": "Sur3KiteTime",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.SurData",
+    "binding": "CurrentGame.SurPlayerList[3].Data.ContainmentTime",
+    "geometry": [
+      963.0,
+      534.0
+    ],
+    "args": [
+      "\"Sur3KiteTime\"",
+      "\"CurrentGame.SurPlayerList[3].Data.ContainmentTime\"",
+      "\"GameDataWindow.SurData\"",
+      "963",
+      "534"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunImage",
+    "target": "HunImage",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.HunPlayer.PictureShownHeader",
+    "geometry": [
+      1075.0,
+      295.0,
+      314.0,
+      96.0
+    ],
+    "args": [
+      "\"HunImage\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.HunPlayer.PictureShownHeader\"",
+      "1075",
+      "295",
+      "314",
+      "96",
+      "sizingMode: ImageSizingMode.FillContainer",
+      "stretch: \"UniformToFill\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunId",
+    "target": "HunId",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "GameDataWindow.PlayerId",
+    "binding": "CurrentGame.HunPlayer.Member.Name",
+    "geometry": [
+      1080.0,
+      357.0,
+      null,
+      35.0
+    ],
+    "args": [
+      "\"HunId\"",
+      "\"Text\"",
+      "\"CurrentGame.HunPlayer.Member.Name\"",
+      "\"GameDataWindow.PlayerId\"",
+      "1080",
+      "357",
+      "null",
+      "35"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_RemainingCiphers",
+    "target": "Header_RemainingCiphers",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunDataHeader",
+    "binding": null,
+    "geometry": [
+      1085.0,
+      404.0,
+      160.0
+    ],
+    "args": [
+      "\"Header_RemainingCiphers\"",
+      "\"RemainingCiphers\"",
+      "1085",
+      "404",
+      "160",
+      "\"GameDataWindow.HunDataHeader\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_PalletsDestroyed",
+    "target": "Header_PalletsDestroyed",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunDataHeader",
+    "binding": null,
+    "geometry": [
+      1085.0,
+      440.0,
+      160.0
+    ],
+    "args": [
+      "\"Header_PalletsDestroyed\"",
+      "\"PalletsDestroyed\"",
+      "1085",
+      "440",
+      "160",
+      "\"GameDataWindow.HunDataHeader\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_SurvivorHits",
+    "target": "Header_SurvivorHits",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunDataHeader",
+    "binding": null,
+    "geometry": [
+      1085.0,
+      475.0,
+      160.0
+    ],
+    "args": [
+      "\"Header_SurvivorHits\"",
+      "\"SurvivorHits\"",
+      "1085",
+      "475",
+      "160",
+      "\"GameDataWindow.HunDataHeader\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_TerrorShocks",
+    "target": "Header_TerrorShocks",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunDataHeader",
+    "binding": null,
+    "geometry": [
+      1085.0,
+      511.0,
+      160.0
+    ],
+    "args": [
+      "\"Header_TerrorShocks\"",
+      "\"TerrorShocks\"",
+      "1085",
+      "511",
+      "160",
+      "\"GameDataWindow.HunDataHeader\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "Header_Knockdowns",
+    "target": "Header_Knockdowns",
+    "kind": "Header",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunDataHeader",
+    "binding": null,
+    "geometry": [
+      1085.0,
+      548.0,
+      160.0
+    ],
+    "args": [
+      "\"Header_Knockdowns\"",
+      "\"Knockdowns\"",
+      "1085",
+      "548",
+      "160",
+      "\"GameDataWindow.HunDataHeader\""
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunMachineLeft",
+    "target": "HunMachineLeft",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunData",
+    "binding": "CurrentGame.HunPlayer.Data.RemainingCipher",
+    "geometry": [
+      1280.0,
+      405.0
+    ],
+    "args": [
+      "\"HunMachineLeft\"",
+      "\"CurrentGame.HunPlayer.Data.RemainingCipher\"",
+      "\"GameDataWindow.HunData\"",
+      "1280",
+      "405"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunPalletBroken",
+    "target": "HunPalletBroken",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunData",
+    "binding": "CurrentGame.HunPlayer.Data.PalletsDestroyed",
+    "geometry": [
+      1280.0,
+      442.0
+    ],
+    "args": [
+      "\"HunPalletBroken\"",
+      "\"CurrentGame.HunPlayer.Data.PalletsDestroyed\"",
+      "\"GameDataWindow.HunData\"",
+      "1280",
+      "442"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunHitTimes",
+    "target": "HunHitTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunData",
+    "binding": "CurrentGame.HunPlayer.Data.SurvivorHits",
+    "geometry": [
+      1280.0,
+      478.0
+    ],
+    "args": [
+      "\"HunHitTimes\"",
+      "\"CurrentGame.HunPlayer.Data.SurvivorHits\"",
+      "\"GameDataWindow.HunData\"",
+      "1280",
+      "478"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunTerrorShockTimes",
+    "target": "HunTerrorShockTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunData",
+    "binding": "CurrentGame.HunPlayer.Data.TerrorShocks",
+    "geometry": [
+      1280.0,
+      514.0
+    ],
+    "args": [
+      "\"HunTerrorShockTimes\"",
+      "\"CurrentGame.HunPlayer.Data.TerrorShocks\"",
+      "\"GameDataWindow.HunData\"",
+      "1280",
+      "514"
+    ]
+  },
+  {
+    "window": "GameDataWindow",
+    "legacy": "HunDownTimes",
+    "target": "HunDownTimes",
+    "kind": "Data",
+    "controlType": "Text",
+    "style": "GameDataWindow.HunData",
+    "binding": "CurrentGame.HunPlayer.Data.Knockdowns",
+    "geometry": [
+      1280.0,
+      547.0
+    ],
+    "args": [
+      "\"HunDownTimes\"",
+      "\"CurrentGame.HunPlayer.Data.Knockdowns\"",
+      "\"GameDataWindow.HunData\"",
+      "1280",
+      "547"
+    ]
+  },
+  {
+    "window": "ScoreSurWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "ScoreSurWindow",
+    "legacy": "SurTeamLogo",
+    "target": "SurTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.Logo",
+    "geometry": [
+      22.0,
+      18.0,
+      115.0,
+      114.0
+    ],
+    "args": [
+      "\"SurTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.Logo\"",
+      "22",
+      "18",
+      "115",
+      "114",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "ScoreSurWindow",
+    "legacy": "SurTeamName",
+    "target": "SurTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.TeamName",
+    "binding": "CurrentGame.SurTeam.Name",
+    "geometry": [
+      153.0,
+      34.0,
+      231.0,
+      null
+    ],
+    "args": [
+      "\"SurTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.SurTeam.Name\"",
+      "\"ScoreWindow.TeamName\"",
+      "153",
+      "34",
+      "231",
+      "null"
+    ]
+  },
+  {
+    "window": "ScoreSurWindow",
+    "legacy": "SurTeamMajorPoint",
+    "target": "SurTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMajorText",
+    "geometry": [
+      209.0,
+      86.0
+    ],
+    "args": [
+      "\"SurTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMajorText\"",
+      "\"ScoreWindow.MajorPoints\"",
+      "209",
+      "86"
+    ]
+  },
+  {
+    "window": "ScoreSurWindow",
+    "legacy": "GameScoresSur",
+    "target": "GameScoresSur",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMinorScoreText",
+    "geometry": [
+      389.0,
+      11.0,
+      64.0,
+      130.0
+    ],
+    "args": [
+      "\"GameScoresSur\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMinorScoreText\"",
+      "\"ScoreWindow.GameScores\"",
+      "389",
+      "11",
+      "64",
+      "130"
+    ]
+  },
+  {
+    "window": "ScoreHunWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "ScoreHunWindow",
+    "legacy": "HunTeamLogo",
+    "target": "HunTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.Logo",
+    "geometry": [
+      352.0,
+      18.0,
+      116.0,
+      114.0
+    ],
+    "args": [
+      "\"HunTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.Logo\"",
+      "352",
+      "18",
+      "116",
+      "114",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "ScoreHunWindow",
+    "legacy": "HunTeamName",
+    "target": "HunTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.TeamName",
+    "binding": "CurrentGame.HunTeam.Name",
+    "geometry": [
+      99.0,
+      33.0,
+      231.0,
+      null
+    ],
+    "args": [
+      "\"HunTeamName\"",
+      "\"Text\"",
+      "\"CurrentGame.HunTeam.Name\"",
+      "\"ScoreWindow.TeamName\"",
+      "99",
+      "33",
+      "231",
+      "null"
+    ]
+  },
+  {
+    "window": "ScoreHunWindow",
+    "legacy": "HunTeamMajorPoint",
+    "target": "HunTeamMajorPoint",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.MajorPoints",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMajorText",
+    "geometry": [
+      167.0,
+      85.0
+    ],
+    "args": [
+      "\"HunTeamMajorPoint\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMajorText\"",
+      "\"ScoreWindow.MajorPoints\"",
+      "167",
+      "85"
+    ]
+  },
+  {
+    "window": "ScoreHunWindow",
+    "legacy": "GameScoresHun",
+    "target": "GameScoresHun",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMinorScoreText",
+    "geometry": [
+      21.0,
+      10.0,
+      64.0,
+      130.0
+    ],
+    "args": [
+      "\"GameScoresHun\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMinorScoreText\"",
+      "\"ScoreWindow.GameScores\"",
+      "21",
+      "10",
+      "64",
+      "130"
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "BaseCanvas",
+    "target": "BaseCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BaseCanvas\"",
+      "\"The legacy Canvas is represented by FrontedWindowConfig.CanvasSettings and the fixed v3 BaseCanvas host.\""
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "MainTeamName",
+    "target": "HomeTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.ScoreGlobal_TeamName",
+    "binding": "HomeTeam.Name",
+    "geometry": [
+      13.0,
+      96.0,
+      144.0,
+      26.0
+    ],
+    "args": [
+      "\"MainTeamName\"",
+      "\"Text\"",
+      "\"HomeTeam.Name\"",
+      "\"ScoreWindow.ScoreGlobal_TeamName\"",
+      "13",
+      "96",
+      "144",
+      "26",
+      "targetName: \"HomeTeamName\""
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "AwayTeamName",
+    "target": "AwayTeamName",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.ScoreGlobal_TeamName",
+    "binding": "AwayTeam.Name",
+    "geometry": [
+      13.0,
+      155.0,
+      144.0,
+      null
+    ],
+    "args": [
+      "\"AwayTeamName\"",
+      "\"Text\"",
+      "\"AwayTeam.Name\"",
+      "\"ScoreWindow.ScoreGlobal_TeamName\"",
+      "13",
+      "155",
+      "144",
+      "null"
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "MainScoreTotal",
+    "target": "HomeScoreTotal",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.ScoreGlobal_Total",
+    "binding": "CurrentGame.MatchScore.HomeTotalMinorScore",
+    "geometry": [
+      1303.0,
+      89.0,
+      86.0,
+      null
+    ],
+    "args": [
+      "\"MainScoreTotal\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.HomeTotalMinorScore\"",
+      "\"ScoreWindow.ScoreGlobal_Total\"",
+      "1303",
+      "89",
+      "86",
+      "null",
+      "targetName: \"HomeScoreTotal\""
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "AwayScoreTotal",
+    "target": "AwayScoreTotal",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "ScoreWindow.ScoreGlobal_Total",
+    "binding": "CurrentGame.MatchScore.AwayTotalMinorScore",
+    "geometry": [
+      1302.0,
+      147.0,
+      87.0,
+      null
+    ],
+    "args": [
+      "\"AwayScoreTotal\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.AwayTotalMinorScore\"",
+      "\"ScoreWindow.ScoreGlobal_Total\"",
+      "1302",
+      "147",
+      "87",
+      "null"
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "HomeGlobalScoreRow",
+    "target": "HomeGlobalScoreRow",
+    "kind": "ScoreRow",
+    "controlType": "GlobalScoreRow",
+    "style": "ScoreWindow.ScoreGlobal_Data",
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HomeGlobalScoreRow\"",
+      "TeamType.HomeTeam",
+      "\"ScoreWindow.ScoreGlobal_Data\""
+    ]
+  },
+  {
+    "window": "ScoreGlobalWindow",
+    "legacy": "AwayGlobalScoreRow",
+    "target": "AwayGlobalScoreRow",
+    "kind": "ScoreRow",
+    "controlType": "GlobalScoreRow",
+    "style": "ScoreWindow.ScoreGlobal_Data",
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"AwayGlobalScoreRow\"",
+      "TeamType.AwayTeam",
+      "\"ScoreWindow.ScoreGlobal_Data\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "BpOverViewCanvas",
+    "target": "BpOverViewCanvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BpOverViewCanvas\"",
+      "\"The legacy overview Canvas is split into BpOverviewWindow/BaseCanvas.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurTeamLogo",
+    "target": "SurTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.SurTeam.Logo",
+    "geometry": [
+      42.0,
+      30.0,
+      85.0,
+      85.0
+    ],
+    "args": [
+      "\"SurTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.SurTeam.Logo\"",
+      "42",
+      "30",
+      "85",
+      "85",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurTeamNameInOverview",
+    "target": "SurTeamNameInOverview",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "WidgetsWindow.BpOverview_TeamName",
+    "binding": "CurrentGame.SurTeam.Name",
+    "geometry": [
+      0.0,
+      132.0,
+      166.0,
+      null
+    ],
+    "args": [
+      "\"SurTeamNameInOverview\"",
+      "\"Text\"",
+      "\"CurrentGame.SurTeam.Name\"",
+      "\"WidgetsWindow.BpOverview_TeamName\"",
+      "0",
+      "132",
+      "166",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunTeamNameInOverview",
+    "target": "HunTeamNameInOverview",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "WidgetsWindow.BpOverview_TeamName",
+    "binding": "CurrentGame.HunTeam.Name",
+    "geometry": [
+      960.0,
+      132.0,
+      166.0,
+      null
+    ],
+    "args": [
+      "\"HunTeamNameInOverview\"",
+      "\"Text\"",
+      "\"CurrentGame.HunTeam.Name\"",
+      "\"WidgetsWindow.BpOverview_TeamName\"",
+      "960",
+      "132",
+      "166",
+      "null",
+      "textWrapping: \"WrapWithOverflow\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunTeamLogo",
+    "target": "HunTeamLogo",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.HunTeam.Logo",
+    "geometry": [
+      1000.0,
+      30.0,
+      86.0,
+      85.0
+    ],
+    "args": [
+      "\"HunTeamLogo\"",
+      "\"Image\"",
+      "\"CurrentGame.HunTeam.Logo\"",
+      "1000",
+      "30",
+      "86",
+      "85",
+      "cornerRadius: 8",
+      "stretch: \"Fill\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunBanCurrent0",
+    "target": "HunBanCurrent0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentHunBannedList[0].HeaderImageSingleColor",
+    "geometry": [
+      644.0,
+      5.0,
+      145.0,
+      35.0
+    ],
+    "args": [
+      "\"HunBanCurrent0\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentHunBannedList[0].HeaderImageSingleColor\"",
+      "644",
+      "5",
+      "145",
+      "35",
+      "specialProperties: CurrentBanLock(\"Hun\", 0)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunBanCurrent1",
+    "target": "HunBanCurrent1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentHunBannedList[1].HeaderImageSingleColor",
+    "geometry": [
+      794.0,
+      5.0,
+      141.0,
+      35.0
+    ],
+    "args": [
+      "\"HunBanCurrent1\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentHunBannedList[1].HeaderImageSingleColor\"",
+      "794",
+      "5",
+      "141",
+      "35",
+      "specialProperties: CurrentBanLock(\"Hun\", 1)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunBanCurrentLock0",
+    "target": "HunBanCurrent0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunBanCurrentLock0\"",
+      "\"HunBanCurrent0\"",
+      "\"Folded into HunBanCurrent0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunBanCurrentLock1",
+    "target": "HunBanCurrent1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunBanCurrentLock1\"",
+      "\"HunBanCurrent1\"",
+      "\"Folded into HunBanCurrent1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrent3",
+    "target": "SurBanCurrent3",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[3].HeaderImageSingleColor",
+    "geometry": [
+      416.0,
+      5.0,
+      68.0,
+      35.0
+    ],
+    "args": [
+      "\"SurBanCurrent3\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[3].HeaderImageSingleColor\"",
+      "416",
+      "5",
+      "68",
+      "35",
+      "specialProperties: CurrentBanLock(\"Sur\", 3)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrent2",
+    "target": "SurBanCurrent2",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[2].HeaderImageSingleColor",
+    "geometry": [
+      340.0,
+      5.0,
+      71.0,
+      35.0
+    ],
+    "args": [
+      "\"SurBanCurrent2\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[2].HeaderImageSingleColor\"",
+      "340",
+      "5",
+      "71",
+      "35",
+      "specialProperties: CurrentBanLock(\"Sur\", 2)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrent1",
+    "target": "SurBanCurrent1",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[1].HeaderImageSingleColor",
+    "geometry": [
+      265.0,
+      5.0,
+      71.0,
+      35.0
+    ],
+    "args": [
+      "\"SurBanCurrent1\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[1].HeaderImageSingleColor\"",
+      "265",
+      "5",
+      "71",
+      "35",
+      "specialProperties: CurrentBanLock(\"Sur\", 1)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrent0",
+    "target": "SurBanCurrent0",
+    "kind": "Image",
+    "controlType": "Image",
+    "style": null,
+    "binding": "CurrentGame.CurrentSurBannedList[0].HeaderImageSingleColor",
+    "geometry": [
+      193.0,
+      5.0,
+      68.0,
+      35.0
+    ],
+    "args": [
+      "\"SurBanCurrent0\"",
+      "\"Image\"",
+      "\"CurrentGame.CurrentSurBannedList[0].HeaderImageSingleColor\"",
+      "193",
+      "5",
+      "68",
+      "35",
+      "specialProperties: CurrentBanLock(\"Sur\", 0)"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrentLock0",
+    "target": "SurBanCurrent0",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock0\"",
+      "\"SurBanCurrent0\"",
+      "\"Folded into SurBanCurrent0 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrentLock1",
+    "target": "SurBanCurrent1",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock1\"",
+      "\"SurBanCurrent1\"",
+      "\"Folded into SurBanCurrent1 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrentLock2",
+    "target": "SurBanCurrent2",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock2\"",
+      "\"SurBanCurrent2\"",
+      "\"Folded into SurBanCurrent2 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurBanCurrentLock3",
+    "target": "SurBanCurrent3",
+    "kind": "Folded",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurBanCurrentLock3\"",
+      "\"SurBanCurrent3\"",
+      "\"Folded into SurBanCurrent3 lock overlay metadata.\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurPick0",
+    "target": "SurPick0",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[0].Character.HalfImage",
+    "geometry": [
+      193.0,
+      65.0,
+      68.0,
+      110.0
+    ],
+    "args": [
+      "\"SurPick0\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[0].Character.HalfImage\"",
+      "193",
+      "65",
+      "68",
+      "110",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurPick1",
+    "target": "SurPick1",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[1].Character.HalfImage",
+    "geometry": [
+      265.0,
+      65.0,
+      71.0,
+      110.0
+    ],
+    "args": [
+      "\"SurPick1\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[1].Character.HalfImage\"",
+      "265",
+      "65",
+      "71",
+      "110",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurPick2",
+    "target": "SurPick2",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[2].Character.HalfImage",
+    "geometry": [
+      340.0,
+      65.0,
+      72.0,
+      110.0
+    ],
+    "args": [
+      "\"SurPick2\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[2].Character.HalfImage\"",
+      "340",
+      "65",
+      "72",
+      "110",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "SurPick3",
+    "target": "SurPick3",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.SurPlayerList[3].Character.HalfImage",
+    "geometry": [
+      416.0,
+      65.0,
+      68.0,
+      110.0
+    ],
+    "args": [
+      "\"SurPick3\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.SurPlayerList[3].Character.HalfImage\"",
+      "416",
+      "65",
+      "68",
+      "110",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "GameProgress",
+    "target": "GameProgress",
+    "kind": "Text",
+    "controlType": "GameProgressText",
+    "style": "WidgetsWindow.BpOverview_GameProgress",
+    "binding": null,
+    "geometry": [
+      471.0,
+      0.0,
+      178.0,
+      50.0
+    ],
+    "args": [
+      "\"GameProgress\"",
+      "\"GameProgressText\"",
+      "null",
+      "\"WidgetsWindow.BpOverview_GameProgress\"",
+      "471",
+      "0",
+      "178",
+      "50",
+      "zIndex: 1"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "GameScoresSur",
+    "target": "GameScoresSur",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "WidgetsWindow.BpOverview_GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentSurTeamMinorScoreText",
+    "geometry": [
+      495.0,
+      94.0,
+      52.0,
+      62.0
+    ],
+    "args": [
+      "\"GameScoresSur\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentSurTeamMinorScoreText\"",
+      "\"WidgetsWindow.BpOverview_GameScores\"",
+      "495",
+      "94",
+      "52",
+      "62"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "RatioChar",
+    "target": "RatioChar",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "WidgetsWindow.BpOverview_GameScores",
+    "binding": null,
+    "geometry": [
+      552.0,
+      89.0,
+      25.0,
+      62.0
+    ],
+    "args": [
+      "\"RatioChar\"",
+      "\"Text\"",
+      "null",
+      "\"WidgetsWindow.BpOverview_GameScores\"",
+      "552",
+      "89",
+      "25",
+      "62",
+      "staticText: \":\""
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "GameScoresHun",
+    "target": "GameScoresHun",
+    "kind": "Text",
+    "controlType": "Text",
+    "style": "WidgetsWindow.BpOverview_GameScores",
+    "binding": "CurrentGame.MatchScore.CurrentHunTeamMinorScoreText",
+    "geometry": [
+      583.0,
+      94.0,
+      52.0,
+      62.0
+    ],
+    "args": [
+      "\"GameScoresHun\"",
+      "\"Text\"",
+      "\"CurrentGame.MatchScore.CurrentHunTeamMinorScoreText\"",
+      "\"WidgetsWindow.BpOverview_GameScores\"",
+      "583",
+      "94",
+      "52",
+      "62"
+    ]
+  },
+  {
+    "window": "BpOverviewWindow",
+    "legacy": "HunPick",
+    "target": "HunPick",
+    "kind": "Image",
+    "controlType": "BorderedImage",
+    "style": null,
+    "binding": "CurrentGame.HunPlayer.Character.HalfImage",
+    "geometry": [
+      644.0,
+      45.0,
+      291.0,
+      130.0
+    ],
+    "args": [
+      "\"HunPick\"",
+      "\"BorderedImage\"",
+      "\"CurrentGame.HunPlayer.Character.HalfImage\"",
+      "644",
+      "45",
+      "291",
+      "130",
+      "sizingMode: ImageSizingMode.OverflowCrop",
+      "stretch: \"UniformToFill\"",
+      "clipToBounds: true"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "MapV2Canvas",
+    "target": "MapV2Canvas",
+    "kind": "Removed",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"MapV2Canvas\"",
+      "\"The legacy MapV2 Canvas is split into MapV2Window/BaseCanvas.\""
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Arms_Factory",
+    "target": "Arms_Factory",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      50.5
+    ],
+    "args": [
+      "\"Arms_Factory\"",
+      "\"ArmsFactory\"",
+      "50.5"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "The_Red_Church",
+    "target": "The_Red_Church",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      204.0
+    ],
+    "args": [
+      "\"The_Red_Church\"",
+      "\"TheRedChurch\"",
+      "204"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Sacred_Heart_Hospital",
+    "target": "Sacred_Heart_Hospital",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      359.0
+    ],
+    "args": [
+      "\"Sacred_Heart_Hospital\"",
+      "\"SacredHeartHospital\"",
+      "359"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Leo_s_Memory",
+    "target": "Leo_s_Memory",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      514.0
+    ],
+    "args": [
+      "\"Leo_s_Memory\"",
+      "\"LeosMemory\"",
+      "514"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Moonlit_River_Park",
+    "target": "Moonlit_River_Park",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      669.0
+    ],
+    "args": [
+      "\"Moonlit_River_Park\"",
+      "\"MoonlitRiverPark\"",
+      "669"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Lakeside_Village",
+    "target": "Lakeside_Village",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      824.0
+    ],
+    "args": [
+      "\"Lakeside_Village\"",
+      "\"LakesideVillage\"",
+      "824"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Eversleeping_Town",
+    "target": "Eversleeping_Town",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      979.0
+    ],
+    "args": [
+      "\"Eversleeping_Town\"",
+      "\"EversleepingTown\"",
+      "979"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Chinatown",
+    "target": "Chinatown",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      1134.0
+    ],
+    "args": [
+      "\"Chinatown\"",
+      "\"ChinaTown\"",
+      "1134"
+    ]
+  },
+  {
+    "window": "MapV2Window",
+    "legacy": "Darkwoods",
+    "target": "Darkwoods",
+    "kind": "MapV2",
+    "controlType": "MapV2Display",
+    "style": null,
+    "binding": null,
+    "geometry": [
+      1289.0
+    ],
+    "args": [
+      "\"Darkwoods\"",
+      "\"Darkwoods\"",
+      "1289"
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "MapBpCanvas",
+    "target": "MapBpCanvas",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"MapBpCanvas\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "PickedMap",
+    "target": "PickedMap",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"PickedMap\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "PickedMapName",
+    "target": "PickedMapName",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"PickedMapName\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "PickWord",
+    "target": "PickWord",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"PickWord\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "SurTeamName",
+    "target": "SurTeamName",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"SurTeamName\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "VS_Word",
+    "target": "VS_Word",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"VS_Word\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "HunTeamName",
+    "target": "HunTeamName",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"HunTeamName\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "BannedMap",
+    "target": "BannedMap",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BannedMap\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "BannedMapName",
+    "target": "BannedMapName",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BannedMapName\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  },
+  {
+    "window": "MapBpV1",
+    "legacy": "BanWord",
+    "target": "BanWord",
+    "kind": "Unsupported",
+    "controlType": null,
+    "style": null,
+    "binding": null,
+    "geometry": [],
+    "args": [
+      "\"BanWord\"",
+      "\"Legacy MapBpV1 is not supported by Designer v3 converter and was skipped.\""
+    ]
+  }
+]

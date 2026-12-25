@@ -74,6 +74,31 @@ public sealed class FrontedPackage
    if(!dir)entries.Add((e,dest));
   }
   if(!names.Contains("manifest.json"))throw new InvalidDataException("Manifest missing.");
+  var manifestEntry=zip.Entries.FirstOrDefault(e=>e.FullName.Equals("manifest.json",StringComparison.Ordinal));
+  if(manifestEntry is null||manifestEntry.Length==0||manifestEntry.Length>1024*1024)throw new InvalidDataException("Missing or oversized manifest.");
+  using(var m=manifestEntry.Open())
+  using(var parsed=JsonDocument.Parse(m,new JsonDocumentOptions{MaxDepth=64}))
+  {
+   var json=parsed.RootElement;
+   if(json.Str("Format")!="neo-bpsys-bpui"||json.Num("FormatVersion")!=3||json.Str("LayoutModel")!="WindowCentric"||json.Num("LayoutSchemaVersion")!=3)throw new InvalidDataException("Unsupported BPUI v3 format.");
+   var id=json.Str("PackageId")??throw new InvalidDataException("PackageId missing.");
+   if(id.Length<1||id.Length>200||id.Any(c=>!char.IsAsciiLetterOrDigit(c)&&c is not '.' and not '-' and not '_'))throw new InvalidDataException("Invalid PackageId.");
+   var declared=json.Get("Content").Items("Layouts").Concat(json.Get("Content").Items("CustomWindows")).ToArray();
+   if(declared.Length==0||declared.Length>256||declared.Select(x=>x.Str("Window")).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=declared.Length)throw new InvalidDataException("Invalid declared windows.");
+   foreach(var layout in declared){
+    var rel=layout.Str("Path")??throw new InvalidDataException("Missing layout path.");
+    if(!rel.StartsWith("FrontedLayouts/",StringComparison.Ordinal)||!rel.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Invalid layout path.");
+    var entry=zip.GetEntry(rel)??throw new InvalidDataException("Missing declared layout.");
+    if(entry.Length>16*1024*1024)throw new InvalidDataException("Layout too large.");
+    using var stream=entry.Open();using var reader=new StreamReader(stream);_=FrontedLayout.Parse(reader.ReadToEnd()); 
+   }
+   foreach(var resource in json.Get("Content").Items("Resources")){
+    var rel=resource.Str("Path")??throw new InvalidDataException("Missing resource path.");
+    if(!rel.StartsWith("resources/",StringComparison.Ordinal))throw new InvalidDataException("Invalid resource path.");
+    var entry=zip.GetEntry(rel)??throw new InvalidDataException("Missing declared resource.");
+    if(resource.Str("Sha256") is {Length:>0} hash){using var stream=entry.Open();if(!Convert.ToHexString(SHA256.HashData(stream)).Equals(hash,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Resource SHA256 mismatch.");}
+   }
+  }
   // Validate file-vs-directory collisions before extraction.
   foreach(var name in names)
   {
@@ -106,5 +131,6 @@ public sealed class FrontedPackage
   return path;
  }
 }
+
 
 

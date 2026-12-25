@@ -13,4 +13,5 @@
     <PackageReference Include="hyjiacan.pinyin4net" Version="4.1.1" />
     <PackageReference Include="F23.StringSimilarity" Version="7.0.1" />
   </ItemGroup>
+<ItemGroup><EmbeddedResource Include="LegacyBlueprintTable.json" LogicalName="NeoBPSys.LegacyBlueprintTable.json" /></ItemGroup>
 </Project>

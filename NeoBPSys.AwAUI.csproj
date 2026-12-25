@@ -5,12 +5,12 @@
     <AwAUIUseMarkup>false</AwAUIUseMarkup><RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishAot>true</PublishAot><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ServerGarbageCollection>false</ServerGarbageCollection><InvariantGlobalization>false</InvariantGlobalization>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><RestoreAdditionalProjectSources>$(MSBuildProjectDirectory)/vendor/local-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;UI/**/*.cs;Plugins/WebRenderer/WebBridge.cs"/>
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.6"/>
-    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.6"/>
+    <PackageReference Include="Luolan.AwA.FluentUI" Version="0.1.0-preview.4-local.20261225"/> <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.6"/>
     <ProjectReference Include="Core/Core.csproj" Condition="Exists('Core/Core.csproj')"/>
     <ProjectReference Include="Ocr/NeoBPSys.Ocr.csproj" Condition="Exists('Ocr/NeoBPSys.Ocr.csproj')"/> <ProjectReference Include="Frontend/Frontend.csproj" Condition="Exists('Frontend/Frontend.csproj')"/>
   </ItemGroup>
@@ -21,6 +21,8 @@
     <Content Include="reference/neo-bpsys-wpf/GameRule.json" Link="GameRule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>  <Content Include="Plugins/WebRenderer/artifacts/publish/**/*" Link="WebRenderer/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/> <Content Include="LICENSE;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
+
+
 
 
 

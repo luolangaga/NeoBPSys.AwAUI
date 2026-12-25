@@ -14,7 +14,7 @@ public interface ILocalOcr : IDisposable
 public sealed unsafe class NativeTesseractOcr : ILocalOcr
 {
     private readonly object _sync=new();
-    private nint _library,_api;
+    private nint _library,_api,_leptonica;
     private readonly delegate* unmanaged[Cdecl]<nint> _create;
     private readonly delegate* unmanaged[Cdecl]<nint,void> _delete;
     private readonly delegate* unmanaged[Cdecl]<nint,byte*,byte*,int> _init;
@@ -40,9 +40,15 @@ public sealed unsafe class NativeTesseractOcr : ILocalOcr
         throw new InvalidOperationException("Select the installed trusted Tesseract native runtime (absolute DLL path). No arbitrary DLL discovery.");
       string lib=trustedNativeLibrary is not null?Path.GetFullPath(trustedNativeLibrary):OperatingSystem.IsLinux()?"libtesseract.so.5":
          throw new PlatformNotSupportedException("Provide the trusted native Tesseract library for this platform.");
-      _library=NativeLibrary.Load(lib);
       try
       {
+        // Companion library shipped with upstream NuGet x64 package, loaded from the same explicit trusted path.
+        if(OperatingSystem.IsWindows()&&string.Equals(Path.GetFileName(lib),"tesseract50.dll",StringComparison.OrdinalIgnoreCase))
+        {
+          var dependency=Path.Combine(Path.GetDirectoryName(lib)!,"leptonica-1.82.0.dll");
+          if(File.Exists(dependency))_leptonica=NativeLibrary.Load(dependency);
+        }
+        _library=NativeLibrary.Load(lib);
         nint Export(string name)=>NativeLibrary.GetExport(_library,name);
         _create=(delegate* unmanaged[Cdecl]<nint>)Export("TessBaseAPICreate");
         _delete=(delegate* unmanaged[Cdecl]<nint,void>)Export("TessBaseAPIDelete");
@@ -70,7 +76,7 @@ public sealed unsafe class NativeTesseractOcr : ILocalOcr
       catch
       {
         if(_api!=0&&_delete!=null){_delete(_api);_api=0;}
-        NativeLibrary.Free(_library);_library=0;throw;
+        if(_library!=0){NativeLibrary.Free(_library);_library=0;}if(_leptonica!=0){NativeLibrary.Free(_leptonica);_leptonica=0;}throw;
       }
     }
     public Task<OcrTextBlockResult> RecognizeAsync(OcrFrame frame,int pageSegMode=11,bool words=false,CancellationToken cancellationToken=default)
@@ -127,6 +133,7 @@ public sealed unsafe class NativeTesseractOcr : ILocalOcr
       {
         if(_api!=0){_delete(_api);_api=0;}
         if(_library!=0){NativeLibrary.Free(_library);_library=0;}
+        if(_leptonica!=0){NativeLibrary.Free(_leptonica);_leptonica=0;}
       }
       GC.SuppressFinalize(this);
     }
