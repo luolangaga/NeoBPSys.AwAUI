@@ -8,6 +8,8 @@ namespace neo_bpsys_wpf.Core;
 /// </summary>
 public static class AppConstants
 {
+    static AppConstants() {}
+    static readonly string? CaptureProfileRoot = AppContext.GetData("NeoBPSys.CaptureProfileRoot") as string;
     /// <summary>
     /// 应用程序名称
     /// </summary>
@@ -33,13 +35,13 @@ public static class AppConstants
     /// 应用程序数据路径
     /// </summary>
     public static readonly string AppDataPath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), PortableAppName);
+        CaptureProfileRoot is {} testRoot ? Path.Combine(testRoot,"AppData") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), PortableAppName);
 
     /// <summary>
     /// 应用程序输出路径
     /// </summary>
     public static readonly string AppOutputPath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), PortableAppName);
+        CaptureProfileRoot is {} testRoot ? Path.Combine(testRoot,"Output") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), PortableAppName);
 
     /// <summary>
     /// 配置文件路径
@@ -64,7 +66,7 @@ public static class AppConstants
     /// <summary>
     /// 应用程序临时数据路径
     /// </summary>
-    public static readonly string AppTempPath = Path.Combine(Path.GetTempPath(), PortableAppName);
+    public static readonly string AppTempPath = CaptureProfileRoot is {} testRoot ? Path.Combine(testRoot,"Temp") : Path.Combine(Path.GetTempPath(), PortableAppName);
 
     /// <summary>
     /// v3 前台布局路径

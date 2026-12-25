@@ -4,6 +4,7 @@ using AwAUI.UI;
 using AwAUI.Platform;
 using System.Runtime.InteropServices;
 using NeoBPSys.AwAUI;
+if(args.Contains("--capture-test")||args.Contains("--self-test")) AppContext.SetData("NeoBPSys.CaptureProfileRoot",Path.Combine(Path.GetTempPath(),"NeoBPSys.AwAUI-Capture-"+Guid.NewGuid().ToString("N")));
 if(args.Contains("--self-test")){MainView.RunTourSpotlightChecks();MainView.RunClassicStartupPolicyChecks();return MatchDataPagesFixture.Run();}
 NeoApplication.CaptureTest=args.Contains("--capture-test"); if(!NeoApplication.CaptureTest)MainView.InitialPackageFile=args.FirstOrDefault(a=>a.EndsWith(".bpui",StringComparison.OrdinalIgnoreCase)); if(!NeoApplication.CaptureTest && MainView.InitialPackageFile is {} activation && neo_bpsys_wpf.Core.Services.PortableBpuiActivationRelay.TryForwardAsync(MainView.BpuiInstanceIdentity,activation).GetAwaiter().GetResult())return 0;
 var page=Array.IndexOf(args,"--page");if(page>=0 && page+1<args.Length)MainView.InitialPage=args[page+1];
