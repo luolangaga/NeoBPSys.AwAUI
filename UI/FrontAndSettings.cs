@@ -149,35 +149,14 @@ public sealed partial class MainView
     void OpenLayoutEditor(string key)=>OpenNativeLayoutEditor(key);
     static Node Setting(string label,Node control,string? description=null)=>new AwA.FluentUI.SettingsCard{Header=AppLocale.Text(label),Description=description,Content=control,IsActionIconVisible=false};
     Node Switch(bool value,Action<bool> set)=>new AwA.FluentUI.ToggleSwitch{IsOn=value,IsOnChanged=v=>{set(v);Refresh();},OnContent="",OffContent=""};
-    Node SettingsPage()=>Box("column",Tx("设置","heading"),
-      Setting("语言",new AwA.FluentUI.ComboBox("系统默认","简体中文","English","日本語"){Style="width:215px;",SelectedIndex=settings.Language==LanguageKey.System?0:locale.Value=="en-US"?2:locale.Value=="ja-JP"?3:1,SelectedIndexChanged=i=>{if(i>=0&&i<4)ChangeLanguage(new[]{"system","zh-CN","en-US","ja-JP"}[i]);}}),
-      new AwA.FluentUI.Expander{Header="关于",DefaultIsExpanded=true,Content=Box("column",Row(Pic(Path.Combine(AssetRoot,"icon.png"),48,48),Tx("Neo BP System · AwAUI","title")),Tx("原作者：零风PLFJY · GPL-3.0"),Tx("Powered by .NET 10 Native AOT & AwA.FluentUI"),
-        Setting("项目仓库",new AwA.FluentUI.HyperlinkButton("PLFJY/neo-bpsys-wpf","https://github.com/PLFJY/neo-bpsys-wpf/"){OnNavigate=uri=>_ = Platform.Launcher.LaunchUriAsync(uri)}),
-        Setting("版本更新",Btn("检查迁移版更新",OpenMigrationUpdateCheck),"迁移版尚未发布独立更新源，不会把 WPF 安装包当 AwAUI 更新安装。"),
-        Setting("检查预发行版本",Switch(settings.IsFindPreRelease,value=>{settings.IsFindPreRelease=value;PersistSettings();Refresh();})))},
-      Tx("常规","heading"),
-      Setting("浅色 / 深色",new AwA.FluentUI.ComboBox("浅色","深色"){Style="width:160px;",SelectedIndex=dark.Value?1:0,SelectedIndexChanged=i=>{dark.Value=i==1;ApplyTheme();}}),
-      Setting("页面切换动画",Switch(pageAnimations.Value,value=>{pageAnimations.Value=value;PersistSettings();})),
-      Setting("经典模式",ClassicModeStartupSettingsControl(),"切换后下次启动生效；当前比赛不会强制中断"),
-      Setting("记录全局禁用",Switch(recordGlobal.Value,val=>{recordGlobal.Value=val;PersistSettings();})),
-      Setting("允许角色重选",Switch(allowReselect.Value,val=>{allowReselect.Value=val;PersistSettings();})),
-      Setting("下一局免确认",Switch(skipNextConfirm.Value,val=>{skipNextConfirm.Value=val;PersistSettings();})),
-      Tx("数据及诊断","heading"),
-      Setting("存档目录",Row(Tx(customSaveDir.Value,"subtitle"),Btn("浏览",()=>_ = ChooseSaveDirectory()))),
-      Setting("保存时不再询问目录",Switch(settings.IsGameStateSaveDirectoryPromptSuppressed,value=>{settings.IsGameStateSaveDirectoryPromptSuppressed=value;PersistSettings();})),
-      FileAssociationCard(),Setting("配置目录",Btn("打开配置文件位置",()=>_ = OpenOwnDirectory(AppConstants.AppDataPath))),
-      Setting("对局输出目录",Btn("打开对局输出位置",()=>_ = OpenOwnDirectory(string.IsNullOrWhiteSpace(customSaveDir.Value)?AppConstants.AppOutputPath:customSaveDir.Value))),
-      Setting("日志目录",Btn("打开日志位置",()=>_ = OpenOwnDirectory(AppConstants.LogPath))),
-      Setting("日志级别",new AwA.FluentUI.ComboBox(Enum.GetNames<AppLogLevel>()){Style="width:160px;",SelectedIndex=Array.IndexOf(Enum.GetValues<AppLogLevel>(),settings.LogLevel),SelectedIndexChanged=i=>{if(i>=0&&i<Enum.GetValues<AppLogLevel>().Length){settings.LogLevel=Enum.GetValues<AppLogLevel>()[i];PersistSettings();Refresh();}}}),
-      Setting("内存回收",Btn("手动回收",()=>{GC.Collect();GC.WaitForPendingFinalizers();Report("已执行内存回收。");})),
-      Setting("产品导览及文档",Row(Btn("产品教程",ShowTour),Btn("查看原版文档",()=>_ = Platform.Launcher.LaunchUriAsync(new Uri("https://docs.bpsys.plfjy.top/"))))));
+    Node SettingsPage()=>OriginalSettingsPage();
     async Task OpenOwnDirectory(string dir){try{Directory.CreateDirectory(dir);await Platform.Launcher.LaunchUriAsync(new Uri(Path.GetFullPath(dir)+Path.DirectorySeparatorChar));}catch(Exception ex){Report(ex.Message);}}
     void ChangeLanguage(string value){try{settings.Language=value switch{"zh-CN"=>LanguageKey.zh_Hans,"en-US"=>LanguageKey.en_US,"ja-JP"=>LanguageKey.ja_JP,_=>LanguageKey.System};locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);var file=Path.Combine(ResourceRoot,"data",value=="zh-CN"?"CharacterList.json":$"CharacterList-{value}.json");ReloadCharacters();characterTransitions.SynchronizeImmediately();frontChanged?.Invoke();PersistSettings();Refresh();}catch(Exception ex){Report(ex.Message);}}
     async Task ChooseSaveDirectory(){try{var r=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="保存目录"});if(r.IsOk&&r.Value is {} folder){customSaveDir.Value=folder.Path??"";settings.IsGameStateSaveDirectoryPromptSuppressed=false;PersistSettings();}}catch(Exception ex){Report(ex.Message);}}
     void PersistFrontPackage(){if(NeoApplication.CaptureTest)return;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),packageDir.Value);}
     static void WriteOwnSettingsAtomic(string path,string value){string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(temp,value);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}}
     void RestoreFrontPackage(){if(NeoApplication.CaptureTest)return;try{var file=Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt");if(!File.Exists(file))return;var value=File.ReadAllText(file);if(Directory.Exists(value)&&Path.GetFullPath(value).StartsWith(Path.Combine(AppConstants.AppDataPath,"FrontedPackages")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)){_ = FrontedPackage.LoadDirectory(value);packageDir.Value=value;}}catch(Exception ex){Report(ex.Message);}}
-    void LoadSettings(){if(NeoApplication.CaptureTest)return;try{var path=Path.Combine(AppConstants.AppDataPath,"Settings.json");if(!File.Exists(path))return;settings=GameJson.ReadSettings(File.ReadAllText(path));recordGlobal.Value=settings.IsRecordGlobalBan;allowReselect.Value=settings.IsAllowCharacterReselect;pageAnimations.Value=settings.IsPageTransitionAnimationEnabled;skipNextConfirm.Value=settings.IsNextGameConfirmationSuppressed;customSaveDir.Value=settings.GameStateSaveDirectory??"";locale.Value=settings.Language switch {LanguageKey.en_US=>"en-US",LanguageKey.ja_JP=>"ja-JP",_=>"zh-CN"};}catch(Exception ex){Report("读取设置失败："+ex.Message);}}
+    void LoadSettings(){if(NeoApplication.CaptureTest)return;try{var path=Path.Combine(AppConstants.AppDataPath,"Settings.json");if(!File.Exists(path))return;settings=GameJson.ReadSettings(File.ReadAllText(path));RestoreSettingsAppearance();recordGlobal.Value=settings.IsRecordGlobalBan;allowReselect.Value=settings.IsAllowCharacterReselect;pageAnimations.Value=settings.IsPageTransitionAnimationEnabled;skipNextConfirm.Value=settings.IsNextGameConfirmationSuppressed;customSaveDir.Value=settings.GameStateSaveDirectory??"";locale.Value=settings.Language switch {LanguageKey.en_US=>"en-US",LanguageKey.ja_JP=>"ja-JP",_=>"zh-CN"};}catch(Exception ex){Report("读取设置失败："+ex.Message);}}
     void PersistSettings(){if(NeoApplication.CaptureTest)return;try{settings.IsRecordGlobalBan=recordGlobal.Value;settings.IsAllowCharacterReselect=allowReselect.Value;settings.IsNextGameConfirmationSuppressed=skipNextConfirm.Value;settings.IsPageTransitionAnimationEnabled=pageAnimations.Value;settings.GameStateSaveDirectory=customSaveDir.Value;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"Settings.json"),GameJson.WriteSettings(settings));}catch(Exception ex){Report(ex.Message);}}
     sealed class FrontBindings(MainView owner,DesignerPreviewState? preview=null):IFrontedBindingSource
     {
@@ -281,6 +260,7 @@ public sealed partial class MainView
       public FrontedMapDisplay? ResolveMap(string key){if(!(preview?.Game??owner.game).MapV2Dictionary.TryGetValue(key,out var map))return null;return new(map.MapName is {} m?MapNames[(int)m]:key,map.OperationTeam?.Name,map.IsCampVisible?map.OperationTeam?.Camp?.ToString():null,Image(map.ImageSource),map.IsVisuallyBanned,map.IsBreathing);}
     }
 }
+
 
 
 

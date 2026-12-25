@@ -40,6 +40,8 @@ public partial class Settings : ObservableObjectBase
     /// </summary>
     public bool IsClassicMode { get; set; } = false;
     public bool ShowSmartBpAutoFillOnGameData { get; set; } = false;
+    public bool? AwAThemeDark { get; set; }
+    public string? AwAOcrModelFolder { get; set; }
     public bool ExtensionWebRendererEnabled { get; set; } = true;
     public bool ExtensionTeamJsonMakerEnabled { get; set; } = true;
     public bool ExtensionGameStopwatchEnabled { get; set; } = true;
@@ -172,3 +174,4 @@ public partial class Settings : ObservableObjectBase
         private set => SetProperty(ref _cultureInfo, value);
     }
 }
+

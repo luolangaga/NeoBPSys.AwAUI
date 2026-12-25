@@ -60,7 +60,7 @@ public sealed partial class MainView : Component
     void Refresh(){revision.Value++;frontChanged?.Invoke();}
     void Report(string text){notice.Value=text;}
     void ApplyTheme(){if(Root is {} root)global::AwAUI.Themes.Fluent.FluentTheme.SetVariant(root,dark.Value?global::AwAUI.Themes.Fluent.FluentThemeVariant.Dark:global::AwAUI.Themes.Fluent.FluentThemeVariant.Light);}
-    void ToggleTheme(){dark.Value=!dark.Value;ApplyTheme();Refresh();}
+    void ToggleTheme()=>SetSettingsTheme(!dark.Peek());
     readonly State<bool> pinned=new(false);
     bool pinInFlight;
     async void TogglePin(){
@@ -166,14 +166,8 @@ public sealed partial class MainView : Component
     Node NavigationPane(Node content){
       navItems??=Navigation.Select(e=>new AwA.FluentUI.NavigationViewItem(e.Label,IconGlyph(e.Id)){Tag=e.Id}).ToArray();
       for(int i=0;i<navItems.Length;i++)navItems[i].Content=AppLocale.Text(Navigation[i].Label);
-      return new AwA.FluentUI.NavigationView{
-        MenuItems=navItems.Where(e=>(string?)e.Tag!="settings"&&(string?)e.Tag!="front").ToArray(),FooterMenuItems=navItems.Where(e=>(string?)e.Tag=="front"||(string?)e.Tag=="settings").ToArray(),
-        SelectedItem=navItems.FirstOrDefault(e=>(string?)e.Tag==page.Value),SelectionChanged=item=>{if(item.Tag is string target&&page.Value!=target)Go(target);},ItemInvoked=item=>{if(item.Tag is string target)NotifyTourNavigation(target);},
-        PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Left,OpenPaneLength=200,CompactPaneLength=48,
-        IsPaneOpen=pane.Value,IsPaneOpenChanged=value=>pane.Value=value,IsBackButtonVisible=false,IsSettingsVisible=false,
-        IsPaneToggleButtonVisible=true,Content=content,Style="flex:1;min-height:0;min-width:0;"
-      };
-    }
+        return SettingsNavigationHost(content);
+      }
     Node GlobalStrip(){
       var summary=Box("card summary",Row(Tx("当前求生者队伍："),RawText(game.SurTeam.Name)),
         Styled("row","justify-content:center;height:31px;",Btn("⇅ 交换阵营",()=>{game.Swap();Refresh();})),
