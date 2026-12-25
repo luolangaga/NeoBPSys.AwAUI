@@ -40,7 +40,7 @@ public sealed partial class MainView
  {
   try{
    if(nativeDesignerWindow is {} existing&&nativeDesigner is {} current){existing.Show();current.RequestWindowSwitch(key,force:!string.Equals(nativeDesignerScope,packageDir.Value,StringComparison.Ordinal));return;}
-   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true});var host=new DesignerContentHost();window.Content=host;
+   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-3800,-2500):null});var host=new DesignerContentHost();window.Content=host;
    void LoadEditor(string nextKey){
     FrontedPackage? pkg=null;FrontedResourceResolver resources;
     if(!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);
