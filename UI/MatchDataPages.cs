@@ -26,24 +26,71 @@ public sealed partial class MainView
     static string ColorCss(string value)=>value.Length==9?$"#{value[3..]}{value[1..3]}":value;
     static Div DataLabel(string label,Node content)=>Styled("column","gap:3px;min-width:110px;",Tx(label,"subtitle"),content);
     readonly PortableTeamMediaService teamMedia=new();
-    async Task DataPickImage(Action<string> apply)
+    async Task DataPickImage(Action<string> apply,Func<bool>? stillValid=null)
     {
         try
         {
             var sourceGame=game;
             var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择图片",AllowMultiple=false});
             if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} path)return;
-            var prepared=await teamMedia.PrepareImageAsync(path,FrontedImagePurpose.UiElement,allowCompression:true);
+            await DataHandleChosenImage(path,sourceGame,apply,stillValid);
+        }
+        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("图片选择失败："+ex.Message));}
+    }
+    // Split native picker from actual read-only safety decision so the same path can be exercised
+    // with synthetic fixture images, without opening the user's file picker.
+    async Task DataHandleChosenImage(string path,Game sourceGame,Action<string> apply,Func<bool>? stillValid=null)
+    {
+        bool Current()=>ReferenceEquals(game,sourceGame)&&(stillValid?.Invoke()??true);
+        try
+        {
+            var inspected=await Task.Run(()=>teamMedia.InspectSelectedImageAsync(path,FrontedImagePurpose.UiElement));
+            var validation=inspected.Validation;
+            if(validation.IsValid)
+            {
+                await DataPrepareAndApplyImage(inspected,false,sourceGame,apply,stillValid,null,false);
+                return;
+            }
+            if(validation.ErrorCode is not ("ImageTooLarge" or "ImageTooManyPixels"))throw new InvalidDataException(validation.ErrorCode+": "+validation.ErrorMessage);
             Root?.Host?.Dispatcher?.Post(()=>{
-                if(!ReferenceEquals(game,sourceGame)){Report("当前对局已变化，未替换图片");return;}
+                if(!Current()){Report("当前对局或队员已变化，未替换图片");return;}
+                var previous=modalOpen.Peek()?modalContent:null;
+                bool busy=false;
+                void Resume(){if(previous is not null)ShowModal(previous);else CloseModal();}
+                // Original TeamInfo compression workflow requires an explicit choice first.
+                // Do not decode, compress or write any managed copy until the user accepts.
+                ShowModal(()=>DataStack(Tx("压缩图片","heading"),
+                    Tx("所选图片超过队伍标志或选手照片的尺寸限制。可在保留原图的情况下压缩后应用。"),
+                    RawText($"{Path.GetFileName(inspected.FilePath)} · {inspected.Width} × {inspected.Height} · {validation.FileBytes/1024d:F0} KB","subtitle"),
+                    Tx($"图片限制：{FrontedLayoutLimits.MaxUiImageLongSide} px、{FrontedLayoutLimits.MaxUiImageBytes/1024d/1024d:F0} MiB。"),
+                    busy?new F.ProgressRing{IsIndeterminate=true,Diameter=20}:new F.Border(),
+                    DataRow(new F.Button(AppLocale.Text("取消"),_=>Resume()){Id="TeamImageCompressCancel",IsEnabled=!busy},
+                            new F.Button(AppLocale.Text("压缩并应用"),e=>{if(busy)return;busy=true;Refresh();_ = DataPrepareAndApplyImage(inspected,true,sourceGame,apply,stillValid,previous,true);}){Id="TeamImageCompressConfirm",IsAccent=true,IsEnabled=!busy})));
+            });
+        }
+        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("图片选择失败："+ex.Message));}
+    }
+    async Task DataPrepareAndApplyImage(InspectedTeamImage inspected,bool allowCompression,Game sourceGame,Action<string> apply,Func<bool>? stillValid,Func<Node>? previousModal,bool restoreModal)
+    {
+        try
+        {
+            var prepared=await Task.Run(()=>teamMedia.PrepareImageAsync(inspected.FilePath,FrontedImagePurpose.UiElement,allowCompression,expected:inspected));
+            Root?.Host?.Dispatcher?.Post(()=>{
+                if(restoreModal){if(previousModal is not null)ShowModal(previousModal);else CloseModal();}
+                if(!ReferenceEquals(game,sourceGame)||!(stillValid?.Invoke()??true)){Report("当前对局或队员已变化，未替换图片");return;}
                 apply(prepared.FilePath);Refresh();
                 if(prepared.Compression?.WasCompressed==true)
                     Report($"图片已安全压缩并保存副本：{prepared.Compression.OriginalBytes/1024d:F0} KB → {prepared.Compression.CompressedBytes/1024d:F0} KB（原图未修改）");
                 else Report("已保存图片副本（原图未修改）");
             });
         }
-        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("图片选择失败："+ex.Message));}
+        catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>{
+            if(restoreModal){if(previousModal is not null)ShowModal(previousModal);else CloseModal();}
+            Report("图片选择失败："+ex.Message);
+        });}
     }
+    Node TeamMediaImage(string? path,float width,float height,F.Stretch stretch=F.Stretch.Uniform)
+        =>DataFluentImage(teamMedia.ThumbnailOrOriginal(path),width,height,stretch);
     async Task DataImportTeam(Team team)
     {
         try
@@ -95,12 +142,22 @@ public sealed partial class MainView
             MatchDataActions.RemoveMember(team,member);Refresh();
         });
     }
+    bool DataMemberPresent(Member member)=>home.SurMemberList.Contains(member)||home.HunMemberList.Contains(member)||away.SurMemberList.Contains(member)||away.HunMemberList.Contains(member);
+    void DataConfirmClearMemberImage(Member member)
+    {
+        if(!member.IsImageValid||!DataMemberPresent(member))return;
+        var previous=modalContent;
+        void Resume(){if(previous is not null)ShowModal(previous);else CloseModal();}
+        ShowModal(()=>DataStack(Tx("移除照片","heading"),Tx("是否确认移除选手照片？原文件不会被删除。"),
+            DataRow(new F.Button(AppLocale.Text("取消"),_=>Resume()){Id="TeamMemberClearCancel"},
+                new F.Button(AppLocale.Text("移除照片"),_=>{if(DataMemberPresent(member))member.ImageUri=string.Empty;Resume();Refresh();}){Id="TeamMemberClearConfirm",IsAccent=true})));
+    }
     void DataMemberInfo(Member member)
     {
         string name=member.Name,id=member.GameId;
-        ShowModal(()=>Box("column",Tx("选手详情","heading"),Pic(member.Image?.FilePath,100,100),
+        ShowModal(()=>Box("column",Tx("选手详情","heading"),TourTarget(TeamMediaImage(member.Image?.FilePath,120,120,F.Stretch.Uniform),"TeamMemberPreview"),
             DataLabel("选手姓名",TourTarget(Field(name,s=>name=s),"MemberDialogName")),DataLabel("游戏 ID",TourTarget(Field(id,s=>id=s),"MemberDialogGameId")),
-            Row(Btn("选择选手照片",()=>_ = DataPickImage(path=>member.ImageUri=path)),Btn("清除照片",()=>{member.ImageUri=string.Empty;Refresh();})),
+            Row(TourTarget(DataIconButton(member.IsImageValid?"更换照片":"设置照片",F.Symbol.Add,()=>_ = DataPickImage(path=>member.ImageUri=path,()=>DataMemberPresent(member)),""),"TeamMemberSetPhoto"),new F.Button(AppLocale.Text("移除照片"),_=>DataConfirmClearMemberImage(member)){Id="TeamMemberClearPhoto",IsEnabled=member.IsImageValid}),
             Row(TourTarget(Btn("取消",CloseModal),"MemberDialogCancel"),TourTarget(Btn("保存",()=>{member.Name=name.Trim();member.GameId=id.Trim();CloseModal();Refresh();},"btn btn-primary"),"MemberDialogSave"))));
     }
     // The upstream Card.xaml uses padding 10, bottom/right margin 10, corner radius 8, no explicit border.
@@ -168,8 +225,8 @@ public sealed partial class MainView
               DataIconButton("应用颜色",F.Symbol.Accept,()=>DataApplyColor(team),"width:102px;height:30px;"),
               DataIconButton("恢复默认",F.Symbol.Undo,()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;dataTeamColorDrafts.Remove(team);Refresh();},"width:102px;height:30px;")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;margin-top:6px;"},
             Tx("","subtitle")){Spacing=0},
-        new F.StackPanel(TourTarget(DataIconButton("设置队伍logo",F.Symbol.Edit,()=>_ = DataPickImage(path=>team.ImageUri=path),"width:132px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamLogoButton":"AwayTeamLogoButton"),
-            new F.Border(DataFluentImage(team.Logo?.FilePath,70,70,F.Stretch.UniformToFill)){Style="margin:10px 0 10px 20px;",Width=70,Height=70,CornerRadius=8},
+        new F.StackPanel(TourTarget(DataIconButton("设置队伍logo",F.Symbol.Edit,()=>_ = DataPickImage(path=>team.ImageUri=path,()=>ReferenceEquals(team,home)||ReferenceEquals(team,away)),"width:132px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamLogoButton":"AwayTeamLogoButton"),
+            new F.Border(TeamMediaImage(team.Logo?.FilePath,70,70,F.Stretch.UniformToFill)){Style="margin:10px 0 10px 20px;",Width=70,Height=70,CornerRadius=8},
             new F.Border(RawText(AppLocale.Text("当前状态：")+AppLocale.Text(CampLabel(team.Camp)))){Width=150,Style="margin-left:20px;"}){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Style="align-items:center;"},
         TourTarget(DataStack(DataRoster(team,Camp.Sur),DataRoster(team,Camp.Hun)),team.TeamType==TeamType.HomeTeam?"HomePlayerListPanel":"AwayPlayerListPanel")),"width:464px;max-width:100%;");
     void DataApplyColor(Team team)
