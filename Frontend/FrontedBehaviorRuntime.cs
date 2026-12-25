@@ -7,12 +7,12 @@ using System.Text.Json;
 namespace NeoBPSys.AwAUI.Frontend;
 
 /// <summary>Native AOT interpreter for the original FrontedBehaviors V1 JSON graph.</summary>
-public sealed class FrontedBehaviorRuntime : IDisposable
+public sealed partial class FrontedBehaviorRuntime : IDisposable
 {
     public sealed record Event(string Name,IReadOnlyDictionary<string,object?> Payload,string? Source);
     sealed record Entry(string Guid,string Display,JsonElement Behavior);
-    sealed record Context(Entry Entry,Event Event);
-    sealed record Run(CancellationTokenSource Cancel,bool Loop);
+    sealed record Context(Entry Entry,Event Event,Event? StartEvent=null,Event? StopEvent=null);
+    sealed record Run(CancellationTokenSource Cancel,bool Loop,Event? StartEvent=null);
 
     readonly Entry[] entries;
     readonly HashSet<string> subscribedEvents=new(StringComparer.Ordinal);
@@ -30,6 +30,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
     static readonly ConcurrentDictionary<FrontedBehaviorRuntime,byte> ActiveRuntimes=new();
     public static void Publish(string eventType,IReadOnlyDictionary<string,object?> payload,string? source=null)=>Published?.Invoke(eventType,payload,source);
     public static bool HasEventSubscribers(string eventType){foreach(var active in ActiveRuntimes)if(active.Key.subscribedEvents.Contains(eventType))return true;return false;}
+    public void CancelActiveAnimations(){lock(gate){foreach(var run in runs.Values)try{run.Cancel.Cancel();}catch(ObjectDisposedException){}runs.Clear();exits.Clear();}Signal();}
     public static void StopAllLoops(){foreach(var runtime in ActiveRuntimes.Keys)runtime.StopLoops();}
     void StopLoops(){foreach(var entry in entries.Where(e=>Str(e.Behavior,"Kind")=="Loop")){var context=new Context(entry,new Event("Manual.StopAllLoops",new Dictionary<string,object?>(),"AwAUI"));if(runs.TryGetValue(RunKey(context),out var run)&&run.Loop)StopLoop(context);}}
     public static FrontedBehaviorRuntime Load(string path)=>new(JsonDocument.Parse(File.ReadAllText(path)));
@@ -79,10 +80,11 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         visuals.TryGetValue(Key(guid,part,layer),out var v)?new Dictionary<string,string>(v):EmptyVisual;
     static object? Resolve(string expression,Context c)
     {
-        if(expression.StartsWith("Event.",StringComparison.Ordinal))
+        if(expression.StartsWith("Event.",StringComparison.Ordinal)||expression.StartsWith("StartEvent.",StringComparison.Ordinal)||expression.StartsWith("StopEvent.",StringComparison.Ordinal))
         {
-            var key=expression[6..];return c.Event.Payload.TryGetValue(key,out var v)?v:c.Event.Payload.TryGetValue(expression,out v)?v:null;
+            var payload=expression.StartsWith("StartEvent.",StringComparison.Ordinal)?c.StartEvent?.Payload:expression.StartsWith("StopEvent.",StringComparison.Ordinal)?c.StopEvent?.Payload:c.Event.Payload;var key=expression[(expression.IndexOf('.')+1)..];return payload is not null&&(payload.TryGetValue(key,out var v)||payload.TryGetValue(expression,out v)||payload.TryGetValue("Event."+key,out v))?v:null;
         }
+        if(expression.StartsWith("Context.",StringComparison.Ordinal))return expression[8..] switch{"TriggerEventType"=>c.Event.Name,"CurrentControlDisplayName"=>c.Entry.Display,"BehaviorGuid"=>c.Entry.Guid,_=>null};
         return expression;
     }
     static string Text(object? v)=>v switch {null=>"",bool b=>b?"true":"false",JsonElement j when j.ValueKind==JsonValueKind.True=>"true",JsonElement j when j.ValueKind==JsonValueKind.False=>"false",IFormattable f=>f.ToString(null,CultureInfo.InvariantCulture),_=>v.ToString()??""};
@@ -222,7 +224,8 @@ public sealed class FrontedBehaviorRuntime : IDisposable
                 if(policy=="IgnoreIfRunning"&&old.Loop)return;
                 try{old.Cancel.Cancel();}catch(ObjectDisposedException){}
             }
-            run=new(new CancellationTokenSource(),loop);runs[id]=run;
+            run=new(new CancellationTokenSource(),loop,c.Event);runs[id]=run;
+            if(loop)c=c with{StartEvent=c.Event};
             if(transition)exits[c.Entry.Guid]=run;
         }
         if(transition)Signal();
@@ -276,7 +279,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         {
             var stop=new Run(new CancellationTokenSource(),false);
             lock(gate){if(disposed){stop.Cancel.Dispose();return;}runs[id]=stop;}
-            _=StopAsync(c,id,stop);
+            _=StopAsync(c with {StartEvent=run.StartEvent,StopEvent=c.Event},id,stop);
         }
     }
     async Task StopAsync(Context c,string id,Run run)
@@ -292,7 +295,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         var edges=Arr(graph,"Connections").ToArray();var visited= new ConcurrentDictionary<string,byte>(StringComparer.Ordinal);
         var start=nodes.Values.FirstOrDefault(n=>Str(n,"NodeType")=="flow.start");
         if(start.ValueKind!=JsonValueKind.Object)return;
-        int steps=0;
+        int steps=0;var pending=new ConcurrentBag<Task>();
         async Task Walk(JsonElement node)
         {
             token.ThrowIfCancellationRequested();if(Interlocked.Increment(ref steps)>1000)throw new InvalidDataException("Behavior graph traversal limit");
@@ -315,13 +318,16 @@ public sealed class FrontedBehaviorRuntime : IDisposable
                     await Out("Out").ConfigureAwait(false);break;
                 case "flow.delay":await Task.Delay(Math.Clamp(Int(p,"DurationMs",0),0,60000),token).ConfigureAwait(false);await Out("Out").ConfigureAwait(false);break;
                 case "action.setProperty": case "action.resetProperty": case "action.animateProperty":
-                    await Action(type,p,ctx,token).ConfigureAwait(false);await Out("Out").ConfigureAwait(false);break;
+                    var resolver=new NumericResolver(nodes,edges,ctx);
+                    try{var action=Action(type,node,p,ctx,resolver,token);if(type=="action.animateProperty"&&Str(p,"WaitForCompletion","true").Equals("false",StringComparison.OrdinalIgnoreCase))pending.Add(action);else await action.ConfigureAwait(false);}catch(InvalidDataException error){Diagnostic?.Invoke(error.Message);}
+                    await Out("Out").ConfigureAwait(false);break;
+                case "action.log":Diagnostic?.Invoke(Str(p,"Message"));await Out("Out").ConfigureAwait(false);break;
                 default:Diagnostic?.Invoke("Unsupported graph node: "+type);break;
             }
         }
-        await Walk(start).ConfigureAwait(false);
+        try{await Walk(start).ConfigureAwait(false);}finally{await Task.WhenAll(pending).ConfigureAwait(false);}
     }
-    async Task Action(string kind,JsonElement p,Context c,CancellationToken token)
+    async Task Action(string kind,JsonElement node,JsonElement p,Context c,NumericResolver resolver,CancellationToken token)
     {
         string target=Str(p,"Target","Self"),guid=c.Entry.Guid;string? part=null;
         if(target.StartsWith("guid:",StringComparison.OrdinalIgnoreCase))guid=target[5..];
@@ -337,8 +343,8 @@ public sealed class FrontedBehaviorRuntime : IDisposable
             Signal();return;
         }
         void Set(string value){token.ThrowIfCancellationRequested();if(disposed)return;visuals.GetOrAdd(key,_=>new(StringComparer.OrdinalIgnoreCase))[property]=value;Signal();}
-        if(kind=="action.setProperty"){Set(Str(p,"Value"));return;}
-        string from=Str(p,"From","0"),to=Str(p,"To");
+        if(kind=="action.setProperty"){Set(resolver.ResolveAction(node,"Value"));return;}
+        string from=resolver.ResolveAction(node,"From","0"),to=resolver.ResolveAction(node,"To");
         int duration=Math.Clamp(Int(p,"DurationMs",0),0,60000);
         if(!TryNumber(from,out var a,out var unit)||!TryNumber(to,out var b,out var unit2)||unit!=unit2)
         {Set(to);return;}
@@ -351,7 +357,7 @@ public sealed class FrontedBehaviorRuntime : IDisposable
                 await Task.Delay(16,token).ConfigureAwait(false);
                 double x=Math.Clamp(timer.Elapsed.TotalMilliseconds/duration,0,1);
                 string easing=Str(p,"Easing","Linear");
-                double f=easing switch{"EaseIn"=>x*x,"EaseOut"=>1-(1-x)*(1-x),"EaseInOut"=>x<.5?2*x*x:1-Math.Pow(-2*x+2,2)/2,_=>x};
+                double f=InterpolateProgress(easing,x);
                 Set((a+(b-a)*f).ToString("0.####",CultureInfo.InvariantCulture)+unit);
             }
             Set(to);
@@ -377,6 +383,8 @@ public sealed class FrontedBehaviorRuntime : IDisposable
         // All graph JsonElements are held by the runtime and collected on release.
     }
 }
+
+
 
 
 

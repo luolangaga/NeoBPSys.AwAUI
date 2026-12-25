@@ -1,0 +1,45 @@
+PASS math.add original output
+PASS math.add flow continued
+PASS math.subtract original output
+PASS math.subtract flow continued
+PASS math.multiply original output
+PASS math.multiply flow continued
+PASS math.divide original output
+PASS math.divide flow continued
+PASS math.modulo original output
+PASS math.modulo flow continued
+PASS math.negate original output
+PASS math.negate flow continued
+PASS math.abs original output
+PASS math.abs flow continued
+PASS math.min original output
+PASS math.min flow continued
+PASS math.max original output
+PASS math.max flow continued
+PASS math.clamp original output
+PASS math.clamp flow continued
+PASS math.round original output
+PASS math.round flow continued
+PASS math.floor original output
+PASS math.floor flow continued
+PASS math.ceil original output
+PASS math.ceil flow continued
+PASS connected event value percent
+PASS event fallback
+PASS original expression parser
+PASS reject relative percentage on opacity
+PASS reject graph cycle
+PASS reject divide by zero
+PASS Linear interpolation exact
+PASS SineInOut interpolation exact
+PASS CubicOut interpolation exact
+PASS CubicIn interpolation exact
+PASS CubicInOut interpolation exact
+PASS BackOut interpolation exact
+PASS nonwaiting animate continues flow before finishing
+PASS nonwaiting animation reaches endpoint
+PASS loop start event preserved
+PASS loop repeated stage has start event context
+PASS loop stop resolves both trigger payloads
+PASS preview cancellation retains intermediate state
+FINISHED

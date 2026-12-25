@@ -146,7 +146,7 @@ public sealed partial class MainView {
   Node HelpDialog()=>new F.ContentDialog{IsOpen=helpOpen.Value,IsOpenChanged=v=>helpOpen.Value=v,Content=new Div{Style="display:flex;flex-direction:column;gap:10px;",Children=[new Text("动画节点编辑器帮助"){Style="font-size:20px;font-weight:600;"},TextLabel("从左侧添加节点。拖动节点改变位置；从输出端拖到输入端（或先点输出、再点输入）建立真实连线。蓝色为流程，紫色为数值。选中动画属性节点后在右侧编辑目标、时长、缓动等。"),TextLabel("预览使用合成比赛，不会改变直播；各阶段可独立运行。保存应用全部阶段并兼容内置行为图。"),Button("AnimationHelpClose","关闭",()=>helpOpen.Value=false)]},Width=500};
   protected override Node Build(){
    _=revision.Value;var tabs=model.Stages.Select((s,i)=>(Node)new F.Button(s.Label,_=>ChooseStage(i)){Id="AnimationTab-"+s.Graph,IsAccent=stageIndex.Value==i,IsSubtle=stageIndex.Value!=i,Style="height:36px;"}).ToArray();
-   var toolbar=Row(Button("AnimationDelete","删除节点",RemoveSelected),Button("AnimationDuplicate","复制节点",DuplicateSelected),Button("AnimationStartEnd","添加开始/结束",()=>Apply(()=>model.StartEnd(Stage))),Button("AnimationRunPreview","运行预览",()=>RunPreview(Stage)),Button("AnimationStopPreview","停止预览",()=>{ResetPreview();Log("已停止预览");}),Button("AnimationResetTarget","重置当前目标",ResetCurrentTarget),Button("AnimationResetAll","重置全部",ResetPreview),Button("AnimationValidate","校验",Validate),Button("AnimationUndo","撤销",()=>Apply(model.Document.Undo)),Button("AnimationRedo","重做",()=>Apply(model.Document.Redo)),Button("AnimationSave","保存",()=>Save(),true));
+   var toolbar=Row(Button("AnimationDelete","删除节点",RemoveSelected),Button("AnimationDuplicate","复制节点",DuplicateSelected),Button("AnimationStartEnd","添加开始/结束",()=>Apply(()=>model.StartEnd(Stage))),Button("AnimationRunPreview","运行预览",()=>RunPreview(Stage)),Button("AnimationStopPreview","停止预览",()=>{runtime?.CancelActiveAnimations();Log("已停止预览");}),Button("AnimationResetTarget","重置当前目标",ResetCurrentTarget),Button("AnimationResetAll","重置全部",ResetPreview),Button("AnimationValidate","校验",Validate),Button("AnimationUndo","撤销",()=>Apply(model.Document.Undo)),Button("AnimationRedo","重做",()=>Apply(model.Document.Redo)),Button("AnimationSave","保存",()=>Save(),true));
    var children=new List<Node>{};
    if(model.Kind=="Loop")children.Add(Row(Button("AnimationPreviewStart","预览开始动画",()=>RunPreview("StartGraph")),Button("AnimationPreviewLoopOnce","预览循环一次",()=>RunPreview("LoopGraph")),Button("AnimationStartLoop","开始循环预览",()=>RunPreview("LoopStart")),Button("AnimationStopLoop","停止循环预览",()=>RunPreview("LoopStop")),Button("AnimationPreviewStop","预览停止动画",()=>RunPreview("StopGraph")),Button("AnimationPreviewReset","重置预览",ResetPreview)));
    children.Add(new Div{Id="AnimationTabs",Style="display:flex;flex-direction:row;align-items:center;gap:4px;height:44px;flex-shrink:0;border-bottom:1px solid #8886;",Children=[..tabs]});
@@ -159,6 +159,7 @@ public sealed partial class MainView {
   }
  }
 }
+
 
 
 
