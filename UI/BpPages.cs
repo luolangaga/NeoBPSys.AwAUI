@@ -11,31 +11,55 @@ public sealed partial class MainView
     readonly State<int> bpSlot=new(0),pickCamp=new(0),mapTeam=new(0);
     readonly State<bool> globalBanView=new(false), showUnavailable=new(false);
     static readonly string[] MapNames=["军工厂","红教堂","圣心医院","里奥的回忆","月亮河公园","湖景村","永眠镇","唐人街","不归林"];
-    readonly State<int> mapBanTeam=new(0);
+    readonly State<int> mapBanTeam=new(1);
+    readonly MapBpOperations mapOps=new();
+    // Built-in map artwork uses fixed trusted resource paths; cache only these lazy-loaded sources.
+    // A retained page can reuse these without re-opening image sources on each map operation.
+    readonly Dictionary<string,ImageSource> mapImageSources=new(StringComparer.OrdinalIgnoreCase);
+    Node MapAssetPic(AssetImage? asset,float width,float height)
+    {
+      string w=width.ToString(System.Globalization.CultureInfo.InvariantCulture),h=height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+      if(asset is null)return new Div{Style=$"width:{w}px;height:{h}px;flex-shrink:0;"};
+      ImageSource? Source(string path){
+        if(mapImageSources.TryGetValue(path,out var cached))return cached;
+        if(!File.Exists(path))return null;
+        if(mapImageSources.Count>=32)mapImageSources.Clear();
+        return mapImageSources[path]=ImageSource.FromFile(path);
+      }
+      if(Source(asset.FilePath) is not {} image)return new Div{Style=$"width:{w}px;height:{h}px;flex-shrink:0;"};
+      var children=new List<Node>{new Image{Source=image,Style="width:100%;height:100%;object-fit:cover;"+(asset.Grayscale?"filter:grayscale(100%);":"")}};
+      if(asset.OverlayPath is {} overlay&&Source(overlay) is {} mark)children.Add(new Image{Source=mark,Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;"});
+      return new Div{Style=$"position:relative;width:{w}px;height:{h}px;flex-shrink:0;overflow:hidden;",Children=[..children]};
+    }
     Node MapPage()
     {
-      string MapLabel(MapV2 m)=>m.MapName is {} n?MapNames[(int)n]:"未选择";
+      string MapLabel(MapV2 m)=>m.MapName is {} n?AppLocale.Key("Game."+n,n.ToString()):"";
+      string TeamLabel(Team team)=>AppLocale.Key("Common."+team.TeamType,team.TeamType==TeamType.HomeTeam?"主队":"客队")+" - "+team.Name;
+      string Label(string key,string fallback)=>AppLocale.Key("Bp."+key,fallback);
       Team TeamFrom(int index)=>index==0?home:away;
       var maps=new[]{new MapV2(null)}.Concat(game.MapV2Dictionary.Values).ToArray();
-      Node TeamSelector(State<int> state)=>new AwA.FluentUI.ComboBox(home.Name,away.Name){Style="width:180px;",SelectedIndex=state.Value,SelectedIndexChanged=i=>{if(i>=0&&i<=1)state.Value=i;}};
-      void SetMap(MapV2 map){if(!map.CanBePicked)return;game.PickMap(map.MapName,TeamFrom(mapTeam.Value));game.PickedMap=map.MapName;Refresh();}
-      void BanMap(MapV2 map,bool value){if(!map.CanBeBanned&&value)return;map.IsBanned=value;map.OperationTeam=value?TeamFrom(mapBanTeam.Value):null;Refresh();}
+      Node TeamSelector(State<int> state,string id)=>new AwA.FluentUI.ComboBox(TeamLabel(home),TeamLabel(away)){Id=id,Style="width:93px;min-width:93px;max-width:230px;height:35px;",SelectedIndex=state.Value,SelectedIndexChanged=i=>{if(i>=0&&i<=1)state.Value=i;}};
+      Node TeamRow(State<int> state,string id)=>Styled("row","flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:8px;",RawText(Label("OperateTeam","操作队伍：")),TeamSelector(state,id));
+      Node MapSwitch(string label,bool value,Action<bool> set)=>new AwA.FluentUI.ToggleSwitch{OnContent=label,OffContent=label,IsOn=value,Style="width:auto;min-width:0;",IsOnChanged=v=>{set(v);Refresh();}};
+      Node MapIconButton(string label,AwA.FluentUI.Symbol icon,Action click)=>new AwA.FluentUI.Button{Style="height:31px;",Children=[Styled("row","flex-wrap:nowrap;gap:8px;",new AwA.FluentUI.SymbolIcon(icon){Size=16},RawText(label))],OnClick=_=>click()};
+      AssetImage? NormalPreview(MapV2 m)=>m.MapName is {} n?ImageHelper.GetImageSourceFromName(ImageSourceKey.map,n.ToString()):null;
+      AssetImage? BanPreview(MapV2 m){var image=NormalPreview(m);var mark=ImageHelper.GetImageSourceFromName(ImageSourceKey.map,"BanMark");return image is null?null:image with {Grayscale=true,OverlayPath=mark?.FilePath};}
+      void SetMap(MapV2 map){if(!mapOps.Pick(game,map.MapName,TeamFrom(mapTeam.Value)))return;Refresh();}
       Node MapBanButton(MapV2 map,bool global=false)=>new AwA.FluentUI.ToggleButton{
-         IsChecked=global?map.IsGloballyDisabled:map.IsBanned,IsEnabled=global?map.CanBeGloballyDisabled:map.CanBeBanned,Style="margin:0 10px 10px 0;",
-         Children=[Box("column",AssetPic(map.ImageSource,276,73,"cover"),Tx(MapLabel(map)))],
-         IsCheckedChanged=v=>{if(global){if(!map.CanBeGloballyDisabled)return;map.IsGloballyDisabled=v==true;if(map.IsGloballyDisabled){map.IsBanned=false;map.OperationTeam=null;}Refresh();}else BanMap(map,v==true);}
+         Key=(global?"global-":"ban-")+map.MapName,Id=(global?"GlobalMap-":"BanMap-")+map.MapName,
+         IsChecked=global?map.IsGloballyDisabled:map.IsBanned,IsEnabled=global?map.CanBeGloballyDisabled:map.CanBeBanned,Style="width:300px;height:108px;flex-shrink:0;margin:0;padding:5px 11px;",
+         Children=[Styled("column","gap:5px;align-items:center;width:276px;",MapAssetPic(BanPreview(map),276,73),new Text(MapLabel(map)){Style="font-size:14px;text-align:center;width:276px;"})],
+         IsCheckedChanged=v=>{if(global)mapOps.GlobalDisable(game,map.MapName,v==true);else mapOps.Ban(game,map.MapName,v==true,TeamFrom(mapBanTeam.Value));Refresh();}
       };
-      return Box("column",
-        Card("地图BP",Row(new AwA.FluentUI.ToggleSwitch{Header="显示选图边框",IsOn=shared.IsMapV2Breathing,IsOnChanged=v=>{shared.IsMapV2Breathing=v;Refresh();}},
-          new AwA.FluentUI.ToggleSwitch{Header="显示阵营",IsOn=shared.IsMapV2CampVisible,IsOnChanged=v=>{shared.IsMapV2CampVisible=v;Refresh();}},
-          Btn("重置地图BP",()=>Confirm("重置地图BP","是否清除选图、禁图及全局禁用？",()=>{game.ResetMapBp();Refresh();})))),
-        Card("选择地图",Row(Tx("操作队伍"),TeamSelector(mapTeam)),new AwA.FluentUI.ComboBox{
-           ItemsSource=maps,Style="width:400px;",SelectedIndex=Array.FindIndex(maps,m=>m.MapName==game.PickedMap),IsItemEnabled=obj=>obj is MapV2 m&&m.CanBePicked,ItemText=obj=>obj is MapV2 m?MapLabel(m):"",
-           ItemTemplate=obj=>obj is MapV2 m?Row(AssetPic(m.ImageSource,200,53,"cover"),Tx(MapLabel(m))):Tx(""),
+      Node GlobalDialog()=>Box("column",new Text(Label("GlobalDisableMap","全局禁用地图")){Class="heading"},Styled("wrap","gap:10px;max-height:500px;overflow-y:auto;",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,true)).ToArray()),Btn("关闭",CloseModal));
+      var first=Styled("card","height:50px;padding:10px;margin-bottom:10px;margin-right:16px;justify-content:center;gap:0;",Styled("row","align-items:center;flex-wrap:nowrap;gap:10px;",MapSwitch(Label("ShowPickingBorder","待选框开关"),shared.IsMapV2Breathing,v=>shared.IsMapV2Breathing=v),MapSwitch(Label("ShowCamp","显示阵营"),shared.IsMapV2CampVisible,v=>shared.IsMapV2CampVisible=v),MapIconButton(Label("ResetMapBP","重置地图BP"),AwA.FluentUI.Symbol.Undo,()=>Confirm(Label("ResetMapBP","重置地图BP"),"是否清除选图、禁图和全局禁用？",()=>{mapOps.Reset(game);Refresh();}))));
+      var pick=Styled("card","height:137px;padding:10px;margin-right:6px;gap:10px;",new Text(Label("PickMap","地图选择")){Class="title"},TeamRow(mapTeam,"MapPickTeam"),new AwA.FluentUI.ComboBox{
+           Id="PickMapCombobox",ItemsSource=maps,Style="width:400px;height:38px;max-width:100%;align-self:flex-start;",SelectedIndex=Array.FindIndex(maps,m=>m.MapName==game.PickedMap),IsItemEnabled=obj=>obj is MapV2 m&&m.CanBePicked,ItemText=obj=>obj is MapV2 m?MapLabel(m):"",
+           ItemTemplate=obj=>obj is MapV2 m&&m.MapName!=null?Styled("row","flex-wrap:nowrap;gap:20px;",MapAssetPic(NormalPreview(m),200,53),new Text(MapLabel(m)){Style="font-size:16px;"}):new Text(""),
            SelectionChanged=obj=>{if(obj is MapV2 m)SetMap(m);}
-        }),
-        Card("禁用地图",Row(Btn("全局禁用地图",()=>ShowModal(()=>Box("column",Tx("全局禁用地图","heading"),Box("wrap",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,true)).ToArray()),Btn("关闭",CloseModal)))),Tx("操作队伍"),TeamSelector(mapBanTeam)),
-           Box("wrap",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,false)).ToArray())));
+        });
+      var ban=Styled("card","padding:10px;margin-right:6px;gap:10px;",Styled("row","flex-wrap:nowrap;justify-content:space-between;gap:10px;align-items:center;",Styled("row","flex-wrap:nowrap;gap:10px;",new Text(Label("BanMap","地图禁用")){Class="title"},MapIconButton(Label("GlobalDisableMap","全局禁用地图"),AwA.FluentUI.Symbol.Cancel,()=>ShowModal(GlobalDialog))),TeamRow(mapBanTeam,"MapBanTeam")),Styled("wrap","gap:10px;",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,false)).ToArray()));
+      return Box("column",first,pick,ban);
     }
     Node CharacterTile(Character c,Action chosen,bool unavailable)
     {

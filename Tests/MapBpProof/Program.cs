@@ -1,0 +1,22 @@
+using neo_bpsys_wpf.Core.Enums;
+using neo_bpsys_wpf.Core.Models;
+using NeoBPSys.AwAUI;
+var h=new Team(Camp.Sur,TeamType.HomeTeam);var a=new Team(Camp.Hun,TeamType.AwayTeam);
+var game=new Game(h,a,GameProgress.Free);var o=new MapBpOperations();
+var count=0;
+void Check(bool ok,string label){if(!ok)throw new Exception(label);Console.WriteLine("PASS "+label);count++;}
+MapV2 Get(Map m)=>game.MapV2Dictionary[m.ToString()];
+Check(o.Pick(game, Map.ArmsFactory,a)&&game.PickedMap==Map.ArmsFactory&&Get(Map.ArmsFactory).IsPicked&&ReferenceEquals(Get(Map.ArmsFactory).OperationTeam,a),"pick away side");
+Check(!o.Ban(game,Map.ArmsFactory,true,h)&&!o.GlobalDisable(game,Map.ArmsFactory,true),"picked map locks other operations");
+Check(o.Ban(game,Map.TheRedChurch,true,h)&&game.BannedMap==Map.TheRedChurch&&ReferenceEquals(Get(Map.TheRedChurch).OperationTeam,h),"ban home side");
+Check(o.Ban(game,Map.SacredHeartHospital,true,a)&&game.BannedMap==Map.SacredHeartHospital&&ReferenceEquals(Get(Map.SacredHeartHospital).OperationTeam,a),"ban away side");
+Check(o.Ban(game,Map.SacredHeartHospital,false,a)&&game.BannedMap==Map.TheRedChurch&&Get(Map.SacredHeartHospital).OperationTeam is null,"unban updates legacy last");
+Check(o.GlobalDisable(game,Map.TheRedChurch,true)&&Get(Map.TheRedChurch).IsGloballyDisabled&&!Get(Map.TheRedChurch).IsBanned&&Get(Map.TheRedChurch).OperationTeam is null&&game.BannedMap is null,"global disable clears local ban and projection");
+Check(!o.Pick(game,Map.TheRedChurch,h)&&!o.Ban(game,Map.TheRedChurch,true,h),"global exclusion");
+Check(o.GlobalDisable(game,Map.TheRedChurch,false)&&Get(Map.TheRedChurch).CanBePicked,"global restore");
+Check(o.Pick(game,Map.TheRedChurch,h)&&!Get(Map.ArmsFactory).IsPicked&&Get(Map.ArmsFactory).OperationTeam is null&&game.PickedMap==Map.TheRedChurch,"move pick to home");
+Check(o.Pick(game,null,a)&&game.PickedMap is null&&game.MapV2Dictionary.Values.All(m=>!m.IsPicked),"clear picked map");
+Check(o.GlobalDisable(game,Map.LeosMemory,true)&&o.Ban(game,Map.ArmsFactory,true,h),"mixed local/global");
+o.Reset(game);
+Check(game.PickedMap is null&&game.BannedMap is null&&game.MapV2Dictionary.Values.All(m=>!m.IsPicked&&!m.IsBanned&&!m.IsGloballyDisabled&&m.OperationTeam is null),"reset all map states");
+Console.WriteLine($"RESULT {count}/{count}");
