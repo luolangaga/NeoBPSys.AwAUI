@@ -58,7 +58,14 @@ try{
     await File.WriteAllTextAsync(updateConfig,"""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","currentVersion":"1.0.0","manifestUrl":"https://fixture.invalid/manifest.json"}""");
     var available=await updates.CheckAsync();
     Check(available.Status=="available"&&available.Latest=="2.0.0"&&available.Notes?.Host=="fixture.invalid","configured own product metadata-only update");
-    updateManifest="""{"schemaVersion":1,"product":"neo-bpsys-wpf","version":"99.0.0"}""";
+    updateManifest="""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","version":"2.0.0","releaseNotesMarkdown":"# Release\n- Actual change\n<script>not executed</script>"}""";
+      var withNotes=await updates.CheckAsync();
+      Check(withNotes.Status=="available"&&withNotes.ReleaseNotesMarkdown?.Contains("Actual change")==true,"release note Markdown from correct product manifest preserved as literal text");
+      updateManifest="""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","version":"2.0.0","releaseNotesMarkdown":123}""";
+      Check((await updates.CheckAsync()).ReleaseNotesMarkdown is null,"malformed release notes ignored without blocking version metadata");
+      updateManifest="{\"schemaVersion\":1,\"product\":\"NeoBPSys.AwAUI\",\"version\":\"2.0.0\",\"releaseNotesMarkdown\":\""+new string('x',32769)+"\"}";
+      Check((await updates.CheckAsync()).ReleaseNotesMarkdown is null,"oversized release notes ignored while preserving bounded manifest");
+      updateManifest="""{"schemaVersion":1,"product":"neo-bpsys-wpf","version":"99.0.0"}""";
     Check((await updates.CheckAsync()).Status=="invalid","original WPF release product rejected");
     updateManifest="""{"schemaVersion":1,"product":"NeoBPSys.AwAUI","version":"1.0.0","releaseNotesUrl":"https://elsewhere.invalid/exec.exe"}""";
     var current=await updates.CheckAsync();

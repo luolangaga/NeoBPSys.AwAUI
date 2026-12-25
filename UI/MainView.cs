@@ -203,9 +203,9 @@ public sealed partial class MainView : Component
     };
     Node HomePage()=>Box("home-layout",
        Styled("hero",$"height:{Math.Max(120,(viewportW.Value-(pane.Value?200:48))*289d/810d).ToString(CultureInfo.InvariantCulture)}px;",new Image{Source=ImageSource.FromFile(Path.Combine(AssetRoot,"HomePageHeader.png")),Style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;"},
-          Box("hero-info",Tx("neo-bpsys-wpf","hero-title"),Tx("新一代的第五人格BP软件","hero-desc"),
-              Row(new AwA.FluentUI.HyperlinkButton("⌁ 前往官网","https://bpsys.plfjy.top/"){OnNavigate=uri=>_ = Platform.Launcher.LaunchUriAsync(uri),Style="color:#d3d3d3;font-size:12px;"},new AwA.FluentUI.HyperlinkButton("⌁ 查看文档","https://docs.bpsys.plfjy.top/"){OnNavigate=uri=>_ = Platform.Launcher.LaunchUriAsync(uri),Style="color:#d3d3d3;font-size:12px;"}))),
-       Styled("home-notes","margin:10px;",new AwA.FluentUI.Expander{Header="更新公告",DefaultIsExpanded=false,Content=Tx("原版上游 3.2.7；本项目正在进行原生 AwAUI 迁移。")}),
+          Box("hero-info",RawText("neo-bpsys-wpf","hero-title"),Tx("新一代的第五人格BP软件","hero-desc"),
+              Styled("row hero-links","gap:8px;",HomeLink("前往官网","https://bpsys.plfjy.top/"),HomeLink("查看文档","https://docs.bpsys.plfjy.top/")))),
+       Styled("home-notes","margin:10px;",HomeReleaseNotesExpander()),
        Styled("row","position:absolute;right:26px;bottom:22px;",AnnouncementBadge()));
     string ProgressName(GameProgress p){int value=(int)p;if(value<0)return "自由对局";if(value>=10)return $"第5局加赛{(value%2==0?"上":"下")}半";if(isBo3.Value&&value>=6)return $"第3局加赛{(value%2==0?"上":"下")}半";return $"第{value/2+1}局{(value%2==0?"上":"下")}半";}
     void OpenProgress()=>ShowModal(()=>Box("column",Tx("对局进程","heading"),Row(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>Btn(ProgressName((GameProgress)i),()=>{game.GameProgress=(GameProgress)i;CloseModal();Refresh();})).ToArray()),Btn("取消",CloseModal)));

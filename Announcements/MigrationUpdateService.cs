@@ -6,7 +6,7 @@ namespace neo_bpsys_wpf.Services;
 public sealed class MigrationUpdateService(Func<HttpClient> clientFactory,string configPath)
 {
     public const string ProductId="NeoBPSys.AwAUI";
-    public sealed record Result(string Status,string? Current=null,string? Latest=null,Uri? Notes=null,MigrationUpdatePackage? Package=null);
+    public sealed record Result(string Status,string? Current=null,string? Latest=null,Uri? Notes=null,MigrationUpdatePackage? Package=null,string? ReleaseNotesMarkdown=null);
     public async Task<Result> CheckAsync(CancellationToken cancellationToken=default)
     {
         try
@@ -39,7 +39,8 @@ public sealed class MigrationUpdateService(Func<HttpClient> clientFactory,string
                SafeHttps(metadata["url"]?.GetValue<string>(),out var packageUri)&&
                SameOrigin(manifestUri,packageUri)&&string.IsNullOrEmpty(packageUri.Fragment))
                 package=new MigrationUpdatePackage(latest.ToString(),packageUri,digest,size);
-            return new(latest>current?"available":"current",current.ToString(),latest.ToString(),notes,package);
+            string? body=manifest["releaseNotesMarkdown"] is JsonValue value && value.TryGetValue<string>(out var markdown) && markdown.Length<=32768 ? markdown : null;
+            return new(latest>current?"available":"current",current.ToString(),latest.ToString(),notes,package,body);
         }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or FormatException){return new("unavailable");}
     }
     internal static bool ValidHash(string? value,out string normalized)

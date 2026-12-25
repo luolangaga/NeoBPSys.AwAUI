@@ -69,9 +69,9 @@ protected override string? GlobalStyleSheet => """
 .modal{width:600px;max-width:90%;max-height:86%;display:flex;flex-direction:column;padding:18px;gap:10px;background-color:#fafafa;border-radius:8px;border:1px solid #999;overflow-y:auto}
 .app-dark .modal{background-color:#2b2b2b;border-color:#555}
 .hero{height:289px;position:relative;border-radius:0;overflow:hidden;background-color:#202020;flex-shrink:0}.home-content{padding:0;overflow:hidden;background:transparent}.home-layout{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;width:100%;height:100%}.app .fwtb-icon{width:25px;height:25px;margin-left:5px;margin-right:14px}.app .fwtb-title{font-size:14px}.app .fl-nav-side .fl-nav-row{height:40px;min-height:40px;padding-left:16px;gap:20px}.app .fl-nav-side{background:transparent}.app-dark .fl-nav-page,.app-dark .fl-nav-body{background:#202020}.app-dark .fl-navigation{background:#202020;border:0}
-.hero-info{position:absolute;left:35px;bottom:35px;color:#fff;gap:8px;display:flex;flex-direction:column}
-.hero-title{font-size:25px;color:#fff;font-weight:500}
-.hero-desc{font-size:15px;color:#fff}
+.hero-info{position:absolute;left:35px;bottom:35px;color:#fff;gap:10px;display:flex;flex-direction:column}
+.hero-title{font-size:27px;color:#fff;font-weight:400}
+.hero-desc{font-size:15px;color:#fff}.home-notes .af-expand-header{min-height:54px}.home-announcement-count{display:flex;align-items:center;justify-content:center;padding:1px 4px;border-radius:10px;background:#0078d4;color:white;font-size:11px;font-weight:600}
 .notice{padding:6px 12px;background-color:#0078d420;border-radius:4px;color:#1264a3}
 .app-dark .notice{color:#a2dcff}
 .app .fl-nav-body{padding:0;gap:0;border:0;border-radius:0;overflow:hidden;background:transparent}

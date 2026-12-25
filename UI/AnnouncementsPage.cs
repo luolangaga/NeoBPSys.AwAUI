@@ -32,7 +32,11 @@ public sealed partial class MainView
     {
         _=announcementRevision.Value;
         int count=AnnouncementsService.UnseenCount;
-        return Btn(count>0?$"🔔 公告 ({count})":"🔔 公告",OpenAnnouncements);
+        var bell=new AwA.FluentUI.PathIcon("M12 2a5 5 0 0 0-5 5v3c0 2.2-1 4.3-2.6 5.8A1.2 1.2 0 0 0 5.2 18h13.6a1.2 1.2 0 0 0 .8-2.2A8 8 0 0 1 17 10V7a5 5 0 0 0-5-5Zm0 1.5A3.5 3.5 0 0 1 15.5 7v3c0 2.6 1 4.8 2.6 6.5H5.9A9.8 9.8 0 0 0 8.5 10V7A3.5 3.5 0 0 1 12 3.5ZM9.8 19.5a2.4 2.4 0 0 0 4.4 0l-1.4-.5a.9 .9 0 0 1-1.6 0Z"){Size=16};
+        var button=new AwA.FluentUI.Button{Children=[bell,Tx("公告")],OnClick=_=>OpenAnnouncements(),Style="width:74px;height:31px;gap:6px;"};
+        var wrapper=Styled("row","position:relative;",button);
+        if(count>0)wrapper.Children.Add(Styled("home-announcement-count","position:absolute;right:-9px;top:-9px;min-width:20px;height:20px;pointer-events:none;",RawText(count>99?"99+":count.ToString(CultureInfo.InvariantCulture))));
+        return wrapper;
     }
     void OpenAnnouncements()
     {
@@ -111,6 +115,8 @@ public sealed partial class MainView
     readonly State<long> migrationUpdateBytes=new(0);
     readonly State<int> migrationUpdateRevision=new(0);
     Uri? migrationUpdateNotes;
+    readonly State<string?> migrationReleaseNotes=new((string?)null);
+    readonly State<string?> migrationReleaseVersion=new((string?)null);
     MigrationUpdatePackage? migrationUpdatePackage;
     MigrationUpdateStaging? migrationStaging;
     CancellationTokenSource? migrationDownloadCancellation;
@@ -157,11 +163,11 @@ public sealed partial class MainView
     async Task CheckMigrationUpdates()
     {
         if(migrationUpdateBusy.Value||migrationDownloadCancellation is not null)return;
-        migrationUpdateBusy.Value=true;migrationUpdateNotes=null;migrationUpdatePackage=null;migrationVerifiedPath=null;migrationUpdateBytes.Value=0;
+        migrationUpdateBusy.Value=true;migrationUpdateNotes=null;migrationReleaseNotes.Value=null;migrationReleaseVersion.Value=null;migrationUpdatePackage=null;migrationVerifiedPath=null;migrationUpdateBytes.Value=0;
         migrationUpdateStatus.Value="正在检查…";migrationUpdateRevision.Value++;
         try{
             var checker=new MigrationUpdateService(()=>new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(6)}){Timeout=TimeSpan.FromSeconds(12)},MigrationFeedConfig);
-            var result=await checker.CheckAsync();migrationUpdateNotes=result.Notes;migrationUpdatePackage=result.Package;
+            var result=await checker.CheckAsync();migrationUpdateNotes=result.Notes;migrationUpdatePackage=result.Package;migrationReleaseNotes.Value=result.ReleaseNotesMarkdown;migrationReleaseVersion.Value=result.Latest;
             migrationUpdateStatus.Value=result.Status switch{
                 "unpublished"=>"当前为 3.2.7 功能基线的 AwAUI 迁移版本。尚未配置正式发行源。",
                 "available" when result.Package is not null=>$"发现已固定 SHA-256 的新版：{result.Latest}（当前 {result.Current}）。",
