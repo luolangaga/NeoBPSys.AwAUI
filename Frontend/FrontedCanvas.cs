@@ -49,6 +49,8 @@ public sealed partial class FrontedCanvas : Component
  protected override void OnMount()
  {
   mounted=true;
+  // A transparent Win32 composition swap chain still needs a transparent AwA app root.
+  if(TrackWindowSize&&Layout.AllowsTransparency&&Root?.RootElement is {} rootElement){rootElement.SetStyleOverride("background-color","transparent");rootElement.SetStyleOverride("background","transparent");}
   if(TrackWindowSize && Root is {} root)root.LayoutCompleted+=OnLayout;
   Bindings.Changed+=Changed;
   RegisterFonts();
@@ -328,6 +330,7 @@ public sealed partial class FrontedCanvas : Component
  }
 
 }
+
 
 
 

@@ -49,7 +49,7 @@ public sealed partial class MainView
       try{if(empty)await selection.CommitEmptyBanAsync(camp,slot,false);else await selection.BanCharacterAsync(camp,slot,c,false);Refresh();}
       catch(Exception ex){Report(ex.Message);}
     }
-    sealed class SelectorDraft { public string Text=""; public Character? Candidate; public Character? LastCommitted; public string? Error; }
+    sealed class SelectorDraft { readonly State<string> text=new(""); public string Text{get=>text.Value;set=>text.Value=value;} public Character? Candidate; public Character? LastCommitted; public string? Error; }
     readonly Dictionary<string,SelectorDraft> selectorDrafts=new(StringComparer.Ordinal);
     Node SelectorCard(string key,Camp camp,Character? selected,Func<Character,bool> disabled,Action<Character?,bool> commit,bool active=true,bool simple=false)
     {
@@ -65,9 +65,10 @@ public sealed partial class MainView
          ItemText=obj=>(obj as Character)?.Name,ItemTemplate=obj=>obj is Character c?Row(Pic(c.HeaderImage?.FilePath,26,26),Tx(c.Name)):Tx(""),
          IsItemEnabled=obj=>obj is Character c&&!disabled(c),
          ItemFilter=(obj,text)=>obj is Character c&&(c.Name.Contains(text,StringComparison.OrdinalIgnoreCase)||c.FullSpell.Contains(text,StringComparison.OrdinalIgnoreCase)||c.Abbrev.Contains(text,StringComparison.OrdinalIgnoreCase)),
-         Text=draft.Text,TextChanged=text=>{draft.Text=text;draft.Candidate=null;draft.Error=null;},
+         Text=draft.Text,PlaceholderText="搜索角色",
          SelectionChanged=obj=>{if(obj is Character c){draft.Candidate=c;draft.Text=c.Name;draft.Error=null;if(simple)Commit();else Refresh();}else if(simple&&string.IsNullOrWhiteSpace(draft.Text)){commit(null,true);Refresh();}}
       };
+      combo.TextChanged=text=>{combo.Text=text;draft.Text=text;draft.Candidate=null;draft.Error=null;};
       Node body=simple?combo:Row(Box("column",combo,AssetPic(key.StartsWith("pick",StringComparison.Ordinal)?(draft.Candidate??selected)?.HeaderImage:(draft.Candidate??selected)?.HeaderImageSingleColor,100,100,"cover")),new AwA.FluentUI.Button("✓ 确认",_=>Commit()){IsEnabled=active,Style="align-self:flex-start;margin-left:2px;"});
       return new Div{Key=draftKey,Style="display:flex;flex-direction:column;gap:2px;margin:0 10px 10px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#d3a900;height:13px;"},body]};
     }

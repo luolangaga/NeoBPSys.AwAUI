@@ -19,7 +19,8 @@ public sealed partial class MainView
     void DisposeProductTour(){tourSandbox?.Dispose();tourSandbox=null;}
     async Task InitializeProductTourAsync()
     {
-        if(NeoApplication.CaptureTest||!string.IsNullOrWhiteSpace(InitialPackageFile))return;
+        if(NeoApplication.CaptureTest){BeginTourSpotlightProof();BeginMatchInputProof();return;}
+        if(!string.IsNullOrWhiteSpace(InitialPackageFile))return;
         await OpenTourAsync(true);
     }
     async Task OpenTourAsync(bool firstRun)
@@ -56,7 +57,7 @@ public sealed partial class MainView
     async Task SaveTourStateAsync()
     {
         if(tourState is null)return;
-        try{await tourStore.SaveAsync(tourState);}
+        try{if(!NeoApplication.CaptureTest)await tourStore.SaveAsync(tourState);}
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("Tutorial: "+ex.Message));}
     }
     void ChangeTourIndex(int delta)

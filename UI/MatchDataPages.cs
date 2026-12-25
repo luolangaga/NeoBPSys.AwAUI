@@ -99,9 +99,9 @@ public sealed partial class MainView
     {
         string name=member.Name,id=member.GameId;
         ShowModal(()=>Box("column",Tx("选手详情","heading"),Pic(member.Image?.FilePath,100,100),
-            DataLabel("选手姓名",Field(name,s=>name=s)),DataLabel("游戏 ID",Field(id,s=>id=s)),
+            DataLabel("选手姓名",TourTarget(Field(name,s=>name=s),"MemberDialogName")),DataLabel("游戏 ID",TourTarget(Field(id,s=>id=s),"MemberDialogGameId")),
             Row(Btn("选择选手照片",()=>_ = DataPickImage(path=>member.ImageUri=path)),Btn("清除照片",()=>{member.ImageUri=string.Empty;Refresh();})),
-            Row(Btn("取消",CloseModal),Btn("保存",()=>{member.Name=name.Trim();member.GameId=id.Trim();CloseModal();Refresh();},"btn btn-primary"))));
+            Row(TourTarget(Btn("取消",CloseModal),"MemberDialogCancel"),TourTarget(Btn("保存",()=>{member.Name=name.Trim();member.GameId=id.Trim();CloseModal();Refresh();},"btn btn-primary"),"MemberDialogSave"))));
     }
     // The upstream Card.xaml uses padding 10, bottom/right margin 10, corner radius 8, no explicit border.
     static Node DataCard(Node child,string style="")=>new F.Border(child){Class="card",Padding=10,CornerRadius=8,BorderThickness=0,Style="margin:0 10px 10px 0;padding:10px;border:0;border-radius:8px;"+style};
@@ -112,6 +112,12 @@ public sealed partial class MainView
         Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;"};
     static F.Button DataIconButton(string title,F.Symbol symbol,Action action,string style="")=>new(){
         Children=[DataIconLabel(title,symbol)],OnClick=_=>action(),Style=style,AriaLabel=AppLocale.Text(title)};
+    // Use the shared component-local reactive draft. A freshly generated virtual TextBox
+    // is not the retained component instance, so mutating its Text inside a closure is insufficient.
+    static FrontedInputField DataEditable(F.TextBox box)=>new(){
+        Value=box.Text??box.DefaultText,Changed=box.TextChanged,InputStyle=box.Style.Text,
+        TargetId=box.Id,Placeholder=box.PlaceholderText,MaxLength=box.MaxLength,Submitted=box.Submitted
+    };
     static F.TextBox DataReadOnly(string text,string placeholder,string style="")=>new(){Text=text,IsReadOnly=true,PlaceholderText=placeholder,Style=style};
     static Node DataFluentImage(string? path,float width,float height,F.Stretch stretch=F.Stretch.Uniform)
         =>string.IsNullOrWhiteSpace(path)||!File.Exists(path)?new F.Border(){Width=width,Height=height,CornerRadius=8}
@@ -139,8 +145,8 @@ public sealed partial class MainView
         };
         var delete=DataIconButton("删除",F.Symbol.Delete,()=>DataRemoveMember(team,member));delete.IsEnabled=canRemove;delete.Style="width:74px;height:30px;";
         return new F.Grid(
-            F.Grid.At(new F.TextBox{Text=member.Name,PlaceholderText="选手名称",TextChanged=s=>{member.Name=s;frontChanged?.Invoke();},Style="min-width:90px;height:35px;"},0,0),
-            F.Grid.At(toggle,0,1),F.Grid.At(DataIconButton("更多",F.Symbol.More,()=>DataMemberInfo(member),"width:74px;height:30px;"),0,2),F.Grid.At(delete,0,3)){
+            F.Grid.At(DataEditable(new F.TextBox{Id=team.TeamType+"-"+member.Camp+"-"+(member.Camp==Camp.Sur?team.SurMemberList.IndexOf(member):team.HunMemberList.IndexOf(member)),Text=member.Name,PlaceholderText="选手名称",TextChanged=s=>{member.Name=s;frontChanged?.Invoke();},Style="min-width:90px;height:35px;"}),0,0),
+            F.Grid.At(toggle,0,1),F.Grid.At(TourTarget(DataIconButton("更多",F.Symbol.More,()=>DataMemberInfo(member),"width:74px;height:30px;"),team.TeamType+"-"+member.Camp+"-"+(member.Camp==Camp.Sur?team.SurMemberList.IndexOf(member):team.HunMemberList.IndexOf(member))+"-More"),0,2),F.Grid.At(delete,0,3)){
             ColumnDefinitions="*,Auto,Auto,Auto",ColumnSpacing=8,Style="margin:0 10px 10px 10px;"
         };
     }
@@ -153,12 +159,12 @@ public sealed partial class MainView
     }
     Node DataTeamCard(Team team)=>DataCard(DataStack(
         DataRow(Tx(team.TeamType==TeamType.HomeTeam?"主场队伍信息":"客场队伍信息","title"),TourTarget(DataIconButton("从 JSON 文件导入",F.Symbol.Import,()=>_ = DataImportTeam(team),"width:160px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamJsonImportButton":"AwayTeamJsonImportButton")),
-        DataRow(new F.TextBox{Id=team.TeamType==TeamType.HomeTeam?"HomeTeamNameInput":"AwayTeamNameInput",Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"},
+        DataRow(DataEditable(new F.TextBox{Id=team.TeamType==TeamType.HomeTeam?"HomeTeamNameInput":"AwayTeamNameInput",Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"}),
             TourTarget(DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();},"width:74px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamNameConfirmButton":"AwayTeamNameConfirmButton")),
         new F.StackPanel(Tx("队伍颜色"),
             new F.StackPanel(
               new F.Button{Content="",Style="width:60px;height:30px;padding:0;border-radius:2px;background-color:"+ColorCss(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex))+";",OnClick=_=>DataTeamColor(team)},
-              new F.TextBox{Text=dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),PlaceholderText="Hex 颜色",MaxLength=9,TextChanged=s=>dataTeamColorDrafts[team]=s,Style="width:150px;height:35px;",Submitted=_=>DataApplyColor(team)},
+              DataEditable(new F.TextBox{Id=team.TeamType==TeamType.HomeTeam?"HomeTeamColorInput":"AwayTeamColorInput",Text=dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),PlaceholderText="Hex 颜色",MaxLength=9,TextChanged=s=>dataTeamColorDrafts[team]=s,Style="width:150px;height:35px;",Submitted=_=>DataApplyColor(team)}),
               DataIconButton("应用颜色",F.Symbol.Accept,()=>DataApplyColor(team),"width:102px;height:30px;"),
               DataIconButton("恢复默认",F.Symbol.Undo,()=>{team.ColorHex=team.TeamType==TeamType.HomeTeam?Team.DefaultHomeColorHex:Team.DefaultAwayColorHex;dataTeamColorDrafts.Remove(team);Refresh();},"width:102px;height:30px;")){Orientation=global::AwAUI.Controls.Primitives.Orientation.Horizontal,Spacing=10,Style="align-items:center;margin-top:6px;"},
             Tx("","subtitle")){Spacing=0},
@@ -281,8 +287,8 @@ public sealed partial class MainView
     Node DataStats(Player player,bool hunter)
     {
         var d=player.Data;
-        Node Input(string title,string value,Action<string> set)=>DataRow(Tx(title),new F.TextBox{
-            Text=value,PlaceholderText=AppLocale.Text(title),TextChanged=s=>{set(s);frontChanged?.Invoke();},Style="width:150px;height:35px;"});
+        Node Input(string title,string value,Action<string> set)=>DataRow(Tx(title),DataEditable(new F.TextBox{
+            Id="Stat-"+(hunter?"Hun":game.SurPlayerList.IndexOf(player).ToString())+"-"+title,Text=value,PlaceholderText=AppLocale.Text(title),TextChanged=s=>{set(s);frontChanged?.Invoke();},Style="width:150px;height:35px;"}));
         Node[] stats=hunter?
             [Input("剩余密码机",d.RemainingCipher,s=>d.RemainingCipher=s),Input("破坏板子",d.PalletsDestroyed,s=>d.PalletsDestroyed=s),Input("命中求生者",d.SurvivorHits,s=>d.SurvivorHits=s),Input("恐惧震慑",d.TerrorShocks,s=>d.TerrorShocks=s),Input("击倒",d.Knockdowns,s=>d.Knockdowns=s)]:
             [Input("破译进度",d.DecodingProgress,s=>d.DecodingProgress=s),Input("砸板命中次数",d.PalletStrikes,s=>d.PalletStrikes=s),Input("救人次数",d.Rescues,s=>d.Rescues=s),Input("治疗次数",d.Heals,s=>d.Heals=s),Input("牵制时长 (秒)",d.ContainmentTime,s=>d.ContainmentTime=s)];

@@ -21,7 +21,7 @@ export type WebRuntimeValueState = 'resolved' | 'pending' | 'null' | 'failed'
 export type WebLocalizedControlState = { ControlId: string; DisplayText: string }
 export type WebMapV2DisplayState = { MapKey: string; MapDisplayName: string; CampDisplayName: string; TeamName: string; TeamLogo?: WebRuntimeAsset; MapImage?: WebRuntimeAsset; IsBanned: boolean; IsPicked: boolean; IsCampVisible: boolean; CampKey?: string }
 export type WebGameProgressDisplayState = { IsValid: boolean; IsFree: boolean; GameNumber?: number; IsOvertime: boolean; Half?: string; FullText: string; GameText: string; HalfText: string; IsCjkCulture: boolean }
-export type WebRuntimeValue = { State?: WebRuntimeValueState; Kind: 'null' | 'string' | 'number' | 'boolean' | 'enum' | 'color' | 'asset' | 'localizedControl' | 'mapName' | 'mapV2Display' | 'gameProgressDisplay'; Value?: unknown; Asset?: WebRuntimeAsset; Diagnostic?: string }
+export type WebRuntimeValue = { State?: WebRuntimeValueState; Kind: 'null' | 'string' | 'number' | 'boolean' | 'enum' | 'color' | 'asset' | 'localizedControl' | 'mapName' | 'mapV2Display' | 'gameProgressDisplay' | 'talentTraitDisplay' | 'globalScoreRow'; Value?: unknown; Asset?: WebRuntimeAsset; Diagnostic?: string }
 export type RuntimeState = { values: Record<string, unknown>; sequence: number; generation: number; localizationRevision: number }
 export type RuntimeMessage = { type: string; payload?: { SchemaVersion?: number; Generation?: number; Sequence?: number; LocalizationRevision?: number; Values?: Record<string, WebRuntimeValue> } }
 

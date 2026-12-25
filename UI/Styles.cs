@@ -76,6 +76,10 @@ protected override string? GlobalStyleSheet => """
 .app .home-content{padding:0;overflow:hidden}
 .app .map-content{padding:0 10px 16px 10px}
 .app .settings-content{padding:0 10px 16px 10px}
+.app .fwtb-lane{flex:1 1 0;max-width:none}
+.app .fwtb-spacer{flex:0 0 0;min-width:0;width:0}
+.app .fw-input-combo .aw-autocomplete-box-button::before{content:none;display:none}
+.app .content{scrollbar-width:thin;scrollbar-color:#777 transparent}
 """;
 }
 

@@ -49,7 +49,7 @@ public sealed partial class MainView
   protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#555;"};
   static Node Button(string text,Action click)=>new AwA.FluentUI.Button(text,_=>click());
-  static Node FieldBox(string label,string value,Action<string> changed,string width="100%")=>new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),new AwA.FluentUI.TextBox{Text=value,TextChanged=changed,Style="height:29px;width:"+width+";font-size:12px;"}]};
+  static Node FieldBox(string label,string value,Action<string> changed,string width="100%"){var box=new FrontedInputField{Value=value,InputStyle="height:29px;width:"+width+";font-size:12px;",Changed=changed};return new Div{Style="flex-direction:column;gap:3px;",Children=[Label(label),box]};}
   static Div Column(params Node[] children)=>new(){Style="display:flex;flex-direction:column;gap:7px;",Children=[..children]};
   static Div Row(params Node[] children)=>new(){Style="display:flex;flex-direction:row;gap:6px;align-items:center;flex-wrap:wrap;",Children=[..children]};
   void Attempt(Action a){try{a();status.Value="已更新";update.Value++;}catch(Exception e){status.Value=e.Message;}}
@@ -121,6 +121,8 @@ public sealed partial class MainView
   }
  }
 }
+
+
 
 
 

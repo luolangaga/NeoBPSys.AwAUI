@@ -54,7 +54,8 @@ public sealed partial class MainView
     // Stable original WPF target names are carried by actual native elements, not layout wrappers.
     static T TourTarget<T>(T node,string target) where T:Node
     {
-        if(node is global::AwAUI.Controls.Control c)c.Id=target;
+        if(node is FrontedInputField input)input.TargetId=target;
+        else if(node is global::AwAUI.Controls.Control c)c.Id=target;
         else if(node is ElementNode e)e.Id=target;
         return node;
     }
@@ -67,7 +68,7 @@ public sealed partial class MainView
         var (packageId,step)=tourSteps[tourIndex];
         var owner=tourCatalog?.Packages.FirstOrDefault(p=>p.Id==packageId)?.Owner??"MainWindow";
         CloseModal();
-        if(step.TargetKind!="Navigation"&&TourPage(owner,step.Target) is {} target)Go(target);
+        if(step.TargetKind!="Navigation"&&TourPage(owner,step.Target) is {} target){if(target=="front")frontManageTab.Value=step.Target is "LayoutPackageList" or "ActiveLayoutPackagePanel"?1:0;if(owner=="RegionEditorWindow")showOcrRegions.Value=true;Go(target);}
         tourSpotlightOpen.Value=true;
         Root?.RequestAfterLayout(()=>{if(Root is {} root)OnTourLayoutCompleted(root);});
     }
@@ -177,11 +178,11 @@ public sealed partial class MainView
         var stack=new List<Node>{TourTextBlock(TourLabel("隔离演练（不会修改实际比赛）","Isolated exercise (live match untouched)","隔離演習（本番試合は変更しません）"),"font-size:12px;opacity:.8;")};
         foreach(var signal in step.WaitFor)
         {
-            Node Commit(string label,Func<Task<bool>> action)=>new F.Button(label,e=>{_ = CommitTourPracticeAsync(signal,action);}){IsAccent=true,IsEnabled=!tourBusy&&!tourSignals.Contains(signal)};
+            Node Commit(string label,Func<Task<bool>> action)=>new F.Button(label,e=>{_ = CommitTourPracticeAsync(signal,action);}){Id="TourPractice-"+signal,IsAccent=true,IsEnabled=!tourBusy&&!tourSignals.Contains(signal)};
             switch(signal)
             {
                 case "TeamNameConfirmed":
-                    stack.Add(new F.TextBox{Text=tourPracticeName,PlaceholderText=TourLabel("输入练习队名","Enter practice team name","練習チーム名"),TextChanged=s=>tourPracticeName=s});
+                    stack.Add(DataEditable(new F.TextBox{Id="TourPracticeTeamNameInput",Text=tourPracticeName,PlaceholderText=TourLabel("输入练习队名","Enter practice team name","練習チーム名"),TextChanged=s=>tourPracticeName=s}));
                     stack.Add(Commit(TourLabel("确认练习队名","Confirm practice team name","練習チーム名を確定"),()=>{if(string.IsNullOrWhiteSpace(tourPracticeName))return Task.FromResult(false);sandbox.Shared.HomeTeam.Name=tourPracticeName.Trim();return Task.FromResult(true);}));
                     break;
                 case "GameProgressSelected.Bo1FirstHalf":
@@ -191,7 +192,7 @@ public sealed partial class MainView
                     });
                     break;
                 case "CharacterSelector.SearchCommitted":
-                    stack.Add(new F.TextBox{Text=tourPracticeSearch,PlaceholderText=TourLabel("输入角色名称","Enter character name","キャラクター名"),TextChanged=s=>tourPracticeSearch=s});
+                    stack.Add(DataEditable(new F.TextBox{Text=tourPracticeSearch,PlaceholderText=TourLabel("输入角色名称","Enter character name","キャラクター名"),TextChanged=s=>tourPracticeSearch=s}));
                     stack.Add(Commit(TourLabel("搜索角色","Search character","検索"),()=>{
                         var character=sandbox.Selection.ResolveCharacterDetailed(tourPracticeSearch,Camp.Sur);
                         return Task.FromResult(character.IsAutoApplySafe);
@@ -236,12 +237,13 @@ public sealed partial class MainView
         return new F.StackPanel(stack.ToArray()){Spacing=6};
     }
     static string TourPx(float x)=>x.ToString("0.##",CultureInfo.InvariantCulture)+"px";
-    static Node TourMask(float x,float y,float w,float h,string? extra=null)=>new Div{Style="position:fixed;z-index:18000;left:"+TourPx(x)+";top:"+TourPx(y)+";width:"+TourPx(Math.Max(0,w))+";height:"+TourPx(Math.Max(0,h))+";background:rgba(0,0,0,.66);"+extra,OnClick=_=>{}};
+    static Node TourMask(float x,float y,float w,float h,string? extra=null)=>new Div{Style="position:fixed;z-index:18000;left:"+TourPx(x)+";top:"+TourPx(y)+";width:"+TourPx(Math.Max(0,w))+";height:"+TourPx(Math.Max(0,h))+";background:rgba(16,16,16,.84);"+extra,OnClick=_=>{}};
     Node BuildTourSpotlight()
     {
         if(!tourSpotlightOpen.Value||tourSteps.Count==0)return new Fragment([]);
         _=tourRevision.Value;
         var g=tourGeometry.Value;float vw=viewportW.Value,vh=viewportH.Value;
+        if(g.Found){float lx=Math.Max(0,g.X-8),ty=Math.Max(0,g.Y-8),rx=Math.Min(vw,g.X+g.W+8),by=Math.Min(vh,g.Y+g.H+8);g=new(lx,ty,rx-lx,by-ty,true);}
         var step=tourSteps[tourIndex].Step;
         var nodes=new List<Node>();
         bool allowNav=g.Found&&step.TargetKind=="Navigation"&&step.WaitFor.Any(x=>x.StartsWith("Navigation.",StringComparison.Ordinal));
@@ -251,12 +253,12 @@ public sealed partial class MainView
             nodes.Add(TourMask(0,g.Y,g.X,g.H));
             nodes.Add(TourMask(g.X+g.W,g.Y,vw-g.X-g.W,g.H));
             nodes.Add(TourMask(0,g.Y+g.H,vw,vh-g.Y-g.H));
-            nodes.Add(new Div{Style="position:fixed;z-index:18001;pointer-events:none;left:"+TourPx(g.X)+";top:"+TourPx(g.Y)+";width:"+TourPx(g.W)+";height:"+TourPx(g.H)+";border:2px solid #60cdff;border-radius:6px;box-sizing:border-box;"}); 
+            nodes.Add(new Div{Style="position:fixed;z-index:18001;pointer-events:none;left:"+TourPx(g.X)+";top:"+TourPx(g.Y)+";width:"+TourPx(g.W)+";height:"+TourPx(g.H)+";border:2px solid #60cdff;border-radius:8px;box-sizing:border-box;box-shadow:0 0 12px rgba(96,205,255,.33);"}); 
             if(!allowNav)nodes.Add(new Div{Style="position:fixed;z-index:18001;left:"+TourPx(g.X)+";top:"+TourPx(g.Y)+";width:"+TourPx(g.W)+";height:"+TourPx(g.H)+";background:rgba(0,0,0,0.001);",OnClick=_=>{}});
         }
         else nodes.Add(TourMask(0,0,vw,vh));
         float width=Math.Min(380,vw-32);
-        float left=g.Found?(g.X+g.W+20+width<vw?g.X+g.W+20:g.X-width-20):((vw-width)/2);
+        float left=g.Found?(g.X+g.W+16+width<vw?g.X+g.W+16:g.X-width-16):((vw-width)/2);
         if(left<12)left=Math.Clamp(g.X,12,Math.Max(12,vw-width-12));
         float top=g.Found?Math.Clamp(g.Y,12,Math.Max(12,vh-310)):Math.Max(12,(vh-300)/2);
         if(g.Found&&left<g.X+g.W&&left+width>g.X)
@@ -266,14 +268,22 @@ public sealed partial class MainView
             new F.Button(TourLabel("下一页","Next","次へ"),_=>MoveTourSpotlight(1)){IsAccent=true,IsEnabled=step.WaitFor.Length==0||practicedTourSteps.Contains(tourIndex)},
             TourButton(TourLabel("返回目录","Tutorial list","一覧へ"),()=>CloseTourSpotlight())};
         if(step.WaitFor.Length>0&&!practicedTourSteps.Contains(tourIndex))actions.Add(TourButton(TourLabel("仅浏览","Review only","閲覧のみ"),()=>MoveTourSpotlight(1)));
-        var detail=new List<Node>{TourTextBlock(title,"font-size:20px;font-weight:600;white-space:pre-wrap;"),TourTextBlock(TourText(step.TextKey))};
+        var detail=new List<Node>{TourTextBlock(title,"font-size:18px;font-weight:600;white-space:pre-wrap;"),TourTextBlock(TourText(step.TextKey))};
         if(!g.Found&&step.Target.Length>0)detail.Add(TourTextBlock(TourLabel("原版目标尚未出现在当前窗口，无法标记完成。","The original target is not mounted; this step is unverified.","対象が表示されていないため、未確認です。"),"font-size:12px;opacity:.8;"));
         if(allowNav)detail.Add(TourTextBlock(TourLabel("点击高亮的真实导航项。","Click the highlighted native navigation item.","強調表示されたナビ項目を選択してください。")));
         if(step.WaitFor.Length>0&&!allowNav&&tourSandbox is not null)detail.Add(TourPracticePanel(step));
         if(tourStatus.Length>0)detail.Add(TourTextBlock(tourStatus,"font-size:12px;color:#60cdff;"));
         detail.Add(TourTextBlock($"{tourIndex+1} / {tourSteps.Count}","font-size:12px;opacity:.75;"));
         detail.Add(new F.WrapPanel(actions.ToArray()){Spacing=6});
-        nodes.Add(new F.Border(new F.ScrollViewer(new F.StackPanel(detail.ToArray()){Spacing=10}){Style="max-height:"+TourPx(Math.Max(130,vh-top-20))+";"}){Padding=16,CornerRadius=8,Style="position:fixed;z-index:18002;left:"+TourPx(left)+";top:"+TourPx(top)+";width:"+TourPx(width)+";background-color:var(--aw-surface,#252525);border:1px solid var(--aw-border,#777);box-shadow:0 10px 32px rgba(0,0,0,.4);"}); 
+        nodes.Add(new F.Border(new F.ScrollViewer(new F.StackPanel(detail.ToArray()){Spacing=10}){Style="max-height:"+TourPx(Math.Max(130,vh-top-20))+";"}){Padding=18,CornerRadius=8,Style="position:fixed;z-index:18002;left:"+TourPx(left)+";top:"+TourPx(top)+";width:"+TourPx(width)+";background-color:var(--aw-surface,#252525);border:1px solid var(--aw-border,#777);box-shadow:0 2px 16px rgba(0,0,0,.35);"}); 
+        // Original upstream Alice assets are present in the migrated resource tree.
+        // Match their 96-DIP width; hide them when no non-overlapping space is available.
+        string avatar=Path.Combine(ResourceRoot,"Alice",g.Found?(g.X<left?"lt.png":"rt.png"):"idle.png");
+        float avatarX=left+width+16, avatarY=top;
+        if(avatarX+96>vw-12){avatarX=left-112;}
+        bool intersects=g.Found&&avatarX<g.X+g.W&&avatarX+96>g.X&&avatarY<g.Y+g.H&&avatarY+140>g.Y;
+        if(avatarX>=12&&avatarX+96<=vw-12&&avatarY+140<=vh-12&&!intersects&&File.Exists(avatar))
+            nodes.Add(new F.Image(ImageSource.FromFile(avatar)){Width=96,Height=140,Stretch=F.Stretch.Uniform,Style="position:fixed;z-index:18002;pointer-events:none;left:"+TourPx(avatarX)+";top:"+TourPx(avatarY)+";"});
         return new Fragment([..nodes]);
     }
 }

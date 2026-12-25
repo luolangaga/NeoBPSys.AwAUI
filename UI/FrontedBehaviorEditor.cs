@@ -36,7 +36,7 @@ public sealed partial class MainView
   protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#24292f;"};
   static Node Button(string text,Action action,bool accent=false)=>new AwA.FluentUI.Button(text,_=>action()){IsAccent=accent};
-  static Node Field(string label,string value,Action<string> change)=>Column(Label(label),new AwA.FluentUI.TextBox{Text=value,TextChanged=change});
+  static Node Field(string label,string value,Action<string> change){var box=new FrontedInputField{Value=value,Changed=change};return Column(Label(label),box);}
   static Node Column(params Node[] nodes)=>new Div{Style="display:flex;flex-direction:column;gap:5px;",Children=[..nodes]};
   static Node Row(params Node[] nodes)=>new Div{Style="display:flex;flex-direction:row;gap:5px;flex-wrap:wrap;",Children=[..nodes]};
   void Attempt(Action action){try{action();revision.Value++;}catch(Exception e){status.Value=e.Message;}}
@@ -96,6 +96,8 @@ public sealed partial class MainView
   }
  }
 }
+
+
 
 
 

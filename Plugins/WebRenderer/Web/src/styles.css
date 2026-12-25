@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font-family: "Noto Sans", sans-serif; }
-body { margin: 0; background: #111; }
-.viewport { width: 100vw; height: 100vh; overflow: hidden; display: grid; place-items: center; }
-.canvas { position: relative; isolation: isolate; transform-origin: center; overflow: hidden; }
+body { margin: 0; background: transparent; }
+.viewport { width: 100vw; height: 100vh; overflow: hidden; position: relative; display: block; }
+.canvas { position: absolute; left: 50%; top: 50%; isolation: isolate; transform-origin: center; overflow: hidden; }
 .canvas .background-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; background-repeat: no-repeat; background-size: 100% 100%; }
 .canvas .control-layers { position: absolute; inset: 0; z-index: 1; }
 .canvas [data-control-root] { box-sizing: border-box; }
@@ -10,5 +10,5 @@ body { margin: 0; background: #111; }
 .canvas [data-overlay-below] { z-index: 0; }
 .canvas [data-overlay-above] { z-index: 2; }
 .canvas [data-behavior-content] { position: relative; z-index: 1; }
-.window-index, .error-page { margin: 3rem; color: #eee; }
+.window-index, .error-page { margin: 0; padding: 3rem; min-height: 100vh; box-sizing: border-box; color: #eee; background: #111; }
 .window-index a { display: block; margin: .5rem 0; color: #60a5fa; }

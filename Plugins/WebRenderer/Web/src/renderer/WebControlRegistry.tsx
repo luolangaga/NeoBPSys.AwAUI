@@ -14,6 +14,7 @@ import type { ControlBehaviorSet } from '../behavior/behaviorTypes'
 import type { WebRenderContext } from './WebRenderContext'
 import { BackgroundTintRenderer } from './backgroundTint/BackgroundTintRenderer'
 import { MapV2DisplayRenderer } from './controls/MapV2DisplayRenderer'
+import { TalentTraitRenderer, GlobalScoreRenderer } from './controls/ScoreTalentRenderers'
 
 const diagnosed = new Set<string>()
 function Unsupported({ name, type }: { name: string; type: string }) { const key = `${type}:${name}`; if (!diagnosed.has(key)) { diagnosed.add(key); console.warn(`[Web Renderer] ${type} is not implemented for ${name}.`) } return <div data-unsupported-control={type} /> }
@@ -27,13 +28,15 @@ export function WebControlRegistry({ windowType, name, config, runtime, localiza
     case 'LocalizedText': control = <LocalizedTextRenderer controlId={id} config={config} runtime={runtime} localization={localization} />; break
     case 'MapNameText': control = <MapNameTextRenderer controlId={id} config={config} runtime={runtime} />; break
     case 'GameProgressText': control = <GameProgressTextRenderer controlId={id} config={config} runtime={runtime} localization={localization} />; break
+    case 'TalentTraitDisplay': control = <TalentTraitRenderer controlId={id} config={config} runtime={runtime}/>; break
+    case 'GlobalScoreRow': control = <GlobalScoreRenderer controlId={id} config={config} runtime={runtime} resources={resources}/>; break
     case 'Rectangle': control = <RectangleRenderer config={config} runtime={runtime} />; break
     case 'Polygon': control = <PolygonRenderer config={config} runtime={runtime} />; break
     case 'BackgroundTintRectangle': case 'BackgroundTintPolygon': control = <BackgroundTintRenderer config={config} runtime={runtime} context={context} />; break
     case 'MapV2Display': semanticChild = true; control = <MapV2DisplayRenderer name={name} controlId={id} config={config} runtime={runtime} resources={resources} defaultPickingBorderResourceUrl={context.defaultPickingBorderResourceUrl} behaviorSet={behaviorSet} />; break
     case 'Image': semanticChild = true; control = <ImageRenderer name={name} config={config} runtime={runtime} resources={resources} defaultPickingBorderResourceUrl={context.defaultPickingBorderResourceUrl} behaviorSet={behaviorSet} />; break
     case 'BorderedImage': semanticChild = true; control = <BorderedImageRenderer name={name} config={config} runtime={runtime} resources={resources} defaultPickingBorderResourceUrl={context.defaultPickingBorderResourceUrl} behaviorSet={behaviorSet} />; break
-    default: control = <Unsupported name={name} type={config.ControlType} />
+    default: control = <Unsupported name={name} type={(config as {ControlType:string}).ControlType} />
   }
   return <ControlFrame name={name} config={config} semanticChild={semanticChild} behaviorSet={behaviorSet} resources={resources}>{control}</ControlFrame>
 }

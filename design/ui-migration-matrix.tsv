@@ -78,7 +78,7 @@
 "neo-bpsys-wpf.ExamplePlugin\TeamCardControl.xaml"	"—"	"已授权移除（示例动态插件）"	"示例演示控制移除"	"未逐页通过"
 "neo-bpsys-wpf.ExamplePlugin\Views\ExampleXamlWindow.xaml"	"—"	"已授权移除（示例动态插件）"	"示例演示窗口移除"	"未逐页通过"
 "neo-bpsys-wpf.ExamplePlugin\Views\MainPage.xaml"	"—"	"已授权移除（示例动态插件）"	"示例插件页移除"	"未逐页通过"
-"neo-bpsys-wpf.ProductTour\Themes\ProductTour.xaml"	"Core/Services/PortableGameGuidanceService.cs; UI/MainView.cs"	"部分迁移（P1）"	"实战对局引导存在；新用户 ProductTour 各屏幕教学高亮/状态信号未完全迁移"	"未逐页通过"
+"neo-bpsys-wpf.ProductTour\Themes\ProductTour.xaml"	"Core/Services/PortableProductTour.cs; UI/ProductTourPage.cs; UI/ProductTourSpotlight.cs"	"部分迁移（P1）"	"原教程目录、进度和实际主窗口控件聚光已迁移；原生导航信号及隔离练习；独立窗口定位与复杂流程信号仍需实测"	"未逐页通过"
 "neo-bpsys-wpf.SmartBp.Module\Views\RegionEditorWindow.xaml"	"Ocr native regions; UI/SmartBpPage.cs"	"部分迁移（P1）"	"原默认区域读取与真实 OCR；用户自定义裁剪区域编辑窗口及实时预览未完整迁移"	"未逐页通过"
 "neo-bpsys-wpf.SmartBp.Module\Views\SmartBpModuleContentView.xaml"	"UI/SmartBpPage.cs; Ocr/NeoBPSys.Ocr.csproj"	"主体已迁移"	"静态 OCR 模块与真实图片/窗口；原完整高级参数、实时调试、手工区域配置尚缺"	"未逐页通过"
 "neo-bpsys-wpf.SmartBp.Module\Views\SmartBpRecognitionDebugLogWindow.xaml"	"UI/SmartBpPage.cs OCR evidence/status"	"调试辅助（部分）"	"有真实识别状态/证据；原独立日志过滤导出及查阅窗口尚缺"	"未逐页通过"

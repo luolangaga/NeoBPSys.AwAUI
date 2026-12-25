@@ -50,6 +50,7 @@ public sealed partial class MainView : Component
        shared.CountDownValueChanged+=(_,_)=>{timerValue.Value=shared.CountDownRemainingSeconds;frontChanged?.Invoke();};
        shared.CurrentGameChanged+=(_,_)=>{selectorDrafts.Clear();Refresh();};
        shared.GameProgressChanged+=(_,_)=>Refresh();
+       shared.IsBo3ModeChanged+=(_,_)=>{isBo3.Value=shared.IsBo3Mode;Refresh();};
        shared.BanCountChanged+=(_,_)=>Refresh();
        guidance.GuidanceStateChanged+=(_,_)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().IsStarted?guidance.GetRuntimeSnapshot().CurrentStepIndex:-1;Refresh();};
        guidance.GuidanceStepChanged+=(_,e)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().CurrentStepIndex;PublishBehavior("Guidance.StepChanged",new Dictionary<string,object?>{["Action"]=e.Action.ToString(),["Indexes"]=e.Index?.ToArray()??Array.Empty<int>(),["PreviousAction"]=e.PreviousAction?.ToString(),["PreviousIndexes"]=e.PreviousIndex?.ToArray()??Array.Empty<int>()});Refresh();};
@@ -77,10 +78,10 @@ public sealed partial class MainView : Component
     protected override void OnMount(){
        if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
        if(HostWindow is {} win)win.NonClientHitTest=TitleHitTest;
-       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync();
+       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof();
     }
     protected override void OnUnmount(){
-       bpCancellation?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{window.Close();}catch{} frontWindows.Clear();
+       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{window.Close();}catch{} frontWindows.Clear();
        if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;}
        if(HostWindow is {} win)win.NonClientHitTest=null;
        ImageHelper.DispatchToUi=null;
@@ -94,7 +95,7 @@ public sealed partial class MainView : Component
          if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;
          if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;
        }
-       if(!modalOpen.Value&&point.Y<35&&point.X<viewportW.Value-180)return WindowHitTestKind.Caption;
+       if(!modalOpen.Value&&point.Y<35&&point.X<viewportW.Value-188)return WindowHitTestKind.Caption;
        return WindowHitTestKind.Client;
     }
     static Text Tx(string t,string? cls=null)=>new(AppLocale.Text(t)){Class=cls};
@@ -104,7 +105,7 @@ public sealed partial class MainView : Component
     static Div CaptionBtn(string title,Action click,string cls)=>new(){Class=cls,OnClick=_=>click(),Children=[Tx(title)]};
     static Div Row(params Node[] nodes)=>Box("row",nodes);
     static Div Card(string title,params Node[] nodes)=>Box("card",new Node[]{Tx(title,"title")}.Concat(nodes).ToArray());
-    static AwA.FluentUI.TextBox Field(string text,Action<string> change,string style="")=>new(){Style=style,Text=text,TextChanged=change};
+    static FrontedInputField Field(string text,Action<string> change,string style="")=>new(){Value=text,InputStyle=style,Changed=change};
     static Node Pic(string? path,float w,float h,string fit="contain"){
         if(string.IsNullOrWhiteSpace(path)||!File.Exists(path))return Styled("avatar",$"width:{w.ToString(CultureInfo.InvariantCulture)}px;height:{h.ToString(CultureInfo.InvariantCulture)}px;",Tx("—","subtitle"));
         return new Image{Source=ImageSource.FromFile(path),Width=w,Height=h,Style=$"object-fit:{fit};"};
@@ -131,8 +132,9 @@ public sealed partial class MainView : Component
     Node TitleBar()=>new AwA.FluentUI.FluentTitleBar{
        Height=35,Title=AppLocale.Text("后台管理"),IconSource=ImageSource.FromFile(Path.Combine(AssetRoot,"icon.png")),
        IsPaneToggleVisible=false,ShowCaptionButtons=true,Background="transparent",
-       Content=new Div{Style="flex:1;"},RightHeader=Row(Btn(dark.Value?"☾":"☀",ToggleTheme,"subtle"),Btn(pinned.Value?"◆":"◇",TogglePin,"subtle")),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
+       Content=new Div{Style="flex:1;"},RightHeader=TitleToolbar(),CaptionButtonWidth=36,WindowActions=new ConfirmedWindowActions(this)
     };
+    Node TitleToolbar()=>Styled("row","flex-wrap:nowrap;gap:0;",new AwA.FluentUI.Button{Children=[new Text(dark.Value?"☾":"☀"){Style="font-size:18px;"}],AriaLabel="切换主题",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>ToggleTheme()},new AwA.FluentUI.Button{Children=[new AwA.FluentUI.SymbolIcon(pinned.Value?AwA.FluentUI.Symbol.UnPin:AwA.FluentUI.Symbol.Pin){Size=16}],AriaLabel="窗口置顶",IsSubtle=true,Style="width:36px;height:35px;",OnClick=_=>TogglePin()});
     sealed class ConfirmedWindowActions(MainView owner):AwA.FluentUI.IWindowActions{
        public bool IsMaximized=>owner.HostWindow?.IsMaximized??false;
        public bool IsActive=>owner.HostWindow?.Host?.Window.IsActive??true;
@@ -157,7 +159,8 @@ public sealed partial class MainView : Component
       var summary=Box("card summary",Row(Tx("当前求生者队伍："),Tx(game.SurTeam.Name)),
         Styled("row","justify-content:center;height:31px;",Btn("⇅ 交换阵营",()=>{game.Swap();Refresh();})),
         Row(Tx("当前监管者队伍："),Tx(game.HunTeam.Name)));
-      var timerInputNode=new AwA.FluentUI.ComboBox("30","45","60","90","120","150","180"){Style="width:100px;max-width:100px;flex-shrink:0;height:36px;",IsEditable=true,IsTextSearchEnabled=false,Text=timerInput.Value,TextChanged=value=>timerInput.Value=value,SelectionChanged=value=>timerInput.Value=value?.ToString()??timerInput.Value,MaxDropDownHeight=150};
+      var timerInputNode=new AwA.FluentUI.ComboBox("30","45","60","90","120","150","180"){Style="width:100px;max-width:100px;flex-shrink:0;height:36px;",IsEditable=true,IsTextSearchEnabled=false,Text=timerInput.Value,MaxDropDownHeight=150,PlaceholderText="倒计时秒数"};
+      timerInputNode.TextChanged=value=>{timerInputNode.Text=value;timerInput.Value=value;};timerInputNode.SelectionChanged=value=>{string text=value?.ToString()??timerInput.Peek();timerInputNode.Text=text;timerInput.Value=text;};
       var countdown=Box("card timer",Tx("倒计时"),Styled("row","flex-wrap:nowrap;gap:10px;margin-top:12px;",timerInputNode,Btn("▷ 开始",StartTimer),Btn("□ 停止",StopTimer),new Text("预览："){Style="min-width:50px;white-space:nowrap;"},new Text(shared.RemainingSeconds){Style="min-width:24px;white-space:nowrap;"}));
       var format=Styled("card","width:312px;height:52px;padding:10px;justify-content:center;",Styled("row","flex-wrap:nowrap;gap:16px;",new Text("赛制："){Style="width:36px;min-width:36px;white-space:nowrap;"},new AwA.FluentUI.RadioButton("BO5"){GroupName="BoMode",IsChecked=!isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(false),Style="width:104px"},new AwA.FluentUI.RadioButton("BO3"){GroupName="BoMode",IsChecked=isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(true)}));
       var progress=new AwA.FluentUI.ComboBox(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>ProgressName((GameProgress)i)).ToArray()){Style="width:215px;height:36px;",MaxDropDownHeight=190,IsEnabled=!guidance.IsGuidanceStarted,SelectedIndex=(int)game.GameProgress+1,SelectedIndexChanged=i=>{if(i>=0){game.GameProgress=(GameProgress)(i-1);Refresh();}}};

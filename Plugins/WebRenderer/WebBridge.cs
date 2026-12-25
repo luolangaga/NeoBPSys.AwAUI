@@ -19,7 +19,7 @@ public static class WebSnapshotBuilder
         foreach(var item in windows)
         {
             var resources=new JsonObject();
-            var references=FindReferences(item.Layout).Concat(FindReferences(item.Behavior)).Append("Resources/pickingBorder.png").Append("Resources/surIcon.png").Append("Resources/hunIcon.png").Distinct(StringComparer.Ordinal);
+            var references=FindReferences(item.Layout).Concat(FindReferences(item.Behavior)).Append("Resources/pickingBorder.png").Append("Resources/surIcon.png").Append("Resources/hunIcon.png").Append("Resources/surIcon_black.png").Append("Resources/hunIcon_black.png").Distinct(StringComparer.Ordinal);
             var diagnostics=new JsonArray();
             foreach(var reference in references){
                 if(reference.StartsWith("http",StringComparison.OrdinalIgnoreCase)){diagnostics.Add((JsonNode?)("RemoteAssetUnavailable:"+reference));continue;}

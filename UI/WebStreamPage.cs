@@ -128,6 +128,17 @@ public sealed partial class MainView
                     case "GameProgressText":
                         var text=Bindings.GetGameProgressText(raw);int progress=(int)game.GameProgress;bool overtime=progress>=10||(isBo3.Value&&progress>=6);int number=overtime?(isBo3.Value?3:5):progress/2+1;bool first=progress%2==0;bool cjk=locale.Value!="en-US";string gameText=progress<0?text:(cjk?$"第{number}局"+(overtime?"加赛":""):$"Game {number}"+(overtime?" OT":""));string halfText=progress<0?"":cjk?(first?"上半场":"下半场"):(first?"First half":"Second half");
                         values[id]=ResolvedWebValue("gameProgressDisplay",new JsonObject{["IsValid"]=true,["IsFree"]=(int)game.GameProgress<0,["FullText"]=text,["GameText"]=gameText,["HalfText"]=halfText,["GameNumber"]=number,["IsOvertime"]=overtime,["Half"]=first?"FirstHalf":"SecondHalf",["IsCjkCulture"]=cjk});break;
+                    case "GlobalScoreRow":
+                        var scoreCells=new JsonObject();
+                        string team=raw.Str("TeamType")??"HomeTeam";
+                        foreach(var cell in raw.Items("Cells"))if(cell.Str("Id") is {} cellId&&Bindings.ResolveScore(team,cellId) is {} scoreCell)
+                            scoreCells[cellId]=new JsonObject{["Text"]=scoreCell.Text,["Camp"]=scoreCell.Camp};
+                        values[id]=ResolvedWebValue("globalScoreRow",new JsonObject{["Cells"]=scoreCells});break;
+                    case "TalentTraitDisplay":
+                        var talents=new JsonArray();
+                        foreach(var image in Bindings.ResolveTalent(raw.Str("DisplayKind")??"",(int)raw.Num("PlayerIndex",0)))
+                            if(WebAsset(image) is {} talentAsset)talents.Add((JsonNode)talentAsset);
+                        values[id]=ResolvedWebValue("talentTraitDisplay",new JsonObject{["Assets"]=talents});break;
                     case "MapV2Display":
                         var mapKey=raw.Str("MapKey")??"";
                         if(Bindings.ResolveMap(mapKey) is {} map)

@@ -46,3 +46,5 @@ AppData 使用独立 `NeoBPSys.AwAUI`，不指向原版。只导入明确选定�
 
 ### Round 4
 Source additions and tests are summarized in `design/core-migration-matrix.md` (Round 4). Safe ZIP/7z BPUI import, same-user activation, all 714 original binding leaves, drag-connect graph editor, retained character transition queue and authoritative Web reconnect, ForceSync preview/reconciliation and native tutorial spotlight are now real source modules. Their isolated regression counts do not establish complete interactive or pixel-level acceptance. Previous A/B screenshots and remaining original workflow gaps remain tracked there.
+
+Latest review build: `artifacts/aot-review-20261225-r6/NeoBPSys.AwAUI.exe` (SHA-256 `5B988701FDB10D633CE4D7F7307D11727AF893B9E3A3847F96E5D7ECD5C77211`). Real native text input regression found in r5 has been corrected and tested in the r6 binary, including actual HWND WM_CHAR confirmation, role/SmartBP/team/statistics field entry and external prop adoption. Original live transparency via DirectComposition is now functional. See Round 6 matrix for evidence and unresolved fidelity/IME/engine constraints; this is a review build, not a full final port.
