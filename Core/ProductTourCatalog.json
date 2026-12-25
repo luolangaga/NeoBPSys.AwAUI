@@ -5,566 +5,1028 @@
       "owner": "BehaviorPanelView",
       "page": "Window.DesignerV3.BehaviorPanel",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelOverview.0.Title",
           "textKey": "Step.DesignerV3BehaviorPanelOverview.0.Description",
+          "speaker": null,
           "target": "BehaviorPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.0.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(BehaviorPanel)))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.0.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(BehaviorPanel)))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(BehaviorPanel))"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelOverview.1.Title",
           "textKey": "Step.DesignerV3BehaviorPanelOverview.1.Description",
+          "speaker": null,
           "target": "AddBehaviorButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.1.Description\")\n                    .TargetName(nameof(AddBehaviorButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.1.Description\")\n                    .TargetName(nameof(AddBehaviorButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelOverview.2.Title",
           "textKey": "Step.DesignerV3BehaviorPanelOverview.2.Description",
+          "speaker": null,
           "target": "BehaviorList",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.2.Description\")\n                    .TargetName(nameof(BehaviorList))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(BehaviorList)))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelOverview.2.Description\")\n                    .TargetName(nameof(BehaviorList))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(BehaviorList)))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(BehaviorList))"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.BehaviorPanel.Trigger.Basic",
       "owner": "BehaviorPanelView",
       "page": "Window.DesignerV3.BehaviorPanel",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelTriggerBasic.0.Title",
           "textKey": "Step.DesignerV3BehaviorPanelTriggerBasic.0.Description",
+          "speaker": null,
           "target": "BehaviorPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelTriggerBasic.0.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelTriggerBasic.0.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelTriggerBasic.1.Title",
           "textKey": "Step.DesignerV3BehaviorPanelTriggerBasic.1.Description",
+          "speaker": null,
           "target": "BehaviorPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelTriggerBasic.1.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelTriggerBasic.1.Description\")\n                    .TargetName(nameof(BehaviorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.BehaviorPanel.Action.Basic",
       "owner": "BehaviorPanelView",
       "page": "Window.DesignerV3.BehaviorPanel",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelActionBasic.0.Title",
           "textKey": "Step.DesignerV3BehaviorPanelActionBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "BehaviorActionEditor",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelActionBasic.0.Description\")\n                    .TargetName(TutorialTargets.BehaviorActionEditor)\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(TutorialTargets.BehaviorActionEditor))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelActionBasic.0.Description\")\n                    .TargetName(TutorialTargets.BehaviorActionEditor)\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(TutorialTargets.BehaviorActionEditor))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(TutorialTargets.BehaviorActionEditor)"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelActionBasic.1.Title",
           "textKey": "Step.DesignerV3BehaviorPanelActionBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "BehaviorActionEditor",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelActionBasic.1.Description\")\n                    .TargetName(TutorialTargets.BehaviorActionEditor)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3BehaviorPanelActionBasic.1.Description\")\n                    .TargetName(TutorialTargets.BehaviorActionEditor)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.BehaviorPanel.Help.Basic",
       "owner": "BehaviorPanelView",
       "page": "Window.DesignerV3.BehaviorPanel",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3BehaviorPanelHelpBasic.0.Title",
           "textKey": "Step.DesignerV3BehaviorPanelHelpBasic.0.Description",
+          "speaker": null,
           "target": "BehaviorHelpButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(ScrollBehaviorHelpButtonIntoViewAction())\n                    .TextKey(\"Step.DesignerV3BehaviorPanelHelpBasic.0.Description\")\n                    .TargetName(nameof(BehaviorHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .PreStepAction(ScrollBehaviorHelpButtonIntoViewAction())\n                    .TextKey(\"Step.DesignerV3BehaviorPanelHelpBasic.0.Description\")\n                    .TargetName(nameof(BehaviorHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "ScrollBehaviorHelpButtonIntoViewAction()"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/FrontedDesigner/BehaviorPanelView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.CharacterSelector.Basic",
       "owner": "BanSurPage",
       "page": "Page.Bp.BanSur",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/BanSurPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpCharacterSelectorBasic.0.Title",
           "textKey": "Step.BpCharacterSelectorBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "FirstBanSurvivorSelectorHost",
+          "targetKind": "DescendantType",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.0.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.0.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": [],
+          "targetKey": "CharacterSelector"
         },
         {
           "kind": "step",
           "titleKey": "Step.BpCharacterSelectorBasic.1.Title",
           "textKey": "Step.BpCharacterSelectorBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "FirstBanSurvivorSelectorHost",
+          "targetKind": "DescendantType",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "CharacterSelector.SearchCommitted"
           ],
-          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.1.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.RightTop)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.CharacterSelectorSearchCommitted)\n                "
+          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.1.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.RightTop)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.CharacterSelectorSearchCommitted)\n                ",
+          "placement": "RightTop",
+          "avatarPlacement": "TopLeft",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [],
+          "targetKey": "CharacterSelector"
         },
         {
           "kind": "step",
           "titleKey": "Step.BpCharacterSelectorBasic.2.Title",
           "textKey": "Step.BpCharacterSelectorBasic.2.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "FirstBanSurvivorSelectorHost",
+          "targetKind": "DescendantType",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "CharacterSelector.SelectionConfirmed"
           ],
-          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.2.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.RightTop)\n                    .WaitFor(TutorialSignalIds.CharacterSelectorSelectionConfirmed)\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(4);\n                    })\n                "
+          "source": "\n                    .TextKey(\"Step.BpCharacterSelectorBasic.2.Description\")\n                    .TargetDescendantType(nameof(FirstBanSurvivorSelectorHost), typeof(CharacterSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.RightTop)\n                    .WaitFor(TutorialSignalIds.CharacterSelectorSelectionConfirmed)\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(4);\n                    })\n                ",
+          "placement": "RightTop",
+          "avatarPlacement": "TopLeft",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "(context, _) => { var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>(); return gameGuidanceService.MoveToStepAsync(4); }"
+          ],
+          "targetKey": "CharacterSelector"
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/BanSurPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.FrontManage.LayoutPackages.Basic",
       "owner": "FrontedLayoutPackagesView",
       "page": "FrontedLayoutPackagesView",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedLayoutPackagesView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.FrontManageLayoutPackagesBasic.0.Title",
           "textKey": "Step.FrontManageLayoutPackagesBasic.0.Description",
+          "speaker": null,
           "target": "LayoutPackageList",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageLayoutPackagesBasic.0.Description\")\n                    .TargetName(nameof(LayoutPackageList))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageLayoutPackagesBasic.0.Description\")\n                    .TargetName(nameof(LayoutPackageList))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.Delay(250)",
+            "TutorialStepActions.WaitForDispatcherIdle()"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageLayoutPackagesBasic.1.Title",
           "textKey": "Step.FrontManageLayoutPackagesBasic.1.Description",
+          "speaker": null,
           "target": "ActiveLayoutPackagePanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageLayoutPackagesBasic.1.Description\")\n                    .TargetName(nameof(ActiveLayoutPackagePanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageLayoutPackagesBasic.1.Description\")\n                    .TargetName(nameof(ActiveLayoutPackagePanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedLayoutPackagesView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.FrontManage.Windows.Basic",
       "owner": "FrontedWindowsView",
       "page": "Page.FrontManage.Windows",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.0.Title",
           "textKey": "Step.FrontManageWindowsBasic.0.Description",
+          "speaker": null,
           "target": "ManageableWindowGroupsPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageWindowsBasic.0.Description\")\n                    .TargetName(nameof(ManageableWindowGroupsPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageWindowsBasic.0.Description\")\n                    .TargetName(nameof(ManageableWindowGroupsPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.Delay(250)",
+            "TutorialStepActions.WaitForDispatcherIdle()"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.1.Title",
           "textKey": "Step.FrontManageWindowsBasic.1.Description",
+          "speaker": null,
           "target": "OpenFrontedDesignerButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.1.Description\")\n                    .TargetName(nameof(OpenFrontedDesignerButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.1.Description\")\n                    .TargetName(nameof(OpenFrontedDesignerButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.2.Title",
           "textKey": "Step.FrontManageWindowsBasic.2.Description",
+          "speaker": null,
           "target": "OpenAllFrontedWindowsButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.2.Description\")\n                    .TargetName(nameof(OpenAllFrontedWindowsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.2.Description\")\n                    .TargetName(nameof(OpenAllFrontedWindowsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.3.Title",
           "textKey": "Step.FrontManageWindowsBasic.3.Description",
+          "speaker": null,
           "target": "CloseAllFrontedWindowsButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.3.Description\")\n                    .TargetName(nameof(CloseAllFrontedWindowsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.3.Description\")\n                    .TargetName(nameof(CloseAllFrontedWindowsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.4.Title",
           "textKey": "Step.FrontManageWindowsBasic.4.Description",
+          "speaker": null,
           "target": "StopAllLoopAnimationsButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.4.Description\")\n                    .TargetName(nameof(StopAllLoopAnimationsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.4.Description\")\n                    .TargetName(nameof(StopAllLoopAnimationsButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.5.Title",
           "textKey": "Step.FrontManageWindowsBasic.5.Description",
+          "speaker": null,
           "target": "ManageableWindowGroupsPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.5.Description\")\n                    .TargetName(nameof(ManageableWindowGroupsPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.5.Description\")\n                    .TargetName(nameof(ManageableWindowGroupsPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.FrontManageWindowsBasic.6.Title",
           "textKey": "Step.FrontManageWindowsBasic.6.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "FirstManageableWindowCard",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.6.Description\")\n                    .TargetName(TutorialTargets.FirstManageableWindowCard)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.FrontManageWindowsBasic.6.Description\")\n                    .TargetName(TutorialTargets.FirstManageableWindowCard)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.FrontManage.OpenDesigner",
       "owner": "FrontedWindowsView",
       "page": "Page.FrontManage.Windows",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.FrontManageOpenDesigner.0.Title",
           "textKey": "Step.FrontManageOpenDesigner.0.Description",
+          "speaker": null,
           "target": "OpenFrontedDesignerButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "DesignerV3.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.FrontManageOpenDesigner.0.Description\")\n                    .TargetName(nameof(OpenFrontedDesignerButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.DesignerV3Opened)\n            "
+          "source": "\n                    .TextKey(\"Step.FrontManageOpenDesigner.0.Description\")\n                    .TargetName(nameof(OpenFrontedDesignerButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.DesignerV3Opened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.FrontManage.BpWindowLaunch.Basic",
       "owner": "FrontedWindowsView",
       "page": "Page.FrontManage.Windows",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.FrontManageBpWindowLaunchBasic.0.Title",
           "textKey": "Step.FrontManageBpWindowLaunchBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "BpWindow",
+          "targetKind": "ElementTag",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "BpWindowOpened"
           ],
-          "source": "\n                    .TextKey(\"Step.FrontManageBpWindowLaunchBasic.0.Description\")\n                    .TargetTag(FrontedWindowHelper.GetFrontedWindowCanonicalId(FrontedWindowType.BpWindow))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.BpWindowOpened)\n                    .PostStepAction((context, _) =>\n                    {\n                        ((MainWindow)context.Services.GetRequiredService<INavigationWindow>()).Activate();\n                        return Task.CompletedTask;\n                    })\n            "
+          "source": "\n                    .TextKey(\"Step.FrontManageBpWindowLaunchBasic.0.Description\")\n                    .TargetTag(FrontedWindowHelper.GetFrontedWindowCanonicalId(FrontedWindowType.BpWindow))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.BpWindowOpened)\n                    .PostStepAction((context, _) =>\n                    {\n                        ((MainWindow)context.Services.GetRequiredService<INavigationWindow>()).Activate();\n                        return Task.CompletedTask;\n                    })\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "(context, _) => { ((MainWindow)context.Services.GetRequiredService<INavigationWindow>()).Activate(); return Task.CompletedTask; }"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManage/FrontedWindowsView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.FrontManage.Overview",
       "owner": "FrontManagePage",
       "page": "Page.FrontManage",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManagePage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.FrontManageOverview.0.Title",
           "textKey": "Step.FrontManageOverview.0.Description",
+          "speaker": null,
           "target": "FrontManageTabs",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageOverview.0.Description\")\n                    .TargetName(nameof(FrontManageTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(TutorialStepActions.WaitForDispatcherIdle())\n                    .TextKey(\"Step.FrontManageOverview.0.Description\")\n                    .TargetName(nameof(FrontManageTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.Delay(250)",
+            "TutorialStepActions.WaitForDispatcherIdle()"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/FrontManagePage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.Pick.SelectFourSurvivors.Basic",
       "owner": "PickPage",
       "page": "Page.Bp.Pick",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpPickSelectFourSurvivorsBasic.0.Title",
           "textKey": "Step.BpPickSelectFourSurvivorsBasic.0.Description",
+          "speaker": null,
           "target": "SurvivorPickSelectorGroupBorder",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "PickSurvivorSlotsCompleted"
           ],
-          "source": "\n                    .TextKey(\"Step.BpPickSelectFourSurvivorsBasic.0.Description\")\n                    .TargetName(nameof(SurvivorPickSelectorGroupBorder))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.TopLeft)\n                    .WaitFor(TutorialSignalIds.PickSurvivorSlotsCompleted)\n            "
+          "source": "\n                    .TextKey(\"Step.BpPickSelectFourSurvivorsBasic.0.Description\")\n                    .TargetName(nameof(SurvivorPickSelectorGroupBorder))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .Placement(ProductTourPlacement.TopLeft)\n                    .WaitFor(TutorialSignalIds.PickSurvivorSlotsCompleted)\n            ",
+          "placement": "TopLeft",
+          "avatarPlacement": "TopLeft",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GlobalBanRecord.Basic",
       "owner": "PickPage",
       "page": "Page.Bp.Pick",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpGlobalBanRecordBasic.0.Title",
           "textKey": "Step.BpGlobalBanRecordBasic.0.Description",
+          "speaker": null,
           "target": "GlobalBanRecordPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpGlobalBanRecordBasic.0.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(GlobalBanRecordPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TargetName(nameof(GlobalBanRecordPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(9);\n                    })\n            "
+          "source": "\n                    .TextKey(\"Step.BpGlobalBanRecordBasic.0.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(GlobalBanRecordPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TargetName(nameof(GlobalBanRecordPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(9);\n                    })\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(GlobalBanRecordPanel))",
+            "TutorialStepActions.Delay(250)"
+          ],
+          "postActions": [
+            "(context, _) => { var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>(); return gameGuidanceService.MoveToStepAsync(9); }"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.CharacterChanger.Basic",
       "owner": "PickPage",
       "page": "Page.Bp.Pick",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpCharacterChangerBasic.0.Title",
           "textKey": "Step.BpCharacterChangerBasic.0.Description",
+          "speaker": null,
           "target": "SurvivorPickSelectorGroupBorder",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpCharacterChangerBasic.0.Description\")\n                    .TargetName(nameof(SurvivorPickSelectorGroupBorder))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SurvivorPickSelectorGroupBorder)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(10);\n                    })\n                "
+          "source": "\n                    .TextKey(\"Step.BpCharacterChangerBasic.0.Description\")\n                    .TargetName(nameof(SurvivorPickSelectorGroupBorder))\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SurvivorPickSelectorGroupBorder)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((context, _) =>\n                    {\n                        var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>();\n                        return gameGuidanceService.MoveToStepAsync(10);\n                    })\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(SurvivorPickSelectorGroupBorder))",
+            "TutorialStepActions.Delay(250)"
+          ],
+          "postActions": [
+            "(context, _) => { var gameGuidanceService = context.Services.GetRequiredService<IGameGuidanceService>(); return gameGuidanceService.MoveToStepAsync(10); }"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/PickPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Score.Basic",
       "owner": "ScorePage",
       "page": "Page.Score",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/ScorePage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.ScoreBasic.0.Title",
           "textKey": "Step.ScoreBasic.0.Description",
+          "speaker": null,
           "target": "ScoreSelectorPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "ScoreChanged"
           ],
-          "source": "\n                    .TextKey(\"Step.ScoreBasic.0.Description\")\n                    .TargetName(nameof(ScoreSelectorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.ScoreChanged)\n                "
+          "source": "\n                    .TextKey(\"Step.ScoreBasic.0.Description\")\n                    .TargetName(nameof(ScoreSelectorPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.ScoreChanged)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/ScorePage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.TalentTrait.Basic",
       "owner": "TalentPage",
       "page": "Page.Bp.TalentTrait",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/TalentPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpTalentTraitBasic.0.Title",
           "textKey": "Step.BpTalentTraitBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "TalentTraitSelectorPanel",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.TalentTraitSelectorPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.TalentTraitSelectorPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.BpTalentTraitBasic.1.Title",
           "textKey": "Step.BpTalentTraitBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "SurvivorTalentSelector",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.SurvivorTalentSelector)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.SurvivorTalentSelector)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.BpTalentTraitBasic.2.Title",
           "textKey": "Step.BpTalentTraitBasic.2.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "HunterTraitSelector",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.HunterTraitSelector)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.BpTalentTraitBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.HunterTraitSelector)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/TalentPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.TeamInfo.TeamName.Basic",
       "owner": "TeamInfoPage",
       "page": "Page.TeamInfo",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoTeamNameBasic.0.Title",
           "textKey": "Step.TeamInfoTeamNameBasic.0.Description",
+          "speaker": null,
           "target": "HomeTeamNameInput",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.0.Description\")\n                    .TargetName(nameof(HomeTeamNameInput))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.0.Description\")\n                    .TargetName(nameof(HomeTeamNameInput))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoTeamNameBasic.1.Title",
           "textKey": "Step.TeamInfoTeamNameBasic.1.Description",
+          "speaker": null,
           "target": "HomeTeamNameConfirmButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "TeamNameConfirmed"
           ],
-          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.1.Description\")\n                    .TargetName(nameof(HomeTeamNameConfirmButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.TeamNameConfirmed)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.1.Description\")\n                    .TargetName(nameof(HomeTeamNameConfirmButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.TeamNameConfirmed)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoTeamNameBasic.2.Title",
           "textKey": "Step.TeamInfoTeamNameBasic.2.Description",
+          "speaker": null,
           "target": "HomeTeamLogoButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.2.Description\")\n                    .TargetName(nameof(HomeTeamLogoButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.TeamInfoTeamNameBasic.2.Description\")\n                    .TargetName(nameof(HomeTeamLogoButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.TeamInfo.JsonImport.Preset",
       "owner": "TeamInfoPage",
       "page": "Page.TeamInfo",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoJsonImportPreset.0.Title",
           "textKey": "Step.TeamInfoJsonImportPreset.0.Description",
+          "speaker": null,
           "target": "HomeTeamJsonImportButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "TeamJsonImported.Home"
           ],
-          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.0.Description\")\n                    .TargetName(nameof(HomeTeamJsonImportButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PreStepAction(SetExamplesJsonPickerHintAction(\"SetHomeTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.HomePickerTitle\"))\n                    .WaitFor(TutorialSignalIds.TeamJsonImportedHome)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.0.Description\")\n                    .TargetName(nameof(HomeTeamJsonImportButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PreStepAction(SetExamplesJsonPickerHintAction(\"SetHomeTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.HomePickerTitle\"))\n                    .WaitFor(TutorialSignalIds.TeamJsonImportedHome)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [
+            "SetExamplesJsonPickerHintAction(\"SetHomeTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.HomePickerTitle\")"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoJsonImportPreset.1.Title",
           "textKey": "Step.TeamInfoJsonImportPreset.1.Description",
+          "speaker": null,
           "target": "HomePlayerListPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.1.Description\")\n                    .TargetName(nameof(HomePlayerListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.1.Description\")\n                    .TargetName(nameof(HomePlayerListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "BottomRight",
+          "avatarPose": "LeftTop",
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoJsonImportPreset.2.Title",
           "textKey": "Step.TeamInfoJsonImportPreset.2.Description",
+          "speaker": null,
           "target": "AwayTeamJsonImportButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "TeamJsonImported.Away"
           ],
-          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.2.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(AwayTeamInfoCard)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(SetExamplesJsonPickerHintAction(\"SetAwayTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.AwayPickerTitle\"))\n                    .TargetName(nameof(AwayTeamJsonImportButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.TeamJsonImportedAway)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.2.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(AwayTeamInfoCard)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .PreStepAction(SetExamplesJsonPickerHintAction(\"SetAwayTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.AwayPickerTitle\"))\n                    .TargetName(nameof(AwayTeamJsonImportButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .WaitFor(TutorialSignalIds.TeamJsonImportedAway)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(AwayTeamInfoCard))",
+            "TutorialStepActions.Delay(250)",
+            "SetExamplesJsonPickerHintAction(\"SetAwayTeamJsonPickerHint\", \"Hint.TeamInfoJsonImportPreset.AwayPickerTitle\")"
+          ],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoJsonImportPreset.3.Title",
           "textKey": "Step.TeamInfoJsonImportPreset.3.Description",
+          "speaker": null,
           "target": "AwayPlayerListPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.3.Description\")\n                    .TargetName(nameof(AwayPlayerListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n            "
+          "source": "\n                    .TextKey(\"Step.TeamInfoJsonImportPreset.3.Description\")\n                    .TargetName(nameof(AwayPlayerListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "BottomRight",
+          "avatarPose": "LeftTop",
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.TeamInfo.PlayerManage",
       "owner": "TeamInfoPage",
       "page": "Page.TeamInfo",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.TeamInfoPlayerManage.0.Title",
           "textKey": "Step.TeamInfoPlayerManage.0.Description",
+          "speaker": null,
           "target": "HomePlayerPositionPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.TeamInfoPlayerManage.0.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(HomePlayerPositionPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TargetName(nameof(HomePlayerPositionPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n                "
+          "source": "\n                    .TextKey(\"Step.TeamInfoPlayerManage.0.Description\")\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(HomePlayerPositionPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TargetName(nameof(HomePlayerPositionPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .AvatarPlacement(ProductTourAvatarPlacement.BottomRight)\n                    .AvatarPose(TutorialAvatarPose.LeftTop)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "BottomRight",
+          "avatarPose": "LeftTop",
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(HomePlayerPositionPanel))",
+            "TutorialStepActions.Delay(250)"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Pages/TeamInfoPage.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.AnimationEditor.Overview",
       "owner": "FrontedBehaviorAnimationEditorWindow",
       "page": "Window.DesignerV3.AnimationEditor",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "dialogue",
@@ -575,184 +1037,335 @@
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.DesignerV3AnimationEditorOverview.Lines\"\n                })"
+          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.DesignerV3AnimationEditorOverview.Lines\"\n                })",
+          "placement": "Center",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorOverview.0.Title",
           "textKey": "Step.DesignerV3AnimationEditorOverview.0.Description",
+          "speaker": null,
           "target": "AnimationTabs",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.0.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.0.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorOverview.1.Title",
           "textKey": "Step.DesignerV3AnimationEditorOverview.1.Description",
+          "speaker": null,
           "target": "AnimationTabs",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.1.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.1.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorOverview.2.Title",
           "textKey": "Step.DesignerV3AnimationEditorOverview.2.Description",
+          "speaker": null,
           "target": "AnimationTabs",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.2.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorOverview.2.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.AnimationEditor.Timeline.Basic",
       "owner": "FrontedBehaviorAnimationEditorWindow",
       "page": "Window.DesignerV3.AnimationEditor",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorTimelineBasic.0.Title",
           "textKey": "Step.DesignerV3AnimationEditorTimelineBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "GraphCanvas",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorTimelineBasic.1.Title",
           "textKey": "Step.DesignerV3AnimationEditorTimelineBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "GraphCanvas",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorTimelineBasic.2.Title",
           "textKey": "Step.DesignerV3AnimationEditorTimelineBasic.2.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "GraphCanvas",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorTimelineBasic.3.Title",
           "textKey": "Step.DesignerV3AnimationEditorTimelineBasic.3.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "GraphCanvas",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "AnimationPropertyNodeSelected"
           ],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.3.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .Placement(ProductTourPlacement.Right)\n                    .WaitFor(TutorialSignalIds.AnimationPropertyNodeSelected)\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorTimelineBasic.3.Description\")\n                    .TargetName(TutorialTargetNames.AnimationGraphCanvas)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .Placement(ProductTourPlacement.Right)\n                    .WaitFor(TutorialSignalIds.AnimationPropertyNodeSelected)\n            ",
+          "placement": "Right",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.AnimationEditor.KeyFrame.Basic",
       "owner": "FrontedBehaviorAnimationEditorWindow",
       "page": "Window.DesignerV3.AnimationEditor",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorKeyFrameBasic.0.Title",
           "textKey": "Step.DesignerV3AnimationEditorKeyFrameBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "AnimationPropertyPanel",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorKeyFrameBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPropertyPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorKeyFrameBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPropertyPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorKeyFrameBasic.1.Title",
           "textKey": "Step.DesignerV3AnimationEditorKeyFrameBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "AnimationPropertyPanel",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorKeyFrameBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPropertyPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorKeyFrameBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPropertyPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.AnimationEditor.Preview.Basic",
       "owner": "FrontedBehaviorAnimationEditorWindow",
       "page": "Window.DesignerV3.AnimationEditor",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorPreviewBasic.0.Title",
           "textKey": "Step.DesignerV3AnimationEditorPreviewBasic.0.Description",
+          "speaker": null,
           "target": "AnimationTabs",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.0.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.0.Description\")\n                    .TargetName(nameof(AnimationTabs))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorPreviewBasic.1.Title",
           "textKey": "Step.DesignerV3AnimationEditorPreviewBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "PreviewBorder",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPreviewPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.1.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPreviewPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorPreviewBasic.2.Title",
           "textKey": "Step.DesignerV3AnimationEditorPreviewBasic.2.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "PreviewBorder",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPreviewPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorPreviewBasic.2.Description\")\n                    .TargetName(TutorialTargetNames.AnimationPreviewPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.AnimationEditor.Help.Basic",
       "owner": "FrontedBehaviorAnimationEditorWindow",
       "page": "Window.DesignerV3.AnimationEditor",
       "version": 1,
+      "sequence": 5,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3AnimationEditorHelpBasic.0.Title",
           "textKey": "Step.DesignerV3AnimationEditorHelpBasic.0.Description",
+          "speaker": null,
           "target": "AnimationEditorHelpButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorHelpBasic.0.Description\")\n                    .PreStepAction(ScrollAnimationHelpButtonIntoViewAction())\n                    .TargetName(nameof(AnimationEditorHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3AnimationEditorHelpBasic.0.Description\")\n                    .PreStepAction(ScrollAnimationHelpButtonIntoViewAction())\n                    .TargetName(nameof(AnimationEditorHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "ScrollAnimationHelpButtonIntoViewAction()"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedBehaviorAnimationEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.Overview",
       "owner": "FrontedDesignerWindow",
       "page": "Window.DesignerV3",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "dialogue",
@@ -763,589 +1376,1002 @@
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.DesignerV3Overview.Lines\"\n                })"
+          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.DesignerV3Overview.Lines\"\n                })",
+          "placement": "Center",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.LayoutEdit.Basic",
       "owner": "FrontedDesignerWindow",
       "page": "Window.DesignerV3",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.0.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.0.Description",
+          "speaker": null,
           "target": "LayerPanelHostGrid",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.0.Description\")\n                    .TargetName(nameof(LayerPanelHostGrid))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.0.Description\")\n                    .TargetName(nameof(LayerPanelHostGrid))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.1.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.1.Description",
+          "speaker": null,
           "target": "LayerPanelScrollViewer",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.1.Description\")\n                    .TargetName(nameof(LayerPanelScrollViewer))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.1.Description\")\n                    .TargetName(nameof(LayerPanelScrollViewer))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.2.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.2.Description",
+          "speaker": null,
           "target": "PreviewWorkspace",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.2.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.2.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                ",
+          "placement": "RightBottom",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.3.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.3.Description",
+          "speaker": null,
           "target": "PreviewWorkspace",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.3.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.3.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                ",
+          "placement": "RightBottom",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.4.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.4.Description",
+          "speaker": null,
           "target": "PreviewWorkspace",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.4.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.4.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                ",
+          "placement": "RightBottom",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.5.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.5.Description",
+          "speaker": null,
           "target": "PreviewWorkspace",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.5.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.5.Description\")\n                    .TargetName(nameof(PreviewWorkspace))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .Placement(ProductTourPlacement.RightBottom)\n                    .AllowMissingTarget()\n                ",
+          "placement": "RightBottom",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3LayoutEditBasic.6.Title",
           "textKey": "Step.DesignerV3LayoutEditBasic.6.Description",
+          "speaker": null,
           "target": "SaveLayoutButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.6.Description\")\n                    .TargetName(nameof(SaveLayoutButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3LayoutEditBasic.6.Description\")\n                    .TargetName(nameof(SaveLayoutButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.PropertyPanel.Basic",
       "owner": "FrontedDesignerWindow",
       "page": "Window.DesignerV3",
       "version": 1,
+      "sequence": 0,
+      "trigger": "OnDemand",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3PropertyPanelBasic.0.Title",
           "textKey": "Step.DesignerV3PropertyPanelBasic.0.Description",
+          "speaker": null,
           "target": "PropertyPanelHost",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.0.Description\")\n                    .TargetName(nameof(PropertyPanelHost))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.0.Description\")\n                    .TargetName(nameof(PropertyPanelHost))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3PropertyPanelBasic.1.Title",
           "textKey": "Step.DesignerV3PropertyPanelBasic.1.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "FirstEditablePropertyEditor",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.1.Description\")\n                    .TargetName(TutorialTargets.FirstEditablePropertyEditor)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.1.Description\")\n                    .TargetName(TutorialTargets.FirstEditablePropertyEditor)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3PropertyPanelBasic.2.Title",
           "textKey": "Step.DesignerV3PropertyPanelBasic.2.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "PropertyApplyButton",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.2.Description\")\n                    .TargetName(TutorialTargets.PropertyApplyButton)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.2.Description\")\n                    .TargetName(TutorialTargets.PropertyApplyButton)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3PropertyPanelBasic.3.Title",
           "textKey": "Step.DesignerV3PropertyPanelBasic.3.Description",
+          "speaker": null,
           "target": "BehaviorPanelHost",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.3.Description\")\n                    .PreStepAction(ScrollDesignerPropertyPanelToBehaviorAreaAction())\n                    .TargetName(nameof(BehaviorPanelHost))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.DesignerV3PropertyPanelBasic.3.Description\")\n                    .PreStepAction(ScrollDesignerPropertyPanelToBehaviorAreaAction())\n                    .TargetName(nameof(BehaviorPanelHost))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "ScrollDesignerPropertyPanelToBehaviorAreaAction()"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Window.DesignerV3.Help.Basic",
       "owner": "FrontedDesignerWindow",
       "page": "Window.DesignerV3",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.DesignerV3HelpBasic.0.Title",
           "textKey": "Step.DesignerV3HelpBasic.0.Description",
+          "speaker": null,
           "target": "DesignerHelpButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.DesignerV3HelpBasic.0.Description\")\n                    .PreStepAction(ScrollDesignerHelpButtonIntoViewAction())\n                    .TargetName(nameof(DesignerHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                "
+          "source": "\n                    .TextKey(\"Step.DesignerV3HelpBasic.0.Description\")\n                    .PreStepAction(ScrollDesignerHelpButtonIntoViewAction())\n                    .TargetName(nameof(DesignerHelpButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "ScrollDesignerHelpButtonIntoViewAction()"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/FrontedDesignerWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.FrontManage",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationFrontManage.0.Title",
           "textKey": "Step.MainNavigationFrontManage.0.Description",
+          "speaker": null,
           "target": "FrontManagePage",
           "targetKind": "Navigation",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "Navigation.FrontManage.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.MainNavigationFrontManage.0.Description\")\n                    .TargetNavigation<FrontManagePage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationFrontManageOpened)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationFrontManage.0.Description\")\n                    .TargetNavigation<FrontManagePage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationFrontManageOpened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "CompleteNavigationStepAction()"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.TeamInfo",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationTeamInfo.0.Title",
           "textKey": "Step.MainNavigationTeamInfo.0.Description",
+          "speaker": null,
           "target": "TeamInfoPage",
           "targetKind": "Navigation",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "Navigation.TeamInfo.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.MainNavigationTeamInfo.0.Description\")\n                    .TargetNavigation<TeamInfoPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationTeamInfoOpened)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationTeamInfo.0.Description\")\n                    .TargetNavigation<TeamInfoPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationTeamInfoOpened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "CompleteNavigationStepAction()"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.Score",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationScore.0.Title",
           "textKey": "Step.MainNavigationScore.0.Description",
+          "speaker": null,
           "target": "ScorePage",
           "targetKind": "Navigation",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "Navigation.Score.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.MainNavigationScore.0.Description\")\n                    .TargetNavigation<ScorePage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationScoreOpened)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationScore.0.Description\")\n                    .TargetNavigation<ScorePage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationScoreOpened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "CompleteNavigationStepAction()"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.SmartBp",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationSmartBp.0.Title",
           "textKey": "Step.MainNavigationSmartBp.0.Description",
+          "speaker": null,
           "target": "SmartBpPage",
           "targetKind": "Navigation",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "Navigation.SmartBp.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.MainNavigationSmartBp.0.Description\")\n                    .TargetNavigation<SmartBpPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationSmartBpOpened)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationSmartBp.0.Description\")\n                    .TargetNavigation<SmartBpPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationSmartBpOpened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "CompleteNavigationStepAction()"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.DesignerV3",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 5,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationDesignerV3.0.Title",
           "textKey": "Step.MainNavigationDesignerV3.0.Description",
+          "speaker": null,
           "target": "",
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.MainNavigationDesignerV3.0.Description\")\n                    .NoTarget()\n                    .Interaction(ProductTourInteractionMode.BlockAll)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationDesignerV3.0.Description\")\n                    .NoTarget()\n                    .Interaction(ProductTourInteractionMode.BlockAll)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.TeamSummary.Basic",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 6,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainTeamSummaryBasic.0.Title",
           "textKey": "Step.MainTeamSummaryBasic.0.Description",
+          "speaker": null,
           "target": "TeamSummaryCard",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.MainTeamSummaryBasic.0.Description\")\n                    .TargetName(nameof(TeamSummaryCard))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.MainTeamSummaryBasic.0.Description\")\n                    .TargetName(nameof(TeamSummaryCard))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Main.Navigation.Basic",
       "owner": "MainWindow",
       "page": "Page.Main",
       "version": 1,
+      "sequence": 7,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MainNavigationBasic.0.Title",
           "textKey": "Step.MainNavigationBasic.0.Description",
+          "speaker": null,
           "target": "TeamInfoPage",
           "targetKind": "Navigation",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "Navigation.TeamInfo.Opened"
           ],
-          "source": "\n                    .TextKey(\"Step.MainNavigationBasic.0.Description\")\n                    .TargetNavigation<TeamInfoPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationTeamInfoOpened)\n            "
+          "source": "\n                    .TextKey(\"Step.MainNavigationBasic.0.Description\")\n                    .TargetNavigation<TeamInfoPage>()\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .PostStepAction(CompleteNavigationStepAction())\n                    .WaitFor(TutorialSignalIds.NavigationTeamInfoOpened)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": [
+            "CompleteNavigationStepAction()"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.GameManage.GameProgress.Bo1FirstHalf",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.GameManage",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.GameManageGameProgressBo1FirstHalf.0.Title",
           "textKey": "Step.GameManageGameProgressBo1FirstHalf.0.Description",
+          "speaker": null,
           "target": "GameProgressComboBox",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameProgressSelected.Bo1FirstHalf"
           ],
-          "source": "\n                    .TextKey(\"Step.GameManageGameProgressBo1FirstHalf.0.Description\")\n                    .TargetName(nameof(GameProgressComboBox))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameProgressSelectedBo1FirstHalf)\n            "
+          "source": "\n                    .TextKey(\"Step.GameManageGameProgressBo1FirstHalf.0.Description\")\n                    .TargetName(nameof(GameProgressComboBox))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameProgressSelectedBo1FirstHalf)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.GameManage.NewGame.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.GameManage",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.GameManageNewGameBasic.0.Title",
           "textKey": "Step.GameManageNewGameBasic.0.Description",
+          "speaker": null,
           "target": "NextGameButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "NewGameCreated"
           ],
-          "source": "\n                    .TextKey(\"Step.GameManageNewGameBasic.0.Description\")\n                    .TargetName(nameof(NextGameButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.NewGameCreated)\n            "
+          "source": "\n                    .TextKey(\"Step.GameManageNewGameBasic.0.Description\")\n                    .TargetName(nameof(NextGameButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.NewGameCreated)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.GameManage.GlobalBanCarryOver",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.GameManage",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.GameManageGlobalBanCarryOver.0.Title",
           "textKey": "Step.GameManageGlobalBanCarryOver.0.Description",
+          "speaker": null,
           "target": "",
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.GameManageGlobalBanCarryOver.0.Description\")\n                    .NoTarget()\n                    .Interaction(ProductTourInteractionMode.BlockAll)\n            "
+          "source": "\n                    .TextKey(\"Step.GameManageGlobalBanCarryOver.0.Description\")\n                    .NoTarget()\n                    .Interaction(ProductTourInteractionMode.BlockAll)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.GameManage.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.GameManage",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.GameManageBasic.0.Title",
           "textKey": "Step.GameManageBasic.0.Description",
+          "speaker": null,
           "target": "GameProgressComboBox",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameProgressSelected.Bo1FirstHalf"
           ],
-          "source": "\n                    .TextKey(\"Step.GameManageBasic.0.Description\")\n                    .TargetName(nameof(GameProgressComboBox))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameProgressSelectedBo1FirstHalf)\n                "
+          "source": "\n                    .TextKey(\"Step.GameManageBasic.0.Description\")\n                    .TargetName(nameof(GameProgressComboBox))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameProgressSelectedBo1FirstHalf)\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GameGuidance.Start.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpGameGuidanceStartBasic.0.Title",
           "textKey": "Step.BpGameGuidanceStartBasic.0.Description",
+          "speaker": null,
           "target": "StartGameGuidanceButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameGuidanceStarted"
           ],
-          "source": "\n                    .TextKey(\"Step.BpGameGuidanceStartBasic.0.Description\")\n                    .TargetName(nameof(StartGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStarted)\n            "
+          "source": "\n                    .TextKey(\"Step.BpGameGuidanceStartBasic.0.Description\")\n                    .TargetName(nameof(StartGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStarted)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GameGuidance.CurrentStep.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpGameGuidanceCurrentStepBasic.0.Title",
           "textKey": "Step.BpGameGuidanceCurrentStepBasic.0.Description",
+          "speaker": null,
           "target": "CurrentGuidanceStepTextBlock",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.BpGameGuidanceCurrentStepBasic.0.Description\")\n                    .TargetName(nameof(CurrentGuidanceStepTextBlock))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.BpGameGuidanceCurrentStepBasic.0.Description\")\n                    .TargetName(nameof(CurrentGuidanceStepTextBlock))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.MapBp.BanMapOperation.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MapBpBanMapOperationBasic.0.Title",
           "textKey": "Step.MapBpBanMapOperationBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "MapBanOperationBorder",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.MapBpBanMapOperationBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.MapBanOperationBorder)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.MapBpBanMapOperationBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.MapBanOperationBorder)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.MapBp.NextToPickMap.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MapBpNextToPickMapBasic.0.Title",
           "textKey": "Step.MapBpNextToPickMapBasic.0.Description",
+          "speaker": null,
           "target": "NextGuidanceStepButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GuidanceNextClicked"
           ],
-          "source": "\n                    .TextKey(\"Step.MapBpNextToPickMapBasic.0.Description\")\n                    .TargetName(nameof(NextGuidanceStepButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GuidanceNextClicked)\n            "
+          "source": "\n                    .TextKey(\"Step.MapBpNextToPickMapBasic.0.Description\")\n                    .TargetName(nameof(NextGuidanceStepButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GuidanceNextClicked)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.MapBp.PickMapOperation.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 5,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.MapBpPickMapOperationBasic.0.Title",
           "textKey": "Step.MapBpPickMapOperationBasic.0.Description",
-          "target": "",
-          "targetKind": "None",
+          "speaker": null,
+          "target": "MapSelectorPanel",
+          "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.MapBpPickMapOperationBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.MapSelectorPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((_, _) =>\n                    {\n                        IAppHost.Host!.Services.GetRequiredService<IGameGuidanceService>().MoveToStepAsync(3);\n                        return Task.CompletedTask;\n                    })\n            "
+          "source": "\n                    .TextKey(\"Step.MapBpPickMapOperationBasic.0.Description\")\n                    .TargetName(TutorialTargetNames.MapSelectorPanel)\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                    .PostStepAction((_, _) =>\n                    {\n                        IAppHost.Host!.Services.GetRequiredService<IGameGuidanceService>().MoveToStepAsync(3);\n                        return Task.CompletedTask;\n                    })\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": [
+            "(_, _) => { IAppHost.Host!.Services.GetRequiredService<IGameGuidanceService>().MoveToStepAsync(3); return Task.CompletedTask; }"
+          ]
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GameGuidance.End.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 6,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpGameGuidanceEndBasic.0.Title",
           "textKey": "Step.BpGameGuidanceEndBasic.0.Description",
+          "speaker": null,
           "target": "StopGameGuidanceButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameGuidanceStopped"
           ],
-          "source": "\n                    .TextKey(\"Step.BpGameGuidanceEndBasic.0.Description\")\n                    .TargetName(nameof(StopGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStopped)\n            "
+          "source": "\n                    .TextKey(\"Step.BpGameGuidanceEndBasic.0.Description\")\n                    .TargetName(nameof(StopGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStopped)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GameGuidance.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 7,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.BpGameGuidanceBasic.0.Title",
           "textKey": "Step.BpGameGuidanceBasic.0.Description",
+          "speaker": null,
           "target": "StartGameGuidanceButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameGuidanceStarted"
           ],
-          "source": "\n                    .TextKey(\"Step.BpGameGuidanceBasic.0.Description\")\n                    .TargetName(nameof(StartGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStarted)\n            "
+          "source": "\n                    .TextKey(\"Step.BpGameGuidanceBasic.0.Description\")\n                    .TargetName(nameof(StartGameGuidanceButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .WaitFor(TutorialSignalIds.GameGuidanceStarted)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.Bp.GameGuidance.NextGameBasic.Basic",
       "owner": "MainWindow",
-      "page": "Page.Main",
+      "page": "Page.Bp.GameGuidance",
       "version": 1,
+      "sequence": 8,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.NextGameBasic.0.Title",
           "textKey": "Step.NextGameBasic.0.Description",
+          "speaker": null,
           "target": "NextGameButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [
             "GameGuidance.NextGameClicked"
           ],
-          "source": "\n                    .TextKey(\"Step.NextGameBasic.0.Description\")\n                    .TargetName(nameof(NextGameButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .WaitFor(TutorialSignalIds.NextGameClicked)\n            "
+          "source": "\n                    .TextKey(\"Step.NextGameBasic.0.Description\")\n                    .TargetName(nameof(NextGameButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AvatarPlacement(ProductTourAvatarPlacement.TopLeft)\n                    .WaitFor(TutorialSignalIds.NextGameClicked)\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "TopLeft",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "SignalReceived",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf/Views/Windows/MainWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.RegionEditor.Basic",
       "owner": "RegionEditorWindow",
       "page": "Window.SmartBp.RegionEditor",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/RegionEditorWindow.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.SmartBpRegionEditorBasic.0.Title",
           "textKey": "Step.SmartBpRegionEditorBasic.0.Description",
+          "speaker": null,
           "target": "SmartBpRegionPreviewPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.0.Description\")\n                    .TargetName(nameof(SmartBpRegionPreviewPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.0.Description\")\n                    .TargetName(nameof(SmartBpRegionPreviewPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpRegionEditorBasic.1.Title",
           "textKey": "Step.SmartBpRegionEditorBasic.1.Description",
+          "speaker": null,
           "target": "SmartBpRegionListPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.1.Description\")\n                    .TargetName(nameof(SmartBpRegionListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.1.Description\")\n                    .TargetName(nameof(SmartBpRegionListPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpRegionEditorBasic.2.Title",
           "textKey": "Step.SmartBpRegionEditorBasic.2.Description",
+          "speaker": null,
           "target": "SmartBpSaveRegionButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.2.Description\")\n                    .TargetName(nameof(SmartBpSaveRegionButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpRegionEditorBasic.2.Description\")\n                    .TargetName(nameof(SmartBpSaveRegionButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/RegionEditorWindow.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.OcrModelDownload.Basic",
       "owner": "SmartBpModuleContentView",
       "page": "Page.SmartBp.ModuleContent",
       "version": 1,
+      "sequence": 1,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs",
       "steps": [
         {
           "kind": "dialogue",
@@ -1356,113 +2382,206 @@
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.SmartBpOcrModelDownloadBasic.Lines\"\n                })"
+          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.SmartBpOcrModelDownloadBasic.Lines\"\n                })",
+          "placement": "Center",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpOcrModelDownloadBasic.0.Title",
           "textKey": "Step.SmartBpOcrModelDownloadBasic.0.Description",
+          "speaker": null,
           "target": "SmartBpOcrModelManagementCard",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpOcrModelDownloadBasic.0.Description\")\n                    .TargetName(nameof(SmartBpOcrModelManagementCard))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.SmartBpOcrModelDownloadBasic.0.Description\")\n                    .TargetName(nameof(SmartBpOcrModelManagementCard))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.Capture.Basic",
       "owner": "SmartBpModuleContentView",
       "page": "Page.SmartBp.ModuleContent",
       "version": 1,
+      "sequence": 2,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.SmartBpCaptureBasic.0.Title",
           "textKey": "Step.SmartBpCaptureBasic.0.Description",
+          "speaker": null,
           "target": "SmartBpWindowSelector",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.0.Description\")\n                    .TargetName(nameof(SmartBpWindowSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.0.Description\")\n                    .TargetName(nameof(SmartBpWindowSelector))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpCaptureBasic.1.Title",
           "textKey": "Step.SmartBpCaptureBasic.1.Description",
+          "speaker": null,
           "target": "SmartBpStartCaptureButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.1.Description\")\n                    .TargetName(nameof(SmartBpStartCaptureButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.1.Description\")\n                    .TargetName(nameof(SmartBpStartCaptureButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpCaptureBasic.2.Title",
           "textKey": "Step.SmartBpCaptureBasic.2.Description",
+          "speaker": null,
           "target": "SmartBpPreviewButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.2.Description\")\n                    .TargetName(nameof(SmartBpPreviewButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                "
+          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.2.Description\")\n                    .TargetName(nameof(SmartBpPreviewButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n                ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         },
         {
           "kind": "step",
           "titleKey": "Step.SmartBpCaptureBasic.3.Title",
           "textKey": "Step.SmartBpCaptureBasic.3.Description",
+          "speaker": null,
           "target": "SmartBpStopCaptureButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.3.Description\")\n                    .TargetName(nameof(SmartBpStopCaptureButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .TextKey(\"Step.SmartBpCaptureBasic.3.Description\")\n                    .TargetName(nameof(SmartBpStopCaptureButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.RegionEditorEntry.Basic",
       "owner": "SmartBpModuleContentView",
       "page": "Page.SmartBp.ModuleContent",
       "version": 1,
+      "sequence": 3,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.SmartBpRegionEditorEntryBasic.0.Title",
           "textKey": "Step.SmartBpRegionEditorEntryBasic.0.Description",
+          "speaker": null,
           "target": "SmartBpPostGamePreviewPanel",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SmartBpPostGamePreviewPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TextKey(\"Step.SmartBpRegionEditorEntryBasic.0.Description\")\n                    .TargetName(nameof(SmartBpPostGamePreviewPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SmartBpPostGamePreviewPanel)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TextKey(\"Step.SmartBpRegionEditorEntryBasic.0.Description\")\n                    .TargetName(nameof(SmartBpPostGamePreviewPanel))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(SmartBpPostGamePreviewPanel))",
+            "TutorialStepActions.Delay(250)"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.FullBpFlow.Basic",
       "owner": "SmartBpModuleContentView",
       "page": "Page.SmartBp.ModuleContent",
       "version": 1,
+      "sequence": 4,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs",
       "steps": [
         {
           "kind": "step",
           "titleKey": "Step.SmartBpFullBpFlowBasic.0.Title",
           "textKey": "Step.SmartBpFullBpFlowBasic.0.Description",
+          "speaker": null,
           "target": "SmartBpStartFullBpFlowButton",
           "targetKind": "Name",
           "interaction": "AllowTargetOnly",
           "waitFor": [],
-          "source": "\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SmartBpStartFullBpFlowBorder)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TextKey(\"Step.SmartBpFullBpFlowBasic.0.Description\")\n                    .TargetName(nameof(SmartBpStartFullBpFlowButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            "
+          "source": "\n                    .PreStepAction(TutorialStepActions.SmoothScrollTo(nameof(SmartBpStartFullBpFlowBorder)))\n                    .PreStepAction(TutorialStepActions.Delay(250))\n                    .TextKey(\"Step.SmartBpFullBpFlowBasic.0.Description\")\n                    .TargetName(nameof(SmartBpStartFullBpFlowButton))\n                    .Interaction(ProductTourInteractionMode.AllowTargetOnly)\n                    .AllowMissingTarget()\n            ",
+          "placement": "Auto",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": true,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [
+            "TutorialStepActions.SmoothScrollTo(nameof(SmartBpStartFullBpFlowBorder))",
+            "TutorialStepActions.Delay(250)"
+          ],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs"
+      ]
     },
     {
       "id": "Page.SmartBp.PostGameAutoFill",
       "owner": "SmartBpModuleContentView",
       "page": "Page.SmartBp.ModuleContent",
       "version": 1,
+      "sequence": 5,
+      "trigger": "AutoOnLoaded",
+      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs",
       "steps": [
         {
           "kind": "dialogue",
@@ -1473,10 +2592,18 @@
           "targetKind": "None",
           "interaction": "BlockAll",
           "waitFor": [],
-          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.SmartBpPostGameAutoFill.Lines\"\n                })"
+          "source": ".Dialogue(new DialogueFlowItem\n                {\n                    Speaker = \"爱丽丝·德罗斯\",\n                    LinesKey = \"Dialogue.SmartBpPostGameAutoFill.Lines\"\n                })",
+          "placement": "Center",
+          "avatarPlacement": "Auto",
+          "avatarPose": null,
+          "cardOffset": "",
+          "allowMissingTarget": false,
+          "timeoutMs": 20000,
+          "expectedAction": "None",
+          "preActions": [],
+          "postActions": []
         }
-      ],
-      "sourceFile": "neo-bpsys-wpf.SmartBp.Module/Views/SmartBpModuleContentView.Tutorials.cs"
+      ]
     }
   ],
   "flowId": "Flow.FirstRun.StandardBp",
@@ -3190,5 +4317,93 @@
       "SmartBpPostGameStageApplying": "認識結果を適用中…",
       "SmartBpPostGameStageCompleted": "認識完了"
     }
+  },
+  "sequences": {
+    "Window.DesignerV3.BehaviorPanel": [
+      "Window.DesignerV3.BehaviorPanel.Overview",
+      "Window.DesignerV3.BehaviorPanel.Trigger.Basic",
+      "Window.DesignerV3.BehaviorPanel.Action.Basic",
+      "Window.DesignerV3.BehaviorPanel.Help.Basic"
+    ],
+    "Page.Bp.BanHun": [
+      "Page.Bp.CharacterSelector.Basic"
+    ],
+    "Page.Bp.BanSur": [
+      "Page.Bp.CharacterSelector.Basic"
+    ],
+    "Page.FrontManage": [
+      "Page.FrontManage.Overview"
+    ],
+    "Page.Bp.Pick": [
+      "Page.Bp.Pick.SelectFourSurvivors.Basic",
+      "Page.Bp.GlobalBanRecord.Basic",
+      "Page.Bp.CharacterChanger.Basic"
+    ],
+    "Page.Score": [
+      "Page.Score.Basic"
+    ],
+    "Page.Bp.TalentTrait": [
+      "Page.Bp.TalentTrait.Basic"
+    ],
+    "Page.TeamInfo": [
+      "Page.TeamInfo.TeamName.Basic",
+      "Page.TeamInfo.JsonImport.Preset",
+      "Page.TeamInfo.PlayerManage"
+    ],
+    "Window.DesignerV3.AnimationEditor": [
+      "Window.DesignerV3.AnimationEditor.Overview",
+      "Window.DesignerV3.AnimationEditor.Timeline.Basic",
+      "Window.DesignerV3.AnimationEditor.KeyFrame.Basic",
+      "Window.DesignerV3.AnimationEditor.Preview.Basic",
+      "Window.DesignerV3.AnimationEditor.Help.Basic"
+    ],
+    "Window.DesignerV3": [
+      "Window.DesignerV3.Overview",
+      "Window.DesignerV3.LayoutEdit.Basic",
+      "Window.DesignerV3.Help.Basic"
+    ],
+    "Page.Main": [
+      "Page.Main.Navigation.FrontManage",
+      "Page.Main.Navigation.TeamInfo",
+      "Page.Main.Navigation.Score",
+      "Page.Main.Navigation.SmartBp",
+      "Page.Main.Navigation.DesignerV3",
+      "Page.Main.TeamSummary.Basic",
+      "Page.Main.Navigation.Basic"
+    ],
+    "Page.GameManage": [
+      "Page.GameManage.GameProgress.Bo1FirstHalf",
+      "Page.GameManage.NewGame.Basic",
+      "Page.GameManage.GlobalBanCarryOver",
+      "Page.GameManage.Basic"
+    ],
+    "Page.Bp.GameGuidance": [
+      "Page.Bp.GameGuidance.Start.Basic",
+      "Page.Bp.GameGuidance.CurrentStep.Basic",
+      "Page.MapBp.BanMapOperation.Basic",
+      "Page.MapBp.NextToPickMap.Basic",
+      "Page.MapBp.PickMapOperation.Basic",
+      "Page.Bp.GameGuidance.End.Basic",
+      "Page.Bp.GameGuidance.Basic",
+      "Page.Bp.GameGuidance.NextGameBasic.Basic"
+    ],
+    "FrontedLayoutPackagesView": [
+      "Page.FrontManage.LayoutPackages.Basic"
+    ],
+    "Page.FrontManage.Windows": [
+      "Page.FrontManage.Windows.Basic",
+      "Page.FrontManage.OpenDesigner",
+      "Page.FrontManage.BpWindowLaunch.Basic"
+    ],
+    "Window.SmartBp.RegionEditor": [
+      "Page.SmartBp.RegionEditor.Basic"
+    ],
+    "Page.SmartBp.ModuleContent": [
+      "Page.SmartBp.OcrModelDownload.Basic",
+      "Page.SmartBp.Capture.Basic",
+      "Page.SmartBp.RegionEditorEntry.Basic",
+      "Page.SmartBp.FullBpFlow.Basic",
+      "Page.SmartBp.PostGameAutoFill"
+    ]
   }
 }

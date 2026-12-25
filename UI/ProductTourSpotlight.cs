@@ -117,6 +117,7 @@ public sealed partial class MainView
     }
     void OnTourLayoutCompleted(UIRoot root)
     {
+        if(originalTourRunMode){OriginalStepMeasure(root);return;}
         if(!tourSpotlightOpen.Peek()||tourSteps.Count==0)return;
         var step=tourSteps[tourIndex].Step;
         var target=ResolveTourTarget(root,step);
@@ -137,7 +138,7 @@ public sealed partial class MainView
     // Must be dispatched by the NavigationView's genuine click/keyboard selection callback only.
     void NotifyTourNavigation(string target)
     {
-        if(!tourSpotlightOpen.Peek()||tourSteps.Count==0)return;
+        if(!tourSpotlightOpen.Peek()||tourSteps.Count==0){OriginalAutoSequenceForNavigation(target);return;}
         var step=tourSteps[tourIndex].Step;
 
         var signal=NavigationTourSignal(step,target);
@@ -151,7 +152,7 @@ public sealed partial class MainView
         if(!waits.Contains(signal,StringComparer.Ordinal)||!tourSignals.Add(signal))return;
         if(waits.All(tourSignals.Contains))
         {
-            practicedTourSteps.Add(tourIndex);
+            practicedTourSteps.Add(tourIndex);if(originalTourRunMode){OriginalTourSignalCompleted();return;}
             if(tourState is not null){tourState.PracticedSteps[TourSelectionId()]=new(practicedTourSteps);_=SaveTourStateAsync();}
             tourStatus=TourLabel("已完成实际操作","Actual interaction completed","実際の操作が完了しました");
             tourRevision.Value++;
@@ -243,7 +244,9 @@ public sealed partial class MainView
     static Node TourMask(float x,float y,float w,float h,string? extra=null)=>new Div{Style="position:fixed;z-index:18000;left:"+TourPx(x)+";top:"+TourPx(y)+";width:"+TourPx(Math.Max(0,w))+";height:"+TourPx(Math.Max(0,h))+";background:rgba(16,16,16,.84);"+extra,OnClick=_=>{}};
     Node BuildTourSpotlight()
     {
-        if(!tourSpotlightOpen.Value||tourSteps.Count==0)return new Fragment([]);
+        if(originalTourStage.Value!=OriginalTourStage.None)return BuildOriginalTourPresentation();
+        if(originalTourRunMode)return BuildOriginalTourStep(Root);
+        if(!NeoApplication.CaptureTest||!tourSpotlightOpen.Value||tourSteps.Count==0)return new Fragment([]);
         _=tourRevision.Value;
         var g=tourGeometry.Value;float vw=viewportW.Value,vh=viewportH.Value;
         if(g.Found){float lx=Math.Max(0,g.X-8),ty=Math.Max(0,g.Y-8),rx=Math.Min(vw,g.X+g.W+8),by=Math.Min(vh,g.Y+g.H+8);g=new(lx,ty,rx-lx,by-ty,true);}

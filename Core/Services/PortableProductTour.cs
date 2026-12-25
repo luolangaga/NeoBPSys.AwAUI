@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using neo_bpsys_wpf.Core.Enums;
 using neo_bpsys_wpf.Core.Models;
@@ -6,12 +6,29 @@ using neo_bpsys_wpf.Core.Models;
 namespace neo_bpsys_wpf.Core.Services;
 
 public sealed record PortableTourStep(string Kind,string TitleKey,string TextKey,string? Speaker,string Target,
-    string TargetKind,string Interaction,string[] WaitFor,string Source);
-public sealed record PortableTourPackage(string Id,string Owner,string Page,int Version,PortableTourStep[] Steps,string SourceFile);
+    string TargetKind,string Interaction,string[] WaitFor,string Source)
+{
+    public string Placement {get;init;}="Auto";
+    public string AvatarPlacement {get;init;}="Auto";
+    public string? AvatarPose {get;init;}
+    public string CardOffset {get;init;}="";
+    public bool AllowMissingTarget {get;init;}
+    public int TimeoutMs {get;init;}=20000;
+    public string ExpectedAction {get;init;}="None";
+    public string[] PreActions {get;init;}=[];
+    public string[] PostActions {get;init;}=[];
+    public string? TargetKey {get;init;}
+}
+public sealed record PortableTourPackage(string Id,string Owner,string Page,int Version,PortableTourStep[] Steps,string SourceFile)
+{
+    public int Sequence {get;init;}
+    public string Trigger {get;init;}="EmbeddedInFlow";
+}
 public sealed record PortableTourFlowItem(string Kind,string Id);
 public sealed record PortableTourCatalog(PortableTourPackage[] Packages,string FlowId,int FlowVersion,PortableTourFlowItem[] Flow,
     Dictionary<string,Dictionary<string,string>> Texts)
 {
+    public Dictionary<string,string[]> Sequences {get;init;}=[];
     public static PortableTourCatalog Load()
     {
         using var stream=typeof(PortableTourCatalog).Assembly.GetManifestResourceStream("NeoBPSys.ProductTourCatalog.json")
@@ -31,7 +48,7 @@ public sealed record PortableTourCatalog(PortableTourPackage[] Packages,string F
         {
             if(item.Kind=="package") { var p=Packages.First(x=>x.Id==item.Id);result.AddRange(p.Steps.Select(step=>(p.Id,step))); }
             else if(item.Kind=="dialogue")result.Add((FlowId,new("dialogue","",item.Id,"","","None","BlockAll",[],item.Id)));
-            // ActivateMainWindow legacy callbacks have no data-mutating effect.
+            else if(item.Kind=="action")result.Add((FlowId,new("action","","",null,"","None","BlockAll",[],item.Id){PreActions=[item.Id]}));
         }
         return result;
     }

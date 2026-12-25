@@ -16,7 +16,7 @@ public sealed partial class MainView
     bool tourBusy;
     string tourStatus="";
     void ShowTour()=>_ = OpenTourAsync(false);
-    void DisposeProductTour(){tourSandbox?.Dispose();tourSandbox=null;}
+    void DisposeProductTour(){if(originalTourRunMode)OriginalTourEndRunner();else OriginalTourReset();tourSandbox?.Dispose();tourSandbox=null;}
     async Task InitializeProductTourAsync()
     {
         if(NeoApplication.CaptureTest){BeginTourSpotlightProof();BeginMatchInputProof();return;}
@@ -30,9 +30,20 @@ public sealed partial class MainView
             if(NeoApplication.CaptureTest)return;
             tourCatalog??=PortableTourCatalog.Load();
             tourState??=await tourStore.LoadAsync();
-            if(firstRun&&(tourState.CompletedFlows.ContainsKey(tourCatalog.FlowId)||tourState.ReviewedFlows.Contains(tourCatalog.FlowId)||tourState.SkippedFlows.Contains(tourCatalog.FlowId)))return;
+                        if(firstRun&&(originalTourSessionSkipped||originalSuppressUntilStartup||
+                tourState.CompletedFlows.TryGetValue(tourCatalog.FlowId,out var completed)&&completed.Version>=tourCatalog.FlowVersion&&completed.CompletionKind==PortableTourCompletionKind.Completed))return;
+            // Port-era explicit permanent skip is honored, but review-only is not completion.
+            if(firstRun&&tourState.SkippedFlows.Contains(tourCatalog.FlowId))
+            {tourState.CompletedFlows[tourCatalog.FlowId]=new(){Version=tourCatalog.FlowVersion,CompletionKind=PortableTourCompletionKind.Completed};await SaveTourStateAsync();return;}
+            if(!firstRun)
+            {
+                originalTourSessionSkipped=false;originalSuppressUntilStartup=false;
+                string id=tourCatalog.FlowId;tourState.CompletedFlows.Remove(id);tourState.SkippedFlows.Remove(id);tourState.ReviewedFlows.Remove(id);
+                foreach(string key in tourState.CompletedPackages.Where(x=>x.Value.CompletionKind==PortableTourCompletionKind.CoveredByFlow&&x.Value.SourceFlowId==id).Select(x=>x.Key).ToArray())tourState.CompletedPackages.Remove(key);
+                await SaveTourStateAsync();
+            }
             Root?.Host?.Dispatcher?.Post(()=>{
-                try{SelectTour(-1,false);ShowModal(BuildTourDialog);}
+                try{if(originalTourRunMode)OriginalTourEndRunner();OriginalTourShowWelcome();}
                 catch(Exception e){Report(e.Message);}
             });
         }catch(Exception e){Root?.Host?.Dispatcher?.Post(()=>Report("Tutorial: "+e.Message));}

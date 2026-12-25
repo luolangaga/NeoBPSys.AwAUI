@@ -45,7 +45,7 @@ public sealed partial class MainView {
     string key=tourCatalog.FlowId;tourState.CompletedFlows.Remove(key);tourState.ReviewedFlows.Remove(key);tourState.SkippedFlows.Remove(key);tourState.Progress.Remove(key);tourState.PracticedSteps.Remove(key);
     foreach(var item in tourState.CompletedPackages.Where(x=>x.Value.SourceFlowId==key&&x.Value.CompletionKind==PortableTourCompletionKind.CoveredByFlow).Select(x=>x.Key).ToArray())tourState.CompletedPackages.Remove(item);
    }
-   await SaveTourStateAsync();Root?.Host?.Dispatcher?.Post(()=>{SelectTour(-1,true);ShowModal(BuildTourDialog);});
+   await SaveTourStateAsync();await OpenTourAsync(false);
   }catch(Exception e){Root?.Host?.Dispatcher?.Post(()=>Report(e.Message));}
  }
  void SaveSettingsOcrFolder(){
