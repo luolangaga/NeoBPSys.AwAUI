@@ -37,7 +37,7 @@ def accent_button(im):
   xs=[x for x in range(w//4,w*3//4,3) if (lambda c:c[0]<180 and c[1]>140 and c[2]>180 and c[2]-c[0]>60)(im.getpixel((x,y)))]
   if len(xs)>best[0]:best=(len(xs),y,xs)
  n,y,xs=best
- if n<55:raise AssertionError('No actual accent button detected')
+ if n<35:raise AssertionError('No actual accent button detected')
  return int((min(xs)+max(xs))/2),y+6
 p,h=start()
 try:

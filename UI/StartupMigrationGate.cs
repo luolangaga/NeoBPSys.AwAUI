@@ -30,7 +30,7 @@ internal sealed class StartupMigrationGate : Component
     MainView? main;
     bool windowHooksInstalled;
     string DecisionPath=>Path.Combine(destination,"LegacyMigrationDecision.v1.txt");
-    StartupMigrationGate(LegacyUserDataMigrationService service,string destination,IReadOnlyList<string> categories,string? fixtureLog=null){this.service=service;this.destination=destination;this.fixtureLog=fixtureLog;this.migrationCategories=string.Join("、",categories);service.TemplateDirectory=Path.Combine(MainView.ResourceRoot,"FrontedLayouts");service.ValidateFrontedPackage=folder=>{_=FrontedPackage.LoadDirectory(folder);};}
+    StartupMigrationGate(LegacyUserDataMigrationService service,string destination,IReadOnlyList<string> categories,string? fixtureLog=null){this.service=service;this.destination=destination;this.fixtureLog=fixtureLog;this.migrationCategories=string.Join("、",categories);service.TemplateDirectory=Path.Combine(MainView.ResourceRoot,"FrontedLayouts");service.ValidateFrontedPackage=folder=>{_=FrontedPackage.LoadDirectory(folder);};service.ValidateOcrProfile=file=>{_=NeoBPSys.AwAUI.Ocr.SmartBpRegionProfileCodec.ReadFile(file);};}
     public static Node CreateView(){
         // Existing capture/self-test paths remain completely isolated from genuine WPF data.
         if(NeoApplication.CaptureTest){
