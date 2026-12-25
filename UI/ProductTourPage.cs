@@ -19,7 +19,7 @@ public sealed partial class MainView
     void DisposeProductTour(){if(originalTourRunMode)OriginalTourEndRunner();else OriginalTourReset();tourSandbox?.Dispose();tourSandbox=null;}
     async Task InitializeProductTourAsync()
     {
-        if(NeoApplication.CaptureTest){BeginTourSpotlightProof();BeginMatchInputProof();return;}
+        if(NeoApplication.CaptureTest){if(InitialPage=="original-tour-proof"){await OriginalTourFirstStepProofAsync();return;}BeginTourSpotlightProof();BeginMatchInputProof();return;}
         if(ClassicStartupRequested||!string.IsNullOrWhiteSpace(InitialPackageFile))return;
         await OpenTourAsync(true);
     }
