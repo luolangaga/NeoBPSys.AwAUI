@@ -23,7 +23,7 @@ public sealed partial class MainView
     int webClientCount;
     readonly Dictionary<string,(long Stamp,long Length,JsonObject Asset)> webImageCache=new(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim webSend=new(1);
-    long webGeneration,webSequence;
+    long webGeneration,webSequence,webLayoutRevision;
     string webMode="";
     JsonObject? webLastValues,webLastAuthority;
     bool webQueued;
@@ -94,7 +94,8 @@ public sealed partial class MainView
         Interlocked.Exchange(ref webClientCount,0);
         webUiRevision.Value++;
     }
-    void InvalidateWebLayout(){cachedActiveWindows=null;webMode="";OnWebFrontChanged();}
+    void InvalidateWebLayout(){cachedActiveWindows=null;Interlocked.Increment(ref webLayoutRevision);OnWebFrontChanged();}
+    string CurrentWebLayoutMode()=>$"{packageDir.Value}|{isBo3.Value}|{locale.Value}|{Interlocked.Read(ref webLayoutRevision)}";
     void OnWebFrontChanged()
     {
         if(webStream?.IsRunning!=true||webQueued)return;
@@ -108,18 +109,18 @@ public sealed partial class MainView
         try
         {
             if(webStream!=stream)return;
-            string mode=$"{packageDir.Value}|{isBo3.Value}|{locale.Value}";
+            string mode=CurrentWebLayoutMode();
             if(force||mode!=webMode)
             {
                 var package=string.IsNullOrWhiteSpace(packageDir.Value)?null:FrontedPackage.LoadDirectory(packageDir.Value);
                 var resolver=package is null?new FrontedResourceResolver(ResourceRoot):package.CreateResourceResolver(ResourceRoot);
-                var specs=new List<WebSnapshotBuilder.Window>();webLayouts.Clear();webBehaviors.Clear();
+                var specs=new List<WebSnapshotBuilder.Window>();var nextLayouts=new List<(string Id,FrontedLayout Layout)>();var nextBehaviors=new List<JsonObject>();webImageCache.Clear();
                 var keys=WindowTypes.Select(w=>w.Key).Concat(package?.Windows.Select(w=>w.Window)??Array.Empty<string>()).Distinct(StringComparer.Ordinal);
                 foreach(var key in keys)
                 {
                                         var effectivePackage=EffectivePackageForKey(key,package);
                     var layout=LoadEditedLayout(key,effectivePackage);
-                    webLayouts.Add((key,layout));
+                    nextLayouts.Add((key,layout));
                     var raw=JsonNode.Parse(layout.Raw.GetRawText())!.AsObject();
                     // Explicit BO3 projection makes the browser match the native effective layout.
                     if(isBo3.Value&&layout.EffectiveLayout.ValueKind==JsonValueKind.Object)
@@ -131,15 +132,18 @@ public sealed partial class MainView
                     JsonObject? behavior=null;
                     var behaviorFile=EditedBehaviorPath(key,effectivePackage);
                     if(key.IndexOfAny(Path.GetInvalidFileNameChars())<0&&File.Exists(behaviorFile))behavior=JsonNode.Parse(File.ReadAllText(behaviorFile)) as JsonObject;
-                    if(behavior is not null)webBehaviors.Add(behavior);
+                    if(behavior is not null)nextBehaviors.Add(behavior);
                     specs.Add(new(key,layout.DisplayName(locale.Value.Replace('-','_')),raw,behavior));
                 }
                 var roots=package is null?new[]{AssetRoot}:new[]{AssetRoot,package.Root};
                 var boot=WebSnapshotBuilder.Build(specs,package?.PackageId??"builtin",++webGeneration,reference=>ResolveWebResource(reference,resolver),ResourceRoot,locale.Value,roots);
-                webSequence=0;webLastValues=null;webLastAuthority=null;
                 await SendWebBootstrapAsync(stream,boot);
-                webMode=mode;webUiRevision.Value++;
+                if(webStream!=stream)return;
+                webLayouts.Clear();webLayouts.AddRange(nextLayouts);webBehaviors.Clear();webBehaviors.AddRange(nextBehaviors);
+                webSequence=0;webLastValues=null;webLastAuthority=null;webMode=mode;webUiRevision.Value++;
             }
+            // A save may have completed while the previous bootstrap was awaiting its ACK. Never send current state into a stale layout.
+            if(CurrentWebLayoutMode()!=mode){OnWebFrontChanged();return;}
             var values=new JsonObject{["IsBo3Mode"]=ResolvedWebValue("boolean",JsonValue.Create(isBo3.Value))};
             foreach(var (key,layout) in webLayouts)
             foreach(var control in layout.Controls)
