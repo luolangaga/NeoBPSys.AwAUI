@@ -26,6 +26,7 @@ public sealed partial class MainView
     readonly PortableTeamMediaService teamMedia=new();
     async Task DataPickImage(Action<string> apply,Func<bool>? stillValid=null)
     {
+          if(OriginalTourActive){Report("教程只使用原版样例资源，不导入真实照片");return;}
         try
         {
             var sourceGame=game;
@@ -91,6 +92,7 @@ public sealed partial class MainView
         =>DataFluentImage(teamMedia.ThumbnailOrOriginal(path),width,height,stretch);
     async Task DataImportTeam(Team team)
     {
+          if(OriginalTourActive){OpenOriginalTourTeamExample(team);return;}
         try
         {
             var sourceGame=game;
@@ -215,7 +217,7 @@ public sealed partial class MainView
     Node DataTeamCard(Team team)=>DataCard(DataStack(
         DataRow(Tx(team.TeamType==TeamType.HomeTeam?"主场队伍信息":"客场队伍信息","title"),TourTarget(DataIconButton("从 JSON 文件导入",F.Symbol.Import,()=>_ = DataImportTeam(team),"width:160px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamJsonImportButton":"AwayTeamJsonImportButton")),
         DataRow(DataEditable(new F.TextBox{Id=team.TeamType==TeamType.HomeTeam?"HomeTeamNameInput":"AwayTeamNameInput",Text=dataTeamNameDrafts.GetValueOrDefault(team,team.Name),PlaceholderText="队伍名称",TextChanged=s=>dataTeamNameDrafts[team]=s,Style="width:250px;height:35px;"}),
-            TourTarget(DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();},"width:74px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamNameConfirmButton":"AwayTeamNameConfirmButton")),
+            TourTarget(DataIconButton("确认",F.Symbol.Accept,()=>{team.Name=dataTeamNameDrafts.GetValueOrDefault(team,team.Name).Trim();dataTeamNameDrafts.Remove(team);Refresh();if(team.TeamType==TeamType.HomeTeam&&!string.IsNullOrWhiteSpace(team.Name))OriginalTourSignal("TeamNameConfirmed");},"width:74px;height:30px;"),team.TeamType==TeamType.HomeTeam?"HomeTeamNameConfirmButton":"AwayTeamNameConfirmButton")),
         new F.StackPanel(Tx("队伍颜色"),
             new F.StackPanel(
               new F.Button{Content="",Style="width:60px;height:30px;padding:0;border-radius:2px;background-color:"+ColorCss(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex))+";",OnClick=_=>DataTeamColor(team)},
@@ -232,7 +234,7 @@ public sealed partial class MainView
         if(!ColorHelper.TryNormalizeHex(dataTeamColorDrafts.GetValueOrDefault(team,team.ColorHex),out var hex)){Report("请输入正确色值");return;}
         team.ColorHex=hex;dataTeamColorDrafts.Remove(team);Refresh();
     }
-    Node TeamPage()=>DataWrap(DataTeamCard(home),DataTeamCard(away),
+    Node TeamPage()=>DataWrap(TourTarget(DataTeamCard(home),"HomeTeamInfoCard"),TourTarget(DataTeamCard(away),"AwayTeamInfoCard"),
         TourTarget(DataCard(DataStack(Tx("当前上场选手","title"),Tx("求生者"),
           new F.StackPanel(game.SurPlayerList.Select((p,i)=>(Node)DataRow(
             DataReadOnly(p.Member.Name,"选手姓名","min-width:250px;"),
@@ -250,7 +252,7 @@ public sealed partial class MainView
     void DataSetScore(GameResult result,ScoreHalf? target=null)
     {
         MatchDataActions.ApplyResult(game,IsBo3(),result,target);
-        DataRefreshScore();
+        DataRefreshScore();OriginalTourSignal("ScoreChanged");
     }
     static void DataResetHalf(ScoreHalf? h)=>MatchDataActions.ResetHalf(h);
     void DataClearScore()

@@ -8,7 +8,7 @@ public sealed partial class MainView {
  // Explicitly gate expensive payload snapshots and WebSocket tasks. The timer can tick
  // with no live output or no matching event subscription, in which case no dispatch occurs.
  (bool Native,bool Web) BehaviorEventDestinations(string eventType)=>
-  (FrontedBehaviorRuntime.HasEventSubscribers(eventType),HasWebBehaviorSubscriber(eventType));
+  (FrontedBehaviorRuntime.HasEventSubscribers(eventType),!OriginalTourActive&&HasWebBehaviorSubscriber(eventType));
  void PublishMotionEvent(string eventType,Func<IReadOnlyDictionary<string,object?>> payload){
   var destinations=BehaviorEventDestinations(eventType);
   if(!destinations.Native&&!destinations.Web)return;
@@ -20,31 +20,31 @@ public sealed partial class MainView {
  }
  void SubscribeMotionBehaviorEvents(){
   // Preserve the original UI state notifications; all other subscribers only forward typed behavior events.
-  shared.CountDownValueChanged+=(_,_)=>{
-   timerValue.Value=shared.CountDownRemainingSeconds;frontChanged?.Invoke();
+  liveShared.CountDownValueChanged+=(_,_)=>{if(OriginalTourActive)return;
+   timerValue.Value=liveShared.CountDownRemainingSeconds;frontChanged?.Invoke();
    const string type="SharedData.CountDownValueChanged";var destinations=BehaviorEventDestinations(type);
-   if(destinations.Native||destinations.Web)PublishMotionEvent(type,new Dictionary<string,object?>{["RemainingSeconds"]=shared.RemainingSeconds,["CountDownRemainingSeconds"]=shared.CountDownRemainingSeconds,["CountDownTotalSeconds"]=shared.CountDownTotalSeconds},destinations);
+   if(destinations.Native||destinations.Web)PublishMotionEvent(type,new Dictionary<string,object?>{["RemainingSeconds"]=liveShared.RemainingSeconds,["CountDownRemainingSeconds"]=liveShared.CountDownRemainingSeconds,["CountDownTotalSeconds"]=liveShared.CountDownTotalSeconds},destinations);
   };
-  shared.CurrentGameChanged+=(_,_)=>{selectorDrafts.Clear();Refresh();PublishMotionEvent("SharedData.CurrentGameChanged",()=>BehaviorGamePayload(game));};
-  shared.GameProgressChanged+=(_,_)=>{Refresh();PublishMotionEvent("SharedData.GameProgressChanged",()=>new Dictionary<string,object?>{["GameProgress"]=game.GameProgress.ToString()});};
-  shared.IsBo3ModeChanged+=(_,_)=>{isBo3.Value=shared.IsBo3Mode;Refresh();PublishMotionEvent("SharedData.IsBo3ModeChanged",()=>new Dictionary<string,object?>{["IsBo3Mode"]=shared.IsBo3Mode});};
-  shared.BanCountChanged+=(_,e)=>{Refresh();PublishMotionEvent("SharedData.BanCountChanged",()=>new Dictionary<string,object?>{["ListName"]=e.BanListName.ToString(),["Count"]=e.Index});};
-  shared.IsTraitVisibleChanged+=(_,_)=>{Refresh();PublishMotionEvent("SharedData.IsTraitVisibleChanged",()=>new Dictionary<string,object?>{["IsTraitVisible"]=shared.IsTraitVisible});};
-  shared.TeamSwapped+=(_,_)=>PublishMotionEvent("SharedData.TeamSwapped",()=>new Dictionary<string,object?>());
-  shared.IsMapV2BreathingChanged+=(_,_)=>PublishMotionEvent("SharedData.IsMapV2BreathingChanged",()=>new Dictionary<string,object?>{["IsMapV2Breathing"]=shared.IsMapV2Breathing});
-  shared.IsMapV2CampVisibleChanged+=(_,_)=>PublishMotionEvent("SharedData.IsMapV2CampVisibleChanged",()=>new Dictionary<string,object?>{["IsMapV2CampVisible"]=shared.IsMapV2CampVisible});
-  shared.PickedMapChanged+=(_,_)=>PublishMotionEvent("SharedData.PickedMapChanged",()=>new Dictionary<string,object?>{["PickedMap"]=game.PickedMap?.ToString()});
-  shared.MapV2BannedChanged+=(_,_)=>PublishMotionEvent("SharedData.MapV2BannedChanged",()=>BehaviorGamePayload(game));
-  shared.MapV2PickingBorderStateChanged+=(_,e)=>PublishMotionEvent("MapV2.PickingBorderStateChanged",()=>new Dictionary<string,object?>{["MapKey"]=e.MapKey,["IsMapV2Breathing"]=e.IsMapV2Breathing,["IsMapBanned"]=e.IsMapBanned,["IsPickingBorderVisible"]=e.IsPickingBorderVisible});
-  selection.CharacterSelected+=(_,e)=>PublishMotionEvent("Selection.CharacterSelected",()=>new Dictionary<string,object?>{["Camp"]=e.Camp.ToString(),["Index"]=e.PlayerIndex});
-  selection.CharacterBanned+=(_,e)=>PublishMotionEvent("Selection.CharacterBanned",()=>new Dictionary<string,object?>{["Camp"]=e.Camp.ToString(),["Index"]=e.Index});
+  liveShared.CurrentGameChanged+=(_,_)=>{if(OriginalTourActive)return;selectorDrafts.Clear();Refresh();PublishMotionEvent("SharedData.CurrentGameChanged",()=>BehaviorGamePayload(game));};
+  liveShared.GameProgressChanged+=(_,_)=>{if(OriginalTourActive)return;Refresh();PublishMotionEvent("SharedData.GameProgressChanged",()=>new Dictionary<string,object?>{["GameProgress"]=game.GameProgress.ToString()});};
+  liveShared.IsBo3ModeChanged+=(_,_)=>{if(OriginalTourActive)return;isBo3.Value=liveShared.IsBo3Mode;Refresh();PublishMotionEvent("SharedData.IsBo3ModeChanged",()=>new Dictionary<string,object?>{["IsBo3Mode"]=liveShared.IsBo3Mode});};
+  liveShared.BanCountChanged+=(_,e)=>{if(OriginalTourActive)return;Refresh();PublishMotionEvent("SharedData.BanCountChanged",()=>new Dictionary<string,object?>{["ListName"]=e.BanListName.ToString(),["Count"]=e.Index});};
+  liveShared.IsTraitVisibleChanged+=(_,_)=>{if(OriginalTourActive)return;Refresh();PublishMotionEvent("SharedData.IsTraitVisibleChanged",()=>new Dictionary<string,object?>{["IsTraitVisible"]=liveShared.IsTraitVisible});};
+  liveShared.TeamSwapped+=(_,_)=>{if(!OriginalTourActive)PublishMotionEvent("SharedData.TeamSwapped",()=>new Dictionary<string,object?>());};
+  liveShared.IsMapV2BreathingChanged+=(_,_)=>{if(!OriginalTourActive)PublishMotionEvent("SharedData.IsMapV2BreathingChanged",()=>new Dictionary<string,object?>{["IsMapV2Breathing"]=liveShared.IsMapV2Breathing});};
+  liveShared.IsMapV2CampVisibleChanged+=(_,_)=>{if(!OriginalTourActive)PublishMotionEvent("SharedData.IsMapV2CampVisibleChanged",()=>new Dictionary<string,object?>{["IsMapV2CampVisible"]=liveShared.IsMapV2CampVisible});};
+  liveShared.PickedMapChanged+=(_,_)=>{if(!OriginalTourActive)PublishMotionEvent("SharedData.PickedMapChanged",()=>new Dictionary<string,object?>{["PickedMap"]=game.PickedMap?.ToString()});};
+  liveShared.MapV2BannedChanged+=(_,_)=>{if(!OriginalTourActive)PublishMotionEvent("SharedData.MapV2BannedChanged",()=>BehaviorGamePayload(game));};
+  liveShared.MapV2PickingBorderStateChanged+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("MapV2.PickingBorderStateChanged",()=>new Dictionary<string,object?>{["MapKey"]=e.MapKey,["IsMapV2Breathing"]=e.IsMapV2Breathing,["IsMapBanned"]=e.IsMapBanned,["IsPickingBorderVisible"]=e.IsPickingBorderVisible});};
+  liveSelection.CharacterSelected+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("Selection.CharacterSelected",()=>new Dictionary<string,object?>{["Camp"]=e.Camp.ToString(),["Index"]=e.PlayerIndex});};
+  liveSelection.CharacterBanned+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("Selection.CharacterBanned",()=>new Dictionary<string,object?>{["Camp"]=e.Camp.ToString(),["Index"]=e.Index});};
   // CharacterPick / CharacterSwap are deliberately NOT re-emitted here. The authoritative
   // character transition queue already coordinates their native and browser exit/enter stages.
-  guidance.GuidanceStateChanged+=(_,e)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().IsStarted?guidance.GetRuntimeSnapshot().CurrentStepIndex:-1;Refresh();PublishMotionEvent("Guidance.StateChanged",()=>new Dictionary<string,object?>{["IsStarted"]=e.IsStarted});};
-  guidance.GuidanceStarted+=(_,e)=>PublishMotionEvent("Guidance.Started",()=>new Dictionary<string,object?>{["IsStarted"]=e.IsStarted});
-  guidance.GuidanceStopped+=(_,e)=>PublishMotionEvent("Guidance.Stopped",()=>BehaviorGuidanceStatePayload(e,true));
-  guidance.GuidanceCancelled+=(_,e)=>PublishMotionEvent("Guidance.Cancelled",()=>BehaviorGuidanceStatePayload(e,false));
-  guidance.GuidanceStepChanged+=(_,e)=>{guidanceStep.Value=guidance.GetRuntimeSnapshot().CurrentStepIndex;PublishMotionEvent("Guidance.StepChanged",()=>BehaviorGuidanceStepPayload(e));Refresh();};
+  liveGuidance.GuidanceStateChanged+=(_,e)=>{if(OriginalTourActive)return;guidanceStep.Value=liveGuidance.GetRuntimeSnapshot().IsStarted?liveGuidance.GetRuntimeSnapshot().CurrentStepIndex:-1;Refresh();PublishMotionEvent("Guidance.StateChanged",()=>new Dictionary<string,object?>{["IsStarted"]=e.IsStarted});};
+  liveGuidance.GuidanceStarted+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("Guidance.Started",()=>new Dictionary<string,object?>{["IsStarted"]=e.IsStarted});};
+  liveGuidance.GuidanceStopped+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("Guidance.Stopped",()=>BehaviorGuidanceStatePayload(e,true));};
+  liveGuidance.GuidanceCancelled+=(_,e)=>{if(!OriginalTourActive)PublishMotionEvent("Guidance.Cancelled",()=>BehaviorGuidanceStatePayload(e,false));};
+  liveGuidance.GuidanceStepChanged+=(_,e)=>{if(OriginalTourActive)return;guidanceStep.Value=liveGuidance.GetRuntimeSnapshot().CurrentStepIndex;PublishMotionEvent("Guidance.StepChanged",()=>BehaviorGuidanceStepPayload(e));Refresh();};
  }
  static IReadOnlyDictionary<string,object?> BehaviorGuidanceStepPayload(GameGuidanceStepChangedEventArgs e)=>new Dictionary<string,object?>{
   ["StepIndex"]=e.StepIndex,["Action"]=e.Action.ToString(),["Indexes"]=e.Indexes?.ToArray()??Array.Empty<int>(),["IndexesText"]=e.IndexesText,["Index"]=e.FirstIndex,["Time"]=e.Time,

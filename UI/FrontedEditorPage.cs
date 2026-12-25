@@ -63,12 +63,14 @@ public sealed partial class MainView
   Refresh();Report(created?"已创建并激活可编辑布局方案。":"已保存布局并刷新前台窗口。");
  }
  string CommitCurrentWindowOptions(string key,string packageRootAtOpen,FrontedLayout requested){
+   if(OriginalTourActive){var old=OriginalTourLayout(key);var obj=JsonNode.Parse(old.Raw.GetRawText())!.AsObject();obj["WindowSettings"]=JsonNode.Parse(requested.WindowSettings.GetRawText());return CommitOriginalTourLayout(key,FrontedLayout.Parse(obj.ToJsonString(),old.IsBo3));}
   if(!string.Equals(packageRootAtOpen,packageDir.Value,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Active package changed.");
   var active=string.IsNullOrWhiteSpace(packageRootAtOpen)?null:FrontedPackage.LoadDirectory(packageRootAtOpen);var persisted=LoadEditedLayout(key,EffectivePackageForKey(key,active));var json=JsonNode.Parse(persisted.Raw.GetRawText())!.AsObject();
   json["WindowSettings"]=JsonNode.Parse(requested.WindowSettings.GetRawText());
   return CommitCurrentLayout(key,packageRootAtOpen,FrontedLayout.Parse(json.ToJsonString(),persisted.IsBo3));
  }
  string CommitCurrentLayout(string key,string packageRootAtOpen,FrontedLayout edited){
+   if(OriginalTourActive)return CommitOriginalTourLayout(key,edited);
   var workspace=GetWritableWorkspace(packageRootAtOpen,out bool created,out var migratedScopes);
   bool builtin=WindowTypes.Any(w=>w.Key==key);
   var path=workspace.SaveWindowLayout(key,edited,builtin);
@@ -83,17 +85,18 @@ public sealed partial class MainView
  }
  string EditedLayoutPath(string key)=>ReadOverride(key)??LayoutFile(key);
  FrontedLayout LoadEditedLayout(string key,FrontedPackage? package=null)=>package is null?FrontedLayout.Load(EditedLayoutPath(key),isBo3.Value):ReadOverride(key,package.PackageId) is {} path?FrontedLayout.Load(path,isBo3.Value):package.OpenLayout(key,isBo3.Value);
- sealed class DesignerContentHost : Component
+ sealed class DesignerContentHost(MainView? owner=null) : Component
  {
   readonly State<int> revision=new(0);
   NativeFrontedEditor? current;bool forceClose;
   public void Set(NativeFrontedEditor editor){current=editor;revision.Value++;}
-  protected override void OnMount(){if(HostWindow is {} w){w.NonClientHitTest=HitTest;w.Closing+=CanClose;}}
-  protected override void OnUnmount(){if(HostWindow is {} w){w.NonClientHitTest=null;w.Closing-=CanClose;}}
+   public void DiscardTutorialWindow(){forceClose=true;HostWindow?.Close();}
+  protected override void OnMount(){if(HostWindow is {} w){w.NonClientHitTest=HitTest;w.Closing+=CanClose;}if(owner is {} o&&Root is {} r)r.LayoutCompleted+=o.OriginalStepMeasure;}
+  protected override void OnUnmount(){if(HostWindow is {} w){w.NonClientHitTest=null;w.Closing-=CanClose;}if(owner is {} o&&Root is {} r)r.LayoutCompleted-=o.OriginalStepMeasure;}
   bool CanClose(){if(forceClose||current is null||!current.HasPendingEdits)return true;current.RequestClose(()=>{forceClose=true;HostWindow?.Close();});return false;}
   WindowHitTestKind HitTest(Point point){if(HostWindow is not {} window||Root?.Host is not {} host)return WindowHitTestKind.Client;var size=host.Window.ClientSize;if(!window.IsMaximized){bool l=point.X<6,r=point.X>=size.Width-6,t=point.Y<6,b=point.Y>=size.Height-6;if(t)return l?WindowHitTestKind.ResizeNorthWest:r?WindowHitTestKind.ResizeNorthEast:WindowHitTestKind.ResizeNorth;if(b)return l?WindowHitTestKind.ResizeSouthWest:r?WindowHitTestKind.ResizeSouthEast:WindowHitTestKind.ResizeSouth;if(l)return WindowHitTestKind.ResizeWest;if(r)return WindowHitTestKind.ResizeEast;}return point.Y<35&&point.X<size.Width-112?WindowHitTestKind.Caption:WindowHitTestKind.Client;}
 
-  protected override Node Build(){_=revision.Value;return new Div{Style="width:100%;height:100%;display:flex;flex-direction:column;",Children=current is {} editor?[editor]:[]};}
+  protected override Node Build(){_=revision.Value;return new Div{Style="width:100%;height:100%;display:flex;flex-direction:column;",Children=current is {} editor?[editor,owner?.BuildOriginalTourStep(Root)??new Fragment([])]:[]};}
  }
  Window? nativeDesignerWindow;
  NativeFrontedEditor? nativeDesigner;
@@ -102,27 +105,27 @@ public sealed partial class MainView
  {
   try{
    if(nativeDesignerWindow is {} existing&&nativeDesigner is {} current){existing.Show();current.RequestWindowSwitch(key,force:!string.Equals(nativeDesignerScope,packageDir.Value,StringComparison.Ordinal));return;}
-   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-3800,-2500):null});var host=new DesignerContentHost();window.Content=host;
+   var window=new Window(new WindowOptions{Title="前台布局设计器",Size=new Size(1280,720),MinWidth=1100,MinHeight=700,Resizable=true,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-3800,-2500):null});var host=new DesignerContentHost(this);window.Content=host;
    void LoadEditor(string nextKey){
     FrontedPackage? pkg=null;FrontedResourceResolver resources;
-    if(!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);
-    var layout=LoadEditedLayout(nextKey,pkg);string openedScope=packageDir.Value;
+    if(!OriginalTourActive&&!string.IsNullOrWhiteSpace(packageDir.Value)){pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(packageDir.Value));resources=pkg is null?new(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);}else resources=new(ResourceRoot);
+    var layout=OriginalTourActive?OriginalTourLayout(nextKey):LoadEditedLayout(nextKey,pkg);string openedScope=packageDir.Value;
     var choices=ActiveWindows().Select(entry=>(entry.Key,Title:WindowTypes.Any(w=>w.Key==entry.Key)?AppLocale.Key("Designer.Window."+entry.Key,entry.Title):entry.Title)).ToArray();
     var editor=new NativeFrontedEditor(new FrontedDesignerDocument(layout),resources,new FrontBindings(this,new DesignerPreviewState(AssetRoot)),nextKey,path=>{
-     SetOverride(nextKey,pkg?.PackageId,path);Report("已保存布局。");
-    },(path,edited)=>FrontedPackageExport.SaveNew(path,nextKey,edited,pkg,EditedBehaviorPath(nextKey,pkg)),()=>OpenBehaviorEditor(nextKey,pkg),dark.Value,choices,LoadEditor,()=>dark.Value,edited=>{
-     string actual=CommitCurrentLayout(nextKey,openedScope,edited);openedScope=packageDir.Value;nativeDesignerScope=openedScope;
+     if(!OriginalTourActive)SetOverride(nextKey,pkg?.PackageId,path);Report("已保存布局。");
+    },(path,edited)=>{if(OriginalTourActive)throw new InvalidOperationException("教程不导出用户布局文件");FrontedPackageExport.SaveNew(path,nextKey,edited,pkg,EditedBehaviorPath(nextKey,pkg));},()=>OpenBehaviorEditor(nextKey,pkg),dark.Value,choices,LoadEditor,()=>dark.Value,edited=>{
+     string actual=CommitCurrentLayout(nextKey,openedScope,edited);if(OriginalTourActive)return (actual,new FrontedResourceResolver(ResourceRoot));openedScope=packageDir.Value;nativeDesignerScope=openedScope;
      pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(openedScope));var resolved=pkg is null?new FrontedResourceResolver(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot);return (actual,resolved);
     },ReadOverride(nextKey,pkg?.PackageId)??(pkg is null?LayoutFile(nextKey):pkg.LayoutPath(nextKey)),WindowTypes.Any(w=>w.Key==nextKey)?()=>FrontedLayout.Load(LayoutFile(nextKey),false):null,edited=>{
-     string actual=CommitCurrentWindowOptions(nextKey,openedScope,edited);openedScope=packageDir.Value;nativeDesignerScope=openedScope;
+     string actual=CommitCurrentWindowOptions(nextKey,openedScope,edited);if(OriginalTourActive)return (actual,new FrontedResourceResolver(ResourceRoot));openedScope=packageDir.Value;nativeDesignerScope=openedScope;
      pkg=EffectivePackageForKey(nextKey,FrontedPackage.LoadDirectory(openedScope));return (actual,pkg is null?new FrontedResourceResolver(ResourceRoot):pkg.CreateResourceResolver(ResourceRoot));
-    }){Key="native-designer-"+nextKey+"-"+Guid.NewGuid().ToString("N")};
+    },()=>OriginalTourActive){Key="native-designer-"+nextKey+"-"+Guid.NewGuid().ToString("N")};
     nativeDesignerScope=packageDir.Value;nativeDesigner=editor;window.Title="前台布局设计器 · "+layout.DisplayName();host.Set(editor);
    }
-   LoadEditor(key);nativeDesignerWindow=window;window.Closed+=_=>{if(ReferenceEquals(nativeDesignerWindow,window)){nativeDesignerWindow=null;nativeDesigner=null;nativeDesignerScope=null;}};window.Show();
+   LoadEditor(key);nativeDesignerWindow=window;window.Closed+=_=>{if(ReferenceEquals(nativeDesignerWindow,window)){nativeDesignerWindow=null;nativeDesigner=null;nativeDesignerScope=null;}};window.Show();OriginalTourSignal("DesignerV3.Opened");
   }catch(Exception e){Report("无法打开布局设计器："+e.Message);}
  }
- sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors,bool darkMode=true,IReadOnlyList<(string Key,string Title)>? windowChoices=null,Action<string>? switchWindow=null,Func<bool>? themeProvider=null,Func<FrontedLayout,(string Path,FrontedResourceResolver Resources)>? commitLayout=null,string? layoutSourcePath=null,Func<FrontedLayout>? builtInLayout=null,Func<FrontedLayout,(string Path,FrontedResourceResolver Resources)>? commitWindowOptions=null):Component
+ sealed partial class NativeFrontedEditor(FrontedDesignerDocument document,FrontedResourceResolver resources,IFrontedBindingSource bindings,string key,Action<string> saved,Action<string,FrontedLayout> export,Action openBehaviors,bool darkMode=true,IReadOnlyList<(string Key,string Title)>? windowChoices=null,Action<string>? switchWindow=null,Func<bool>? themeProvider=null,Func<FrontedLayout,(string Path,FrontedResourceResolver Resources)>? commitLayout=null,string? layoutSourcePath=null,Func<FrontedLayout>? builtInLayout=null,Func<FrontedLayout,(string Path,FrontedResourceResolver Resources)>? commitWindowOptions=null,Func<bool>? tutorialMode=null):Component
  {
   readonly State<int> update=new(0); readonly State<string> selection=new(""),status=new(""),query=new("");
   readonly State<string> savePath=new(Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..8]+".json"));
@@ -215,12 +218,12 @@ public sealed partial class MainView
    var left=TourTarget(new Div{Style="display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow:hidden;",Children=[new Text("控件列表"){Style="font-size:18px;font-weight:600;"},FieldBox("按名称或类型筛选",query.Value,s=>query.Value=s),new Div{Style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin;scrollbar-color:#777 transparent;",Children=[..controls],Id="LayerPanelScrollViewer"}]},"LayerPanelHostGrid");
    var scale=EffectiveScale(layout);var paneW=layout.CanvasWidth*scale;var paneH=layout.CanvasHeight*scale;
    var preview=new FrontedCanvas{Key="preview-"+update.Value+"-"+scale,Layout=layout,Resources=resources,Bindings=bindings,InitialWidth=paneW,InitialHeight=paneH,TrackWindowSize=false,DesignerPreviewRefs=previewRefs};
-   var items=new List<Node>{Label("属性编辑"),Label(c?.Name??"未选择控件"),Row(FieldBox("X",x,s=>x=s,"90px"),FieldBox("Y",y,s=>y=s,"90px")),Row(FieldBox("宽度",w,s=>w=s,"90px"),FieldBox("高度",h,s=>h=s,"90px")),
-    Row(Button("应用位置 / 尺寸",()=>Attempt(()=>document.Move(selection.Value,Number(x),Number(y),string.IsNullOrWhiteSpace(w)?null:Number(w),string.IsNullOrWhiteSpace(h)?null:Number(h)))),Button("切换可见性",()=>Attempt(()=>document.Set(selection.Value,"Visibility",JsonValue.Create(c?.Visible==true?"Collapsed":"Visible"))))),
+   var items=new List<Node>{Label("属性编辑"),Label(c?.Name??"未选择控件"),Row(FieldBox("X",x,s=>x=s,"90px","FirstEditablePropertyEditor"),FieldBox("Y",y,s=>y=s,"90px")),Row(FieldBox("宽度",w,s=>w=s,"90px"),FieldBox("高度",h,s=>h=s,"90px")),
+    Row(TourTarget(Button("应用位置 / 尺寸",()=>Attempt(()=>document.Move(selection.Value,Number(x),Number(y),string.IsNullOrWhiteSpace(w)?null:Number(w),string.IsNullOrWhiteSpace(h)?null:Number(h)))),"PropertyApplyButton"),Button("切换可见性",()=>Attempt(()=>document.Set(selection.Value,"Visibility",JsonValue.Create(c?.Visible==true?"Collapsed":"Visible"))))),
     FieldBox("新控件名称",newName,s=>newName=s),Row(Button("复制",()=>Attempt(()=>{document.Duplicate(selection.Value,newName);Select(newName);})),Button("新建文本",()=>Attempt(()=>{document.Add(newName,new JsonObject{["ControlType"]="Text",["Text"]="新文本",["Left"]=0,["Top"]=0,["Width"]=180,["Height"]=40,["ZIndex"]=99,["Color"]="#FFFFFFFF",["FontSize"]=22});Select(newName);})),Button("移除",()=>Attempt(()=>{document.Remove(selection.Value);Select(document.Layout.Controls.FirstOrDefault()?.Name??"");}))),
     Label("高级属性（JSON 值，保留原格式）"),FieldBox("属性名",customProperty,s=>customProperty=s),FieldBox("值，如 \"Center\" 或 24",customValue,s=>customValue=s),Button("写入属性",()=>Attempt(()=>document.Set(selection.Value,customProperty,JsonNode.Parse(customValue)))),
     FieldBox("背景资源 URI",background,s=>background=s),Button("应用背景",()=>Attempt(()=>{if(!string.IsNullOrWhiteSpace(background)&&resources.Resolve(background)==null)throw new InvalidDataException("资源不存在或路径不安全。请填写原版 Resources/… 或当前包 bpui://… URI");document.SetBackground(string.IsNullOrWhiteSpace(background)?null:background);})),
-    FieldBox("导出路径（.bpui）",savePath.Value,s=>savePath.Value=s),Button("保存布局",()=>{try{Save();}catch(Exception e){status.Value=e.Message;}}),Button("导出 .bpui",()=>Attempt(()=>{var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
+    FieldBox("导出路径（.bpui）",savePath.Value,s=>savePath.Value=s),Button("保存布局",()=>{try{Save();}catch(Exception e){status.Value=e.Message;}}),Button("导出 .bpui",()=>Attempt(()=>{if(tutorialMode?.Invoke()==true)throw new InvalidOperationException("教程不导出真实布局包");var p=Path.ChangeExtension(savePath.Value,".bpui");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);export(p,document.Layout);status.Value="已导出："+p;}))};
    if(c!=null)items.Insert(2,BindingTools(c));
    var center=BuildAdvancedSurface(layout,preview,paneW,paneH,scale,c);
    var selectedPanel=c is null?new Div{Style="display:flex;flex-direction:column;flex:1;min-height:0;",Children=[new Text("选中控件"){Style="font-size:18px;font-weight:600;"},Label("未选中控件"),new Div{Style="height:24px;"},Label("校验消息："+ValidateEditor().Length),new Text("属性"){Style="font-size:16px;font-weight:600;"},new Div{Style="flex:1;min-height:0;align-items:center;justify-content:center;",Children=[Label("未选中控件")]}]}:new Div{Style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;",Children=[Column(items.ToArray())]};

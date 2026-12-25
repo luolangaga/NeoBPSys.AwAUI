@@ -94,6 +94,7 @@ public sealed partial class MainView
     readonly State<string> selectedWindowName=new("未选择窗口");
     void ChooseGameWindow()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
         if(previewCaptureRunning.Value||ocrBusy.Value||forceSyncBusy.Value){Report("请先停止当前采集/识别再切换窗口。");return;}
         if(!OperatingSystem.IsWindows()){Report("当前平台不支持窗口捕获");return;}
         var choices=ExplicitWindowFrameSource.EnumerateVisibleWindows();
@@ -110,6 +111,7 @@ public sealed partial class MainView
     }
     async Task StartContinuousBp()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
         if(forceSyncBusy.Value||ocrBusy.Value||previewCaptureRunning.Value)return;
         if(selectedGameWindow is not {} window){Report("请先明确选择游戏窗口。");return;}
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;var automaticSession=ocrAutoApply.Session;automaticSession.Reset();
@@ -181,6 +183,7 @@ public sealed partial class MainView
     }
     async Task StartBpOcr()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
         if(forceSyncBusy.Value||ocrBusy.Value||previewCaptureRunning.Value)return;
         if(string.IsNullOrWhiteSpace(ocrImagePath.Value)){Report("请选择需要识别的本地 PNG/BMP 图像。");return;}
         var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;

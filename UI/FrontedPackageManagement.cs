@@ -21,7 +21,7 @@ public sealed partial class MainView
     result.Add(new(layout,json.Str("Name")??id,id,json.Get("Content").Items("Layouts").Count()+json.Get("Content").Items("CustomWindows").Count()));}catch(Exception){}
   }return result.OrderBy(p=>p.Name,StringComparer.CurrentCulture).ToArray();
  }
- void ActivateInstalledPackage(string path){
+ void ActivateInstalledPackage(string path){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   try{
    if(!string.IsNullOrEmpty(path))_=FrontedPackage.LoadDirectory(path);
    string previous=packageDir.Value;if(string.Equals(previous,path,StringComparison.OrdinalIgnoreCase)){Refresh();return;}
@@ -37,11 +37,11 @@ public sealed partial class MainView
   var created=FrontedPackageWorkspace.CreateDefault(InstalledPackageStore,ResourceRoot,"本地自定义布局");
   ActivateInstalledPackage(created.Root);return created;
  }
- async Task DuplicateInstalledPackage(string path,string newName){
+ async Task DuplicateInstalledPackage(string path,string newName){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   try{var pkg=FrontedPackage.LoadDirectory(path);var layouts=new Dictionary<string,string>();var behaviors=new Dictionary<string,string>();foreach(var window in pkg.Windows){if(ReadOverride(window.Window,pkg.PackageId) is {} l)layouts[window.Window]=l;if(EditedBehaviorPath(window.Window,pkg) is {} b)behaviors[window.Window]=b;}var copied=await Task.Run(()=>new FrontedPackageWorkspace(path).Duplicate(InstalledPackageStore,newName,layouts,behaviors));Root?.Host?.Dispatcher?.Post(()=>{ActivateInstalledPackage(copied.Root);Report("已复制布局包");});}catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report(ex.Message));}
  }
  void ArchiveInstalledPackage(string path)
- {
+ {if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   try{
    string store=Path.GetFullPath(InstalledPackageStore).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
    string parent=Path.GetDirectoryName(Path.GetFullPath(path))??throw new InvalidDataException("Invalid package path");
@@ -51,7 +51,7 @@ public sealed partial class MainView
    Directory.Move(parent,Path.Combine(archive,Path.GetFileName(parent)+"-"+Guid.NewGuid().ToString("N")[..8]));Refresh();Report("已移至布局包归档，可恢复");
   }catch(Exception e){Report(e.Message);}
  }
- void RenameInstalledPackage(string path,string oldName){
+ void RenameInstalledPackage(string path,string oldName){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   string draft=oldName;ShowModal(()=>Box("column",Tx("重命名布局包","heading"),TourTarget(Field(draft,s=>draft=s),"RenamePackageField"),Row(Btn("取消",CloseModal),TourTarget(Btn("保存",()=>{try{new FrontedPackageWorkspace(path).Rename(draft);CloseModal();Refresh();}catch(Exception e){Report(e.Message);}},"btn btn-primary"),"RenamePackageAcceptButton"))));
  }
  Node InstalledFrontedPackagesCard(){
@@ -61,11 +61,11 @@ public sealed partial class MainView
    Box("column",list.Select(p=>Box("card",Row(Tx(p.Name,"title"),Tx(p.WindowCount+" 个窗口","subtitle"),Tx(packageDir.Value==p.Path?"当前启用":"")),
      Row(Btn("启用",()=>ActivateInstalledPackage(p.Path),packageDir.Value==p.Path?"btn btn-primary":"btn"),Btn("重命名",()=>RenameInstalledPackage(p.Path,p.Name)),Btn("复制",()=>_ = DuplicateInstalledPackage(p.Path,p.Name+" 副本")),Btn("归档",()=>Confirm("归档布局包","不会删除原始 BPUI；移至本地归档。",()=>ArchiveInstalledPackage(p.Path))),Btn("导出",()=>ExportEntirePackage(p.Path,p.Name))))).ToArray()));
  }
- void ExportEntirePackage(string path,string name){
+ void ExportEntirePackage(string path,string name){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   string output=Path.Combine(AppConstants.AppOutputPath,"Exports",name.Replace('/','_').Replace('\\','_')+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".bpui");
   ShowModal(()=>Box("column",Tx("导出布局包","heading"),Field(output,s=>output=s),Row(Btn("取消",CloseModal),Btn("另存",()=>{try{var pkg=FrontedPackage.LoadDirectory(path);var window=pkg.Windows.FirstOrDefault()??throw new InvalidOperationException("布局包无窗口");var file=Path.GetFullPath(output);if(!file.EndsWith(".bpui",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("请选择 .bpui");Directory.CreateDirectory(Path.GetDirectoryName(file)!);FrontedPackageExport.SaveAllNew(file,pkg,key=>LoadEditedLayout(key,pkg),key=>EditedBehaviorPath(key,pkg));CloseModal();Report("已导出："+file);}catch(Exception e){Report(e.Message);}}))));
  }
- void CreateCustomFrontedWindow(){
+ void CreateCustomFrontedWindow(){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   string key="CustomWindow"+DateTime.Now.ToString("HHmmss"),name="自定义窗口",width="720",height="400";
   ShowModal(()=>Box("column",Tx("创建自定义前台窗口","heading"),Tx("窗口 ID"),Field(key,s=>key=s),Tx("显示名称"),Field(name,s=>name=s),
    Row(Field(width,s=>width=s),Field(height,s=>height=s)),Row(Btn("取消",CloseModal),Btn("创建",()=>{
@@ -79,7 +79,7 @@ public sealed partial class MainView
    return Card("自定义窗口",Btn("创建窗口",CreateCustomFrontedWindow),Box("column",entries.Select(key=>Row(RawText(pkg.OpenLayout(key,isBo3.Value).DisplayName(),"title"),Btn("开启",()=>OpenFront(key)),Btn("关闭",()=>CloseFront(key)),Btn("编辑",()=>OpenNativeLayoutEditor(key)),Btn("移除",()=>Confirm("移除自定义窗口","将文档与行为保存到归档。",()=>{try{DestroyFront(key);new FrontedPackageWorkspace(pkg.Root).RemoveCustomWindow(key);InvalidateWebLayout();Refresh();}catch(Exception e){Report(e.Message);}})))).ToArray()));
   }catch(Exception e){return Card("自定义窗口",Tx(e.Message));}
  }
- async Task ImportPackageResources(){
+ async Task ImportPackageResources(){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   try{var selection=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择图片或字体资源",AllowMultiple=true});if(!selection.IsOk)return;
    var paths=selection.Value?.Where(f=>f.Path is not null).Select(f=>f.Path!).ToArray()??[];if(paths.Length==0)return;
    var scope=EnsureEditablePackage();var items=await Task.Run(()=>paths.Select(scope.ImportResource).ToArray());
@@ -104,7 +104,7 @@ public sealed partial class MainView
    try{using var document=JsonDocument.Parse(File.ReadAllText(manifest));var j=document.RootElement;if(j.Str("PackageId") is {} id)result.Add(new(layout,j.Str("Name")??id,id,j.Get("Content").Items("Layouts").Count()+j.Get("Content").Items("CustomWindows").Count()));}catch(Exception){}
   }return result;
  }
- void RestoreArchivedPackage(string layout){
+ void RestoreArchivedPackage(string layout){if(OriginalTourActive){Report("教程不修改、导入或导出真实布局包");return;}
   try{
    var archive=Path.GetFullPath(Path.Combine(AppConstants.AppDataPath,"FrontedPackagesArchive")).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
    var parent=Path.GetDirectoryName(Path.GetFullPath(layout))??throw new InvalidDataException("Invalid archive");

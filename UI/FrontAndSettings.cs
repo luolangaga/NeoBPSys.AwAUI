@@ -11,7 +11,8 @@ using System.Globalization;
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
-    readonly Dictionary<string,Window> frontWindows=new();
+    readonly Dictionary<string,Window> liveFrontWindows=new();
+    Dictionary<string,Window> frontWindows=>OriginalTourActive?isolatedTourFrontWindows:liveFrontWindows;
     readonly State<string> selectedLayout=new("");
     readonly State<string> packageDir=new("");
     readonly State<bool> pageAnimations=new(true);
@@ -49,7 +50,7 @@ public sealed partial class MainView
         return Box("front-tab-host",TourTarget(new AwA.FluentUI.NavigationView{
             MenuItems=extensionWebRenderer.Value?frontTabs:frontTabs.Take(2).ToArray(),PaneDisplayMode=AwA.FluentUI.NavigationViewPaneDisplayMode.Top,IsPaneOpen=false,
             IsPaneToggleButtonVisible=false,IsBackButtonVisible=false,IsSettingsVisible=false,
-            SelectedItem=frontTabs[Math.Clamp(frontManageTab.Value,0,2)],SelectionChanged=item=>{if(item.Tag is int target)GoFrontTab(target);},
+            SelectedItem=frontTabs[Math.Clamp(frontManageTab.Value,0,2)],SelectionChanged=item=>{if(item.Tag is int target){GoFrontTab(target);if(target==0)RequestOriginalTourSequence("Page.FrontManage.Windows","front");else if(target==1)RequestOriginalTourSequence("FrontedLayoutPackagesView","front");}},
             Content=frontTabFrame,Style="width:100%;flex:1;min-height:0;min-width:0;"
         },"FrontManageTabs"));
     }
@@ -103,13 +104,13 @@ public sealed partial class MainView
             Styled("row","margin-top:4px;gap:10px;justify-content:center;flex-wrap:nowrap;",start,close));
         if(custom)card.Children.Add(Styled("row","gap:10px;justify-content:center;",Btn("编辑",()=>OpenLayoutEditor(item.Key))));
 
-        if(first)card.Id="FirstManageableWindowCard";
+        if(first)card.Id="FirstManageableWindowCard";if(item.Key=="BpWindow")start.Id="FrontWindow-BpWindow";
         return card;
     }
     void TrackFrontWindow(string key,Window window){
       frontWindows[key]=window;window.Closed+=_=>{if(frontWindows.TryGetValue(key,out var current)&&ReferenceEquals(current,window)){frontWindows.Remove(key);Refresh();}};
     }
-    void OpenFront(string key){try{
+    void OpenFront(string key){try{if(OriginalTourActive){OpenOriginalTourFront(key);return;}
       if(frontWindows.TryGetValue(key,out var existing)){FrontedWindowHost.Show(existing);ReplayFrontState(existing);Refresh();return;}
       var dir=packageDir.Value;FrontedPackage? active=string.IsNullOrWhiteSpace(dir)?null:FrontedPackage.LoadDirectory(dir);var effective=EffectivePackageForKey(key,active);
       var resources=effective is null?new FrontedResourceResolver(ResourceRoot):effective.CreateResourceResolver(ResourceRoot);
@@ -139,7 +140,7 @@ public sealed partial class MainView
     }
     void CloseFront(string key){if(frontWindows.TryGetValue(key,out var w)){try{FrontedWindowHost.Hide(w);}catch(Exception ex){Report(ex.Message);}}Refresh();}
     void DestroyFront(string key){if(frontWindows.Remove(key,out var w)){try{FrontedWindowHost.Close(w);}catch(Exception ex){Report(ex.Message);}}Refresh();}
-    async Task ImportFrontPackage(){
+    async Task ImportFrontPackage(){if(OriginalTourActive){Report("教程不修改真实布局包");return;}
        try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入 .bpui 布局包",AllowMultiple=false});if(!result.IsOk||result.Value?.FirstOrDefault() is not {} file)return;
        var dir=Path.Combine(AppConstants.AppDataPath,"FrontedPackages",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
        var archive=Path.Combine(dir,"source.bpui");await using(var input=await file.OpenReadAsync()){await using var output=new FileStream(archive,FileMode.CreateNew);await CopyBpuiArchiveBoundedAsync(input,output);}
@@ -153,16 +154,16 @@ public sealed partial class MainView
     async Task OpenOwnDirectory(string dir){try{Directory.CreateDirectory(dir);await Platform.Launcher.LaunchUriAsync(new Uri(Path.GetFullPath(dir)+Path.DirectorySeparatorChar));}catch(Exception ex){Report(ex.Message);}}
     void ChangeLanguage(string value){try{settings.Language=value switch{"zh-CN"=>LanguageKey.zh_Hans,"en-US"=>LanguageKey.en_US,"ja-JP"=>LanguageKey.ja_JP,_=>LanguageKey.System};locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);var file=Path.Combine(ResourceRoot,"data",value=="zh-CN"?"CharacterList.json":$"CharacterList-{value}.json");ReloadCharacters();characterTransitions.SynchronizeImmediately();frontChanged?.Invoke();PersistSettings();Refresh();}catch(Exception ex){Report(ex.Message);}}
     async Task ChooseSaveDirectory(){try{var r=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="保存目录"});if(r.IsOk&&r.Value is {} folder){customSaveDir.Value=folder.Path??"";settings.IsGameStateSaveDirectoryPromptSuppressed=false;PersistSettings();}}catch(Exception ex){Report(ex.Message);}}
-    void PersistFrontPackage(){if(NeoApplication.CaptureTest)return;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),packageDir.Value);}
+    void PersistFrontPackage(){if(NeoApplication.CaptureTest||OriginalTourActive)return;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt"),packageDir.Value);}
     static void WriteOwnSettingsAtomic(string path,string value){string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(temp,value);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}}
     void RestoreFrontPackage(){if(NeoApplication.CaptureTest)return;try{var file=Path.Combine(AppConstants.AppDataPath,"ActiveFrontPackage.txt");if(!File.Exists(file))return;var value=File.ReadAllText(file);if(Directory.Exists(value)&&Path.GetFullPath(value).StartsWith(Path.Combine(AppConstants.AppDataPath,"FrontedPackages")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)){_ = FrontedPackage.LoadDirectory(value);packageDir.Value=value;}}catch(Exception ex){Report(ex.Message);}}
     void LoadSettings(){if(NeoApplication.CaptureTest)return;try{var path=Path.Combine(AppConstants.AppDataPath,"Settings.json");if(!File.Exists(path))return;settings=GameJson.ReadSettings(File.ReadAllText(path));RestoreSettingsAppearance();recordGlobal.Value=settings.IsRecordGlobalBan;allowReselect.Value=settings.IsAllowCharacterReselect;pageAnimations.Value=settings.IsPageTransitionAnimationEnabled;skipNextConfirm.Value=settings.IsNextGameConfirmationSuppressed;customSaveDir.Value=settings.GameStateSaveDirectory??"";locale.Value=settings.Language switch {LanguageKey.en_US=>"en-US",LanguageKey.ja_JP=>"ja-JP",_=>"zh-CN"};}catch(Exception ex){Report("读取设置失败："+ex.Message);}}
-    void PersistSettings(){if(NeoApplication.CaptureTest)return;try{settings.IsRecordGlobalBan=recordGlobal.Value;settings.IsAllowCharacterReselect=allowReselect.Value;settings.IsNextGameConfirmationSuppressed=skipNextConfirm.Value;settings.IsPageTransitionAnimationEnabled=pageAnimations.Value;settings.GameStateSaveDirectory=customSaveDir.Value;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"Settings.json"),GameJson.WriteSettings(settings));}catch(Exception ex){Report(ex.Message);}}
+    void PersistSettings(){if(NeoApplication.CaptureTest||OriginalTourActive)return;try{settings.IsRecordGlobalBan=recordGlobal.Value;settings.IsAllowCharacterReselect=allowReselect.Value;settings.IsNextGameConfirmationSuppressed=skipNextConfirm.Value;settings.IsPageTransitionAnimationEnabled=pageAnimations.Value;settings.GameStateSaveDirectory=customSaveDir.Value;Directory.CreateDirectory(AppConstants.AppDataPath);WriteOwnSettingsAtomic(Path.Combine(AppConstants.AppDataPath,"Settings.json"),GameJson.WriteSettings(settings));}catch(Exception ex){Report(ex.Message);}}
     sealed class FrontBindings(MainView owner,DesignerPreviewState? preview=null):IFrontedBindingSource
     {
       public event Action? Changed {add{if(preview is null)owner.frontChanged+=value;}remove{if(preview is null)owner.frontChanged-=value;}}
       static FrontedImage? Image(AssetImage? i)=>i is null?null:new(i.FilePath,i.Grayscale,i.OverlayPath);
-      public object? ResolveNative(string path)=>preview is null&&owner.characterTransitions.TryGetPresentation(path,out var player,out var tail)&&player is not null?PlayerValue(player,tail):ResolveAuthoritative(path);
+      public object? ResolveNative(string path)=>preview is null&&!owner.OriginalTourActive&&owner.characterTransitions.TryGetPresentation(path,out var player,out var tail)&&player is not null?PlayerValue(player,tail):ResolveAuthoritative(path);
       public object? Resolve(string path)=>ResolveAuthoritative(path);
       public object? ResolveAuthoritative(string path)
       {

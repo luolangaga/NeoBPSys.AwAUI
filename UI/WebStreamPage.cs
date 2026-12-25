@@ -58,6 +58,7 @@ public sealed partial class MainView
     }
     async Task StartWebStream()
     {
+        if(OriginalTourActive){Report("教程不会开启真实网页直播");return;}
         if(!extensionWebRenderer.Peek()||webBusy.Value||webStopping||webStream?.IsRunning==true)return;
         if(!int.TryParse(webPort.Value,out var port)||port is <1 or >65535){webStatus.Value="端口须为 1–65535";return;}
         webBusy.Value=true;webUiRevision.Value++;

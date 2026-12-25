@@ -7,12 +7,15 @@ using System.Globalization;
 namespace NeoBPSys.AwAUI;
 public sealed partial class MainView
 {
-    SmartBpRecognitionLayoutProfile ocrLayoutProfile=LoadPreferredOcrProfile();
+    SmartBpRecognitionLayoutProfile liveOcrLayoutProfile=LoadPreferredOcrProfile();
+    SmartBpRecognitionLayoutProfile? isolatedTourOcrProfile;
+    SmartBpRecognitionLayoutProfile ocrLayoutProfile{get=>OriginalTourActive?isolatedTourOcrProfile!:liveOcrLayoutProfile;set{if(OriginalTourActive)isolatedTourOcrProfile=value;else liveOcrLayoutProfile=value;}}
     static string OcrProfileDefaultPath=>Path.Combine(AppConstants.AppDataPath,"SmartBP","DefaultRegionProfile.json");
     static SmartBpRecognitionLayoutProfile LoadPreferredOcrProfile()
     {try{if(File.Exists(OcrProfileDefaultPath))return SmartBpRegionProfileCodec.ReadFile(OcrProfileDefaultPath);}catch{}return SmartBpNativeService.ReadDefaultLayout();}
     void SetPreferredOcrProfile()
     {
+        if(OriginalTourActive){Report("教程不会读取真实截图或修改真实OCR设置");return;}
         if(ocrBusy.Value)return;
         string path=OcrProfileDefaultPath,tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{Directory.CreateDirectory(Path.GetDirectoryName(path)!);SmartBpRegionProfileCodec.SaveNew(tmp,ocrLayoutProfile);
@@ -50,6 +53,7 @@ public sealed partial class MainView
     }
     async Task PickOcrRegionPreview()
     {
+        if(OriginalTourActive){Report("教程不会读取真实截图或修改真实OCR设置");return;}
        if(ocrBusy.Value)return;
        try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="选择本地/合成 BP 预览图（PNG/BMP）",AllowMultiple=false});
           if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} file)return;
@@ -58,6 +62,7 @@ public sealed partial class MainView
     }
     async Task LoadOcrRegionProfile()
     {
+        if(OriginalTourActive){Report("教程不会读取真实截图或修改真实OCR设置");return;}
        if(ocrBusy.Value)return;
        try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入原版兼容的七区域 OCR 配置 JSON",AllowMultiple=false});
           if(!result.IsOk||result.Value?.FirstOrDefault()?.Path is not {} file)return;
@@ -66,6 +71,7 @@ public sealed partial class MainView
     }
     async Task SaveOcrRegionProfile()
     {
+       if(OriginalTourActive&&originalTourScratch is {} scratch){SmartBpRegionProfileCodec.SaveNew(Path.Combine(scratch,"OcrLayout-"+Guid.NewGuid().ToString("N")+".json"),ocrLayoutProfile);regionEditorStatus.Value="已保存隔离教程区域，真实设置未变更";return;}
        if(ocrBusy.Value)return;
        try{var result=await Platform.Files.PickFolderAsync(new FilePickerOptions{Title="选择新配置的保存目录"});
           if(!result.IsOk||result.Value?.Path is not {} dir)return;
@@ -95,6 +101,7 @@ public sealed partial class MainView
     }
     async Task TestOcrContactSheet()
     {
+        if(OriginalTourActive){Report("教程不会读取真实截图或修改真实OCR设置");return;}
         if(ocrBusy.Value||string.IsNullOrWhiteSpace(regionPreviewPath.Value))return;
         string path=regionPreviewPath.Value,models=ocrModelFolder.Value,lang=ocrLanguages.Value,lib=ocrLibraryPath.Value;var providerChoice=CaptureOcrProviderChoice();
         var layout=SmartBpRegionProfileCodec.Clone(ocrLayoutProfile);var cancellation=new CancellationTokenSource();bpCancellation=cancellation;ocrBusy.Value=true;
@@ -117,8 +124,8 @@ public sealed partial class MainView
     {
        if(!showOcrRegions.Value)return Card("识别区域配置",TourTarget(Btn("自定义七个识别区域",()=>{showOcrRegions.Value=true;SelectOcrRegion(editedOcrRegion.Value);}),"SmartBpExpandRegions"));
        _=regionLayoutRevision.Value;
-       double aspect=(double)previewW/Math.Max(1,previewH),viewW=Math.Min(600,360*aspect),viewH=viewW/aspect;
-       var overlay=new List<Node>{regionPreviewPath.Value.Length==0?Styled("column",FormattableString.Invariant($"width:{viewW}px;height:{viewH}px;background:#26303b;color:white;"),Tx("请选择本地比赛截图以预览区域。")):
+       double aspect=OriginalTourActive?1660d/934:(double)previewW/Math.Max(1,previewH),viewW=Math.Min(600,360*aspect),viewH=viewW/aspect;
+       var overlay=new List<Node>{(OriginalTourActive||regionPreviewPath.Value.Length==0)?Styled("column",FormattableString.Invariant($"width:{viewW}px;height:{viewH}px;background:#26303b;color:white;"),Tx("请选择本地比赛截图以预览区域。")):
            new Image{Source=ImageSource.FromFile(regionPreviewPath.Value),Style=FormattableString.Invariant($"position:absolute;left:0;top:0;width:{viewW}px;height:{viewH}px;object-fit:fill;")}};
        overlay.AddRange(Enum.GetValues<SmartBpRecognitionRegion>().Select(k=>RegionOverlay(k,viewW,viewH)));
        overlay.Add(RegionOverlay(editedOcrRegion.Value,viewW,viewH,true));

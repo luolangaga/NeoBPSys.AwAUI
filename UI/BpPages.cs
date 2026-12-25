@@ -59,7 +59,7 @@ public sealed partial class MainView
            SelectionChanged=obj=>{if(obj is MapV2 m)SetMap(m);}
         });
       var ban=Styled("card","padding:10px;margin-right:6px;gap:10px;",Styled("row","flex-wrap:nowrap;justify-content:space-between;gap:10px;align-items:center;",Styled("row","flex-wrap:nowrap;gap:10px;",new Text(Label("BanMap","地图禁用")){Class="title"},MapIconButton(Label("GlobalDisableMap","全局禁用地图"),AwA.FluentUI.Symbol.Cancel,()=>ShowModal(GlobalDialog))),TeamRow(mapBanTeam,"MapBanTeam")),Styled("wrap","gap:10px;",game.MapV2Dictionary.Values.Select(m=>MapBanButton(m,false)).ToArray()));
-      return Box("column",first,pick,ban);
+      return Box("column",first,TourTarget(pick,"MapSelectorPanel"),TourTarget(ban,"MapBanOperationBorder"));
     }
     Node CharacterTile(Character c,Action chosen,bool unavailable)
     {
@@ -70,7 +70,7 @@ public sealed partial class MainView
     static bool HasCharacter(IEnumerable<Character?> list,Character c)=>list.Any(v=>v?.ImageFileName==c.ImageFileName);
     async void BanCommit(Camp camp,int slot,Character? c,bool empty=false)
     {
-      try{if(empty)await selection.CommitEmptyBanAsync(camp,slot,false);else await selection.BanCharacterAsync(camp,slot,c,false);Refresh();}
+      try{if(empty)await selection.CommitEmptyBanAsync(camp,slot,false);else await selection.BanCharacterAsync(camp,slot,c,false);Refresh();if(!empty&&c is not null&&camp==Camp.Sur&&slot==0)OriginalTourSignal("CharacterSelector.SelectionConfirmed");}
       catch(Exception ex){Report(ex.Message);}
     }
     sealed class SelectorDraft { readonly State<string> text=new(""); public string Text{get=>text.Value;set=>text.Value=value;} public Character? Candidate; public Character? LastCommitted; public string? Error; }
@@ -107,7 +107,7 @@ public sealed partial class MainView
       combo.TextChanged=text=>{
         if(text.EndsWith(' ')&&text.Trim().Length>0){
           var candidate=selection.ResolveCharacter(text.Trim(),camp);
-          if(candidate!=null&&!disabled(candidate)){draft.Candidate=candidate;draft.Text=candidate.Name;draft.Error=null;combo.Text=candidate.Name;if(simple)Commit();else Refresh();return;}
+          if(candidate!=null&&!disabled(candidate)){draft.Candidate=candidate;draft.Text=candidate.Name;draft.Error=null;combo.Text=candidate.Name;if(key=="SurC0")OriginalTourSignal("CharacterSelector.SearchCommitted");if(simple)Commit();else Refresh();return;}
           draft.Error=BpLabel("CharacterSelectorSearchNoMatch","未找到可用角色");draft.Candidate=null;draft.Text=text.TrimEnd();combo.Text=draft.Text;Refresh();return;
         }
         combo.Text=text;draft.Text=text;draft.Candidate=null;draft.Error=null;
@@ -115,7 +115,7 @@ public sealed partial class MainView
       Node comboHost=new Div{Style="width:150px;height:35px;flex-shrink:0;",Children=[combo],OnKeyDown=e=>{if(!active||e.Key!="Enter"&&e.Key!="Tab")return;if(!string.IsNullOrWhiteSpace(draft.Text)||draft.LastCommitted is not null)Commit();if(e.Key=="Enter")e.PreventDefault();}};
       var confirm=new AwA.FluentUI.Button{Id=key+"Confirm",IsEnabled=active,Style="height:31px;width:74px;flex-shrink:0;align-self:flex-start;padding:0 8px;",Children=[Styled("row","flex-wrap:nowrap;justify-content:center;gap:8px;",new Text("✓"){Style="font-size:14px;"},new Text(AppLocale.Key("Common.Confirm","确认")))],OnClick=_=>Commit()};
       Node body=simple?comboHost:Styled("row","flex-wrap:nowrap;gap:10px;align-items:flex-start;height:145px;",Styled("column","gap:10px;width:150px;align-items:center;",comboHost,AssetPic(key.StartsWith("pick",StringComparison.Ordinal)?selected?.HeaderImage:selected?.HeaderImageSingleColor,100,100,"cover")),confirm);
-      return new Div{Key=draftKey,Style=$"display:flex;flex-direction:column;width:{(simple?150:234)}px;flex-shrink:0;gap:2px;margin:0 10px {(insidePlayer?0:10)}px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#e6bd30;height:13px;"},body]};
+      return new Div{Key=draftKey,Id=key=="SurC0"?"SurC0CharacterSelector":null,Style=$"display:flex;flex-direction:column;width:{(simple?150:234)}px;flex-shrink:0;gap:2px;margin:0 10px {(insidePlayer?0:10)}px 0;",Children=[new Text(draft.Error??" "){Style="font-size:11px;color:#e6bd30;height:13px;"},body]};
     }
     Node BanPage(Camp camp)
     {
@@ -138,7 +138,7 @@ public sealed partial class MainView
         if(camp==Camp.Sur){if(empty)await selection.CommitEmptySurvivorPickAsync(index,true);else await selection.SelectSurvivorAsync(index,c,true,recordGlobal.Value);}
         else if(empty)await selection.CommitEmptyHunterPickAsync(true);
         else await selection.SelectHunterAsync(c,true,recordGlobal.Value);
-        Refresh();
+        Refresh();if(camp==Camp.Sur&&game.SurPlayerList.All(p=>p.Character!=null))OriginalTourSignal("PickSurvivorSlotsCompleted");
       }catch(Exception ex){Report(ex.Message);}
     }
     async Task SwapPicks(int from,int to){

@@ -19,18 +19,24 @@ public sealed partial class MainView : Component
     readonly State<bool> dark=new(AwA.FluentUI.SystemAppearance.Current().IsDark), pane=new(true), isBo3=new(false), allowReselect=new(false), recordGlobal=new(true);
     readonly State<int> revision=new(0), viewportW=new(1010),viewportH=new(800),timerValue=new(0),guidanceStep=new(-1);
     readonly State<string> timerInput=new("30");
-    readonly PortableSharedDataService shared;
-    readonly PortableGameGuidanceService guidance;
-    readonly PortableMatchScoreService scoreService;
-    readonly PortableCharacterSelectionService selection;
+    readonly PortableSharedDataService liveShared;
+    PortableSharedDataService shared=>originalTourActive?tourSandbox!.Shared:liveShared;
+    readonly PortableGameGuidanceService liveGuidance;
+    PortableGameGuidanceService guidance=>originalTourActive?isolatedTourGuidance!:liveGuidance;
+    readonly PortableMatchScoreService liveScoreService;
+    PortableMatchScoreService scoreService=>originalTourActive?tourSandbox!.Score:liveScoreService;
+    readonly PortableCharacterSelectionService liveSelection;
+    PortableCharacterSelectionService selection=>originalTourActive?tourSandbox!.Selection:liveSelection;
     readonly PortableFrontedCharacterTransitionQueue characterTransitions;
-    readonly PortableMatchArchiveService archive;
+    readonly PortableMatchArchiveService liveArchive;
+    PortableMatchArchiveService archive=>originalTourActive?isolatedTourArchive!:liveArchive;
     Team home=>shared.HomeTeam; Team away=>shared.AwayTeam;
     Game game=>shared.CurrentGame;
     Dictionary<string,Character> characters = new();
     Func<Node>? modalContent;
     readonly State<bool> modalOpen=new(false);
-    Action? frontChanged;
+    Action? liveFrontChanged;
+    Action? frontChanged{get=>originalTourActive?isolatedTourFrontChanged:liveFrontChanged;set{if(originalTourActive)isolatedTourFrontChanged=value;else liveFrontChanged=value;}}
 
     static string ResolveFolder(string name){
        var path=Path.Combine(AppContext.BaseDirectory,name);
@@ -43,18 +49,18 @@ public sealed partial class MainView : Component
     public MainView(){
        ImageHelper.ResourceRoot=ResourceRoot;
        LoadSettings();LoadExtensionSettings();RestoreFrontPackage();locale.Value=PortableLanguagePolicy.DisplayLanguage(settings.CultureInfo);AppLocale.Load(ResolveFolder("Locales"),locale.Value);
-       shared=new PortableSharedDataService(settings,ResourceRoot,action=>Root?.Host?.Dispatcher?.Post(action),Report);
+       liveShared=new PortableSharedDataService(settings,ResourceRoot,action=>Root?.Host?.Dispatcher?.Post(action),Report);
        characterTransitions=new PortableFrontedCharacterTransitionQueue(shared,RunQueuedCharacterTransitionAsync,ResolveActiveCharacterBehaviorGuid,action=>{if(Root?.Host?.Dispatcher is {} dispatcher)dispatcher.Post(action);else action();},ex=>Report(ex.Message));
-       characterTransitions.Changed+=()=>frontChanged?.Invoke();
-       scoreService=new PortableMatchScoreService(shared); selection=new PortableCharacterSelectionService(shared,characterTransitions); archive=new PortableMatchArchiveService(shared);
-       guidance=new PortableGameGuidanceService(shared,Path.Combine(Path.GetDirectoryName(ResourceRoot)!,"GameRule.json"),NavigateGuidanceAction,Report,key=>AppLocale.Key(key,key));
+       characterTransitions.Changed+=()=>{if(!OriginalTourActive)liveFrontChanged?.Invoke();};
+       liveScoreService=new PortableMatchScoreService(shared); liveSelection=new PortableCharacterSelectionService(shared,characterTransitions); liveArchive=new PortableMatchArchiveService(shared);
+       liveGuidance=new PortableGameGuidanceService(shared,Path.Combine(Path.GetDirectoryName(ResourceRoot)!,"GameRule.json"),NavigateGuidanceAction,Report,key=>AppLocale.Key(key,key));
        SubscribeMotionBehaviorEvents();
        ReloadCharacters();
     }
     void ReloadCharacters(){characters=shared.SurCharaDict.Concat(shared.HunCharaDict).ToDictionary(e=>e.Key,e=>e.Value,StringComparer.Ordinal);}
     void PublishBehavior(string eventType,IReadOnlyDictionary<string,object?> data){
       NeoBPSys.AwAUI.Frontend.FrontedBehaviorRuntime.Publish(eventType,data,"AwAUI");
-      _=WebDispatchNativeBehaviorAsync(eventType,data,"AwAUI");
+      if(!OriginalTourActive)_=WebDispatchNativeBehaviorAsync(eventType,data,"AwAUI");
     }
     bool IsBo3()=>isBo3.Value;
     void Refresh(){revision.Value++;frontChanged?.Invoke();}
@@ -87,7 +93,7 @@ public sealed partial class MainView : Component
        ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof();
     }
     protected override void OnUnmount(){CancelPostGameRecognition();
-       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); scoreService.Dispose(); shared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
+       bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); liveScoreService.Dispose(); liveShared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
        if(Root is {} root){root.LayoutCompleted-=ResizeLayout;root.LayoutCompleted-=OnTourLayoutCompleted;}
        if(HostWindow is {} win){win.NonClientHitTest=null;win.ClosingRequested-=OnPrimaryClosingRequested;}
        ImageHelper.DispatchToUi=null;
@@ -176,11 +182,11 @@ public sealed partial class MainView : Component
       timerInputNode.TextChanged=value=>{timerInputNode.Text=value;timerInput.Value=value;};timerInputNode.SelectionChanged=value=>{string text=value?.ToString()??timerInput.Peek();timerInputNode.Text=text;timerInput.Value=text;};
       var countdown=Box("card timer",Tx("倒计时"),Styled("row","flex-wrap:nowrap;gap:10px;margin-top:12px;",timerInputNode,Btn("▷ 开始",StartTimer),Btn("□ 停止",StopTimer),new Text("预览："){Style="min-width:50px;white-space:nowrap;"},new Text(shared.RemainingSeconds){Style="min-width:24px;white-space:nowrap;"}));
       var format=Styled("card","width:312px;height:52px;padding:10px;justify-content:center;",Styled("row","flex-wrap:nowrap;gap:16px;",new Text("赛制："){Style="width:36px;min-width:36px;white-space:nowrap;"},new AwA.FluentUI.RadioButton("BO5"){GroupName="BoMode",IsChecked=!isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(false),Style="width:104px"},new AwA.FluentUI.RadioButton("BO3"){GroupName="BoMode",IsChecked=isBo3.Value,IsEnabled=!guidance.IsGuidanceStarted,Checked=()=>ChangeMode(true)}));
-      var progress=new AwA.FluentUI.ComboBox(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>ProgressName((GameProgress)i)).ToArray()){Style="width:215px;height:36px;",MaxDropDownHeight=190,IsEnabled=!guidance.IsGuidanceStarted,SelectedIndex=(int)game.GameProgress+1,SelectedIndexChanged=i=>{if(i>=0){game.GameProgress=(GameProgress)(i-1);Refresh();}}};
+      var progress=new AwA.FluentUI.ComboBox(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>ProgressName((GameProgress)i)).ToArray()){Style="width:215px;height:36px;",MaxDropDownHeight=190,IsEnabled=!guidance.IsGuidanceStarted,SelectedIndex=(int)game.GameProgress+1,SelectedIndexChanged=i=>{if(i>=0){game.GameProgress=(GameProgress)(i-1);Refresh();if(game.GameProgress==GameProgress.Game1FirstHalf)OriginalTourSignal("GameProgressSelected.Bo1FirstHalf");}}};
       var nodes=new List<Node>{TourTarget(summary,"TeamSummaryCard"),countdown,Btn("▣ 保存当前对局状态",()=>_ = SaveGame()),Btn("▱ 导入对局信息",()=>_ = ImportGame()),format,Tx("对局进度："),TourTarget(progress,"GameProgressComboBox")};
       if(!guidance.IsGuidanceStarted)nodes.Add(TourTarget(Btn("开始对局引导",()=>_ = RunGuidance(0)),"StartGameGuidanceButton"));
       var next=Btn("▷ 下一局（重置）",OpenNextRound);next.IsEnabled=!guidance.IsGuidanceStarted&&!ocrAutoApply.Value;nodes.Add(TourTarget(next,"NextGameButton"));
-      if(guidance.IsGuidanceStarted){nodes.Add(Btn("上一步",()=>_ = RunGuidance(-1)));nodes.Add(TourTarget(Btn("下一步",()=>_ = RunGuidance(1)),"NextGuidanceStepButton"));nodes.Add(TourTarget(Btn("结束引导",()=>guidance.StopGuidance()),"StopGameGuidanceButton"));}
+      if(guidance.IsGuidanceStarted){nodes.Add(TourTarget(Tx("当前步骤："+(guidance.GetRuntimeSnapshot().CurrentAction is {} action?AppLocale.Key(action.ToString(),action.ToString()):"—"),"subtitle"),"CurrentGuidanceStepTextBlock"));nodes.Add(Btn("上一步",()=>_ = RunGuidance(-1)));nodes.Add(TourTarget(Btn("下一步",()=>_ = RunGuidance(1)),"NextGuidanceStepButton"));nodes.Add(TourTarget(Btn("结束引导",()=>guidance.StopGuidance()),"StopGameGuidanceButton"));}
       return Box("global",nodes.ToArray());
     }
     Node PageContent(string id)=>id switch {
@@ -196,16 +202,16 @@ public sealed partial class MainView : Component
     string ProgressName(GameProgress p){int value=(int)p;if(value<0)return "自由对局";if(value>=10)return $"第5局加赛{(value%2==0?"上":"下")}半";if(isBo3.Value&&value>=6)return $"第3局加赛{(value%2==0?"上":"下")}半";return $"第{value/2+1}局{(value%2==0?"上":"下")}半";}
     void OpenProgress()=>ShowModal(()=>Box("column",Tx("对局进程","heading"),Row(Enumerable.Range(-1,isBo3.Value?9:13).Select(i=>Btn(ProgressName((GameProgress)i),()=>{game.GameProgress=(GameProgress)i;CloseModal();Refresh();})).ToArray()),Btn("取消",CloseModal)));
     void ChangeMode(bool value){if(isBo3.Value==value)return;Confirm("切换赛制","切换 BO3/BO5 会更新当前比分显示模式。",()=>{isBo3.Value=value;shared.IsBo3Mode=value;if(value&&(int)game.GameProgress>7)game.GameProgress=GameProgress.Free;scoreService.RefreshCurrentProgress();Refresh();});}
-    void NewRound(){shared.NewGame();Refresh();}
+    void NewRound(){shared.NewGame();Refresh();OriginalTourSignal("NewGameCreated");OriginalTourSignal("GameGuidance.NextGameClicked");}
     bool CanAdvanceRound()=>(int)game.GameProgress<(isBo3.Value?7:11);
     void AdvanceRound(){NewRound();if(CanAdvanceRound()){game.GameProgress=(GameProgress)((int)game.GameProgress+1);Refresh();}}
-    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(skipNextConfirm.Value){AdvanceRound();return;}var suppress=new State<bool>(false);ShowModal(()=>Box("column",Tx("开始下一局","heading"),Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),
+    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(!OriginalTourActive&&skipNextConfirm.Value){AdvanceRound();return;}var suppress=new State<bool>(false);ShowModal(()=>Box("column",Tx("开始下一局","heading"),Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),
         new AwA.FluentUI.CheckBox{Content="下次不再询问",IsChecked=suppress.Value,IsCheckedChanged=v=>suppress.Value=v==true},
-        Row(new AwA.FluentUI.Button("是",_=>{CloseModal();if(suppress.Peek()){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();}){IsEnabled=CanAdvanceRound(),IsAccent=true},
-           Btn("仅重置",()=>{CloseModal();if(suppress.Peek()){skipNextConfirm.Value=true;PersistSettings();}NewRound();}),Btn("点错了",CloseModal))));}
+        Row(new AwA.FluentUI.Button("是",_=>{CloseModal();if(suppress.Peek()&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();}){IsEnabled=CanAdvanceRound(),IsAccent=true},
+           Btn("仅重置",()=>{CloseModal();if(suppress.Peek()&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}NewRound();}),Btn("点错了",CloseModal))));}
     void StartTimer(){if(!int.TryParse(timerInput.Value,out var sec)||sec<1||sec>3600){Report("倒计时需为1–3600秒。");return;}shared.TimerStart(sec);}
     void StopTimer()=>shared.TimerStop();
-    async Task RunGuidance(int delta){try{string? result=delta==0?await guidance.StartGuidance():delta<0?await guidance.PrevStepAsync():await guidance.NextStepAsync();if(!string.IsNullOrEmpty(result))Report(result);Refresh();}catch(Exception ex){Report(ex.Message);}}
+    async Task RunGuidance(int delta){try{int before=guidance.GetRuntimeSnapshot().CurrentStepIndex;string? result=delta==0?await guidance.StartGuidance():delta<0?await guidance.PrevStepAsync():await guidance.NextStepAsync();if(!string.IsNullOrEmpty(result))Report(result);Refresh();if(delta>0&&guidance.GetRuntimeSnapshot().CurrentStepIndex!=before)OriginalTourSignal("GuidanceNextClicked");}catch(Exception ex){Report(ex.Message);}}
     void NavigateGuidanceAction(GameAction action){
       var snap=guidance.GetRuntimeSnapshot();
       if(snap.CurrentIndexes.Count>0)bpSlot.Value=snap.CurrentIndexes[0];
@@ -219,7 +225,7 @@ public sealed partial class MainView : Component
       case GameAction.DistributeChara:Go("pick");break;
       }
     }
-    async Task SaveGame(){
+    async Task SaveGame(){if(OriginalTourActive){Report("教程不保存真实比赛档案");return;}
       try{
         string? dir=customSaveDir.Value;
         if(settings.IsGameStateSaveDirectoryPromptSuppressed&&!string.IsNullOrWhiteSpace(dir)&&Directory.Exists(dir)){await SaveGameToDirectory(dir);return;}
@@ -232,15 +238,15 @@ public sealed partial class MainView : Component
               Btn("记住目录",()=>{CloseModal();settings.IsGameStateSaveDirectoryPromptSuppressed=true;PersistSettings();_ = SaveGameToDirectory(chosen);},"btn btn-primary"))));
       }catch(Exception ex){Report("保存失败："+ex.Message);}
     }
-    async Task SaveGameToDirectory(string directory){try{var target=await archive.SaveGameInfoAsync(directory);Report("已保存 "+target);}catch(Exception ex){Report("保存失败："+ex.Message);}}
-    async Task ImportGame(){
+    async Task SaveGameToDirectory(string directory){if(OriginalTourActive){Report("教程不保存真实比赛档案");return;}try{var target=await archive.SaveGameInfoAsync(directory);Report("已保存 "+target);}catch(Exception ex){Report("保存失败："+ex.Message);}}
+    async Task ImportGame(){if(OriginalTourActive){Report("教程不导入真实比赛档案");return;}
       try{var result=await Platform.Files.PickFilesAsync(new FilePickerOptions{Title="导入原版对局状态 JSON",AllowMultiple=false});if(!result.IsOk||result.Value?.FirstOrDefault() is not {} file)return;
          await using var stream=await file.OpenReadAsync();using var buffer=new MemoryStream();byte[] chunk=new byte[81920];int count;while((count=await stream.ReadAsync(chunk))>0){if(buffer.Length+count>32*1024*1024)throw new InvalidDataException("Game archive exceeds 32 MiB.");buffer.Write(chunk,0,count);}if(buffer.Length>32*1024*1024)throw new InvalidDataException("存档超过32MB。");
          byte[] originalBytes=buffer.ToArray();using(var json=System.Text.Json.JsonDocument.Parse(originalBytes)){if(json.RootElement.ValueKind!=System.Text.Json.JsonValueKind.Object)throw new InvalidDataException("不是对局存档 JSON。");}
          Confirm("导入对局状态","将按原版导入器读取选定文件的原始字节，替换当前内存对局，不修改源文件。",()=>_ = ImportGameBytes(originalBytes));
       }catch(Exception ex){Report("导入失败："+ex.Message);}
     }
-    async Task ImportGameBytes(byte[] originalBytes){
+    async Task ImportGameBytes(byte[] originalBytes){if(OriginalTourActive){Report("教程不导入真实比赛档案");return;}
       try{var dir=AppConstants.AppTempPath;Directory.CreateDirectory(dir);var temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".json");await File.WriteAllBytesAsync(temp,originalBytes);try{await shared.ImportGameAsync(temp);}finally{File.Delete(temp);}Refresh();Report("已导入对局。");}catch(Exception ex){Report("导入失败："+ex.Message);}
     }
 }

@@ -18,23 +18,24 @@ public sealed partial class MainView
  void OpenBehaviorEditor(string key,FrontedPackage? package)
  {
   try{
-   var doc=new FrontedBehaviorDocument(EditedBehaviorPath(key,package),key);
-   var window=new Window(new WindowOptions{Title="前台行为图 — "+key,Size=new Size(1180,720),Resizable=true});
-   window.Content=new BehaviorEditor(doc,LoadEditedLayout(key,package),key,path=>{
+   var doc=new FrontedBehaviorDocument(OriginalTourActive?Path.Combine(ResourceRoot,"FrontedBehaviors",key+".behaviors.json"):EditedBehaviorPath(key,package),key);
+   var window=new Window(new WindowOptions{Title="前台行为图 — "+key,Size=new Size(1180,720),Resizable=true,ShowActivated=!NeoApplication.CaptureTest,ShowInTaskbar=!NeoApplication.CaptureTest,StartupLocation=NeoApplication.CaptureTest?WindowStartupLocation.Manual:WindowStartupLocation.CenterScreen,Position=NeoApplication.CaptureTest?new Point(-6500,-4500):null});
+   window.Content=new BehaviorEditor(doc,OriginalTourActive?OriginalTourLayout(key):LoadEditedLayout(key,package),key,path=>{
+    if(OriginalTourActive)return;
     var index=OverrideIndex(OverrideScope(key+".behaviors",package?.PackageId));Directory.CreateDirectory(Path.GetDirectoryName(index)!);File.WriteAllText(index,path);
     InvalidateWebLayout();Report("已保存行为图；重新打开前台窗口应用。");
-   });window.Show();
+   },this);if(OriginalTourActive)isolatedTourBehaviorWindow=window;window.Show();
   }catch(Exception ex){Report("行为图打开失败："+ex.Message);}
  }
- sealed partial class BehaviorEditor(FrontedBehaviorDocument doc,FrontedLayout layout,string key,Action<string> saved):Component
+ sealed partial class BehaviorEditor(FrontedBehaviorDocument doc,FrontedLayout layout,string key,Action<string> saved,MainView? owner=null):Component
  {
   readonly State<int> revision=new(0);readonly State<int> setIndex=new(0),behaviorIndex=new(0),nodeIndex=new(0);
   readonly State<string> graphName=new("Graph"),status=new("");
   string propertyName="",propertyValue="",nodeX="0",nodeY="0";
   string controlName="",newBehaviorName="新行为",newKind="OneShot",newEvent="Guidance.StepChanged",newNodeType="action.animateProperty",sourceNode="",sourcePort="Out",targetPort="In",triggerName="Trigger",triggerJson="{}";
   string file=Path.Combine(AppConstants.AppDataPath,"CustomFrontedLayouts",key+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".behaviors.json");
-  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);doc.Changed+=OnDocumentChanged;SyncNodeDraft();}
-  protected override void OnUnmount()=>doc.Changed-=OnDocumentChanged;
+  protected override void OnMount(){if(Root?.Host is {} host)AwA.FluentUI.FluentControls.UseFluentUI(host);doc.Changed+=OnDocumentChanged;SyncNodeDraft();if(owner is {} o&&Root is {} r)r.LayoutCompleted+=o.OriginalStepMeasure;}
+  protected override void OnUnmount(){doc.Changed-=OnDocumentChanged;if(owner is {} o&&Root is {} r)r.LayoutCompleted-=o.OriginalStepMeasure;}
   void OnDocumentChanged(){SyncNodeDraft();revision.Value++;}
   static Node Label(string text)=>new Text(text){Style="font-size:12px;color:#24292f;"};
   static Node Button(string text,Action action,bool accent=false)=>new AwA.FluentUI.Button(text,_=>action()){IsAccent=accent};
@@ -93,11 +94,11 @@ public sealed partial class MainView
    edit.Add(Button("写入属性",()=>Attempt(()=>doc.SetNodeProperty(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value,propertyName,JsonNode.Parse(propertyValue)))));
    edit.Add(Field("节点 X",nodeX,s=>nodeX=s));edit.Add(Field("节点 Y",nodeY,s=>nodeY=s));
    edit.Add(Button("调整节点位置",()=>Attempt(()=>doc.MoveNode(setIndex.Value,behaviorIndex.Value,graphName.Value,nodeIndex.Value,double.Parse(nodeX,CultureInfo.InvariantCulture),double.Parse(nodeY,CultureInfo.InvariantCulture)))));
-   edit.Add(Field("另存新文件",file,s=>file=s));edit.Add(Button("保存行为",()=>Attempt(()=>{var p=Path.GetFullPath(file);if(!p.EndsWith(".behaviors.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("行为文件扩展名应为 .behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(p)!);doc.SaveNew(p);saved(p);status.Value="已另存："+p;file=Path.Combine(Path.GetDirectoryName(p)!,key+"-"+Guid.NewGuid().ToString("N")[..8]+".behaviors.json");})));
+   edit.Add(Field("另存新文件",file,s=>file=s));edit.Add(Button("保存行为",()=>Attempt(()=>{var p=owner?.OriginalTourActive==true?Path.Combine(owner.originalTourScratch!,key+"-"+Guid.NewGuid().ToString("N")+".behaviors.json"):Path.GetFullPath(file);if(!p.EndsWith(".behaviors.json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("行为文件扩展名应为 .behaviors.json");Directory.CreateDirectory(Path.GetDirectoryName(p)!);doc.SaveNew(p);saved(p);status.Value="已另存："+p;file=Path.Combine(Path.GetDirectoryName(p)!,key+"-"+Guid.NewGuid().ToString("N")[..8]+".behaviors.json");})));
    Node Panel(IEnumerable<Node> list,double width)=>new Div{Style=FormattableString.Invariant($"background:white;padding:10px;border-radius:7px;width:{width}px;overflow:auto;height:590px;"),Children=[Column(list.ToArray())]};
    return new Div{Style="display:flex;flex-direction:column;gap:10px;padding:14px;background:#edf1f5;width:100%;height:100%;",Children=[
-    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),Button("节点画布",OpenGraphCanvas),TourTarget(Button("帮助",()=>status.Value="选择控件与行为，切换图并用节点画布拖拽连接；右侧编辑节点参数。"),"BehaviorHelpButton"),..graphButtons]),
-    TourTarget(Row(Panel(choices,220),TourTarget(Panel(items,240),"BehaviorList"),Panel(nodeChoices,230),Panel(edit,360)),"BehaviorPanel"),Label(status.Value)]};
+    Row([new Text("原版 V1 行为设计器"){Style="font-size:20px;"},Button("撤销",()=>Attempt(doc.Undo)),Button("重做",()=>Attempt(doc.Redo)),TourTarget(Button("节点画布",OpenGraphCanvas),"BehaviorOpenGraphCanvas"),TourTarget(Button("帮助",()=>status.Value="选择控件与行为，切换图并用节点画布拖拽连接；右侧编辑节点参数。"),"BehaviorHelpButton"),..graphButtons]),
+    TourTarget(Row(Panel(choices,220),TourTarget(Panel(items,240),"BehaviorList"),Panel(nodeChoices,230),TourTarget(Panel(edit,360),"BehaviorActionEditor")),"BehaviorPanel"),Label(status.Value),owner?.BuildOriginalTourStep(Root)??new Fragment([])]};
   }
  }
 }

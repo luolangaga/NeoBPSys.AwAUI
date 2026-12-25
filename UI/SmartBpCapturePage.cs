@@ -21,6 +21,7 @@ public sealed partial class MainView
     }
     void StartPreviewCapture()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
        if(previewCaptureRunning.Value||ocrBusy.Value||forceSyncBusy.Value)return;
        if(selectedGameWindow is not {} window){Report("请先明确选择游戏窗口。");return;}
        var cancellation=new CancellationTokenSource();previewCaptureCancel=cancellation;previewCaptureRunning.Value=true;
@@ -44,12 +45,14 @@ public sealed partial class MainView
     void StopSmartBpCapture(){previewCaptureCancel?.Cancel();bpCancellation?.Cancel();forceSyncCancel?.Cancel();ocrAutoApply.Value=false;}
     async Task StartFullBpFlow()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
        if(forceSyncBusy.Value||ocrBusy.Value)return;
        previewCaptureCancel?.Cancel();if(previewCaptureLoop is {} preview)try{await preview;}catch{}
        await ForceOnOwnerAsync(async()=>{await StartContinuousBp();return true;});
     }
     void OpenOcrCapturePreview()
     {
+        if(OriginalTourActive){Report("教程不会采集真实游戏窗口；可查看原控件说明");return;}
        if(lastOcrCaptureFrame is not {} frame){Report("请先开始已选择窗口的采集。");return;}
        capturePreviewImage.Value=ImageSource.FromBytes(OcrFramePreview.Encode(frame));
        previewCaptureContent=()=>{var current=capturePreviewImage.Value;
