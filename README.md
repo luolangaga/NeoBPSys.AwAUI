@@ -53,6 +53,8 @@
 | ![队伍信息](docs/images/team-info.png) | ![前台窗口](docs/images/front-windows.png) |
 | **独立前台布局设计器（单自定义标题栏）** | **设置与贡献者名单（哈基毅第一）** |
 | ![前台布局设计器](docs/images/layout-editor.png) | ![贡献者名单](docs/images/contributors.png) |
+| **原生 Fluent 确认弹窗（ContentDialog）** | **前台行为图（深色原生节点图编辑器）** |
+| ![原生确认弹窗](docs/images/native-content-dialog.png) | ![前台行为图](docs/images/behavior-graph.png) |
 
 ---
 
@@ -64,11 +66,12 @@
 - **多前台窗口与独立布局设计器**：
   - 内置 8 套 v3 前台窗口（BP 主窗口、过场窗口、求生者/监管者游戏内比分、全局比分、赛后数据、BP 总览、地图 BP v2）；
   - 独立布局包导入、导出与切换，支持 `bpui` / ZIP / 7z 包及 PNG、TTF 资源导入；
-  - 独立前台编辑器窗口（扩展客户区单标题栏），提供控件列表、层级管理、画布缩放、属性面板、绑定编辑与三套前台行为图编辑。
+  - 独立前台编辑器窗口（扩展客户区单标题栏），提供控件列表、层级管理、单块缩放输入与预设菜单、属性面板与绑定编辑；画布支持触控板双指平移、捏合缩放与 `Ctrl + 滚轮` 缩放。
+  - 一体化深色前台行为图窗口（单标题栏）：左侧控件/行为/触发器与内联新增，中央直接内嵌原生节点图（自动归一化坐标并按视口适配缩放，支持双指平移与捏合/Ctrl 滚轮缩放），右侧属性编辑与底部合成比赛预览。
 - **WebRenderer 网页直播源**：内置 AOT 边车进程（`NeoBPSys.WebStream`）通过 Named Pipe 本地通信，提供 HTTP 页面供 OBS / 浏览器推流采集，支持实时状态同步与重连。Web 推流开关、端口与布局路由可在后台“前台管理 → Web 推流”中控制。
 - **SmartBP 智慧 BP 与赛后识别（Windows）**：支持窗口捕获（WGC）+ RapidOCR / Tesseract 本地模型识别，仅在用户明确选择的目标窗口与区域内执行连续识别；识别结果先进入 `Pending` 待确认槽，不直接篡改正式比赛状态。
 - **赛事计时与动效工具**：内置静态集成模块 `GameStopwatch`（导播计时器）、`MotionStudio`（动效工作室与动画编辑）、`Viewer3D`（3D 角色查看器）。
-- **FluentUI 界面与多语言**：采用组件库 `F.NavigationView` 左侧导航，汉堡按钮具备悬停/按下/松手的 `AnimatedIcon` Lottie 变形动画与侧栏开合动画；支持跟随系统/深色/浅色主题，保留原版简体中文、English、日本語多语言 `.resx` 资源。
+- **FluentUI 界面、原生弹窗与多语言**：采用组件库 `F.NavigationView` 左侧导航，汉堡按钮具备悬停/按下/松手的 `AnimatedIcon` Lottie 变形动画与侧栏开合动画；业务确认与提示统一使用组件库原生 `F.ContentDialog`（标题、正文与底部命令栏按钮）；支持跟随系统/深色/浅色主题，保留原版简体中文、English、日本語多语言 `.resx` 资源。
 
 ---
 

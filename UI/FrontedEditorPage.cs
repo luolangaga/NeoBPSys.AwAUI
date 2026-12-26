@@ -139,16 +139,26 @@ public sealed partial class MainView
   public void RequestClose(Action close){approveClose=close;pendingClose.Value=true;}
   bool IsDirty=>savedJson is not null&&!string.Equals(savedJson,document.Layout.Raw.GetRawText(),StringComparison.Ordinal);
   public void RequestWindowSwitch(string target,bool force=false){if(switchWindow is null||(!force&&target==key))return;if(IsDirty){pendingWindow.Value=target;return;}TrySwitchWindow(target);}
-  Node CloseConfirmation()=>new AwA.FluentUI.ContentDialog{IsOpen=true,IsOpenChanged=open=>{if(!open){pendingClose.Value=false;approveClose=null;}},Width=460,IsLightDismissEnabled=false,Content=Column(new Text("尚未保存布局"){Style="font-size:20px;font-weight:600;"},Label("关闭设计器前是否保存当前修改？"),Row(
-   new AwA.FluentUI.Button("保存并关闭",_=>{try{Save();var done=approveClose;approveClose=null;pendingClose.Value=false;done?.Invoke();}catch(Exception e){status.Value=e.Message;}}){Id="DesignerCloseSave"},
-   new AwA.FluentUI.Button("放弃修改",_=>{var done=approveClose;approveClose=null;pendingClose.Value=false;done?.Invoke();}){Id="DesignerCloseDiscard"},
-   new AwA.FluentUI.Button("取消",_=>{pendingClose.Value=false;approveClose=null;}){Id="DesignerCloseCancel"}),Label(status.Value))};
-  void TrySwitchWindow(string target){try{pendingWindow.Value=null;switchWindow?.Invoke(target);}catch(Exception e){status.Value=e.Message;}}
+  Node CloseConfirmation()
+  {
+   var done=approveClose;
+   var spec=new NativePromptDialogs.Prompt{Title="尚未保存布局",Content=PromptBody("关闭设计器前是否保存当前修改？"),PrimaryText="保存并关闭",SecondaryText="放弃修改",CloseText="取消",
+    PrimaryId="DesignerCloseSave",SecondaryId="DesignerCloseDiscard",CloseId="DesignerCloseCancel",
+    ValidatePrimary=()=>{try{Save();return true;}catch(Exception e){status.Value=e.Message;update.Value++;return false;}},
+    OnPrimary=()=>done?.Invoke(),OnSecondary=()=>done?.Invoke()};
+   return NativePromptDialogs.Build(spec,pendingClose.Value,open=>{if(!open&&!spec.Handled){pendingClose.Value=false;approveClose=null;}},()=>{pendingClose.Value=false;approveClose=null;},()=>Root);
+  }
+  Node PromptBody(string text){var list=new List<Node>{new Text(text){Style="font-size:14px;white-space:pre-wrap;"}};if(status.Value.Length>0)list.Add(new Text(status.Value){Style="font-size:12px;color:#d13438;white-space:pre-wrap;margin-top:8px;"});return new Div{Style="display:flex;flex-direction:column;gap:4px;",Children=[..list]};}
+  void TrySwitchWindow(string target){try{pendingWindow.Value=null;switchWindow?.Invoke(target);}catch(Exception e){status.Value=e.Message;update.Value++;}}
   Node WindowSelector(){var choices=windowChoices??new[]{(Key:key,Title:document.Layout.DisplayName())};int selected=Math.Max(0,Array.FindIndex(choices.ToArray(),item=>item.Key==key));var combo=new AwA.FluentUI.ComboBox(choices.Select(c=>c.Title).ToArray()){Id="DesignerWindowSelector",SelectedIndex=selected,Style="width:200px;"};combo.SelectedIndexChanged=i=>{combo.SelectedIndex=selected;if(i>=0&&i<choices.Count&&i!=selected)RequestWindowSwitch(choices[i].Key);};return combo;}
-  Node SwitchConfirmation(string target)=>new AwA.FluentUI.ContentDialog{IsOpen=true,IsOpenChanged=open=>{if(!open)pendingWindow.Value=null;},Width=460,IsLightDismissEnabled=false,Content=Column(new Text("尚未保存布局"){Style="font-size:20px;font-weight:600;"},Label("切换窗口前是否保存当前修改？"),Row(
-   new AwA.FluentUI.Button("保存并切换",_=>{try{Save();TrySwitchWindow(target);}catch(Exception e){status.Value=e.Message;}}){Id="DesignerSwitchSave"},
-   new AwA.FluentUI.Button("放弃修改",_=>TrySwitchWindow(target)){Id="DesignerSwitchDiscard"},
-   new AwA.FluentUI.Button("取消",_=>pendingWindow.Value=null){Id="DesignerSwitchCancel"}),Label(status.Value))};
+  Node SwitchConfirmation(string target)
+  {
+   var spec=new NativePromptDialogs.Prompt{Title="尚未保存布局",Content=PromptBody("切换窗口前是否保存当前修改？"),PrimaryText="保存并切换",SecondaryText="放弃修改",CloseText="取消",
+    PrimaryId="DesignerSwitchSave",SecondaryId="DesignerSwitchDiscard",CloseId="DesignerSwitchCancel",
+    ValidatePrimary=()=>{try{Save();return true;}catch(Exception e){status.Value=e.Message;update.Value++;return false;}},
+    OnPrimary=()=>TrySwitchWindow(target),OnSecondary=()=>TrySwitchWindow(target)};
+   return NativePromptDialogs.Build(spec,pendingWindow.Value!=null,open=>{if(!open&&!spec.Handled)pendingWindow.Value=null;},()=>pendingWindow.Value=null,()=>Root);
+  }
   string windowWidth="",windowHeight="",windowLeft="",windowTop="",windowColor="",canvasWidth="",canvasHeight="";
   readonly State<int> windowStretch=new(1);
   readonly State<bool> windowTransparent=new(true),windowTopmost=new(false),showWindowOptions=new(false);

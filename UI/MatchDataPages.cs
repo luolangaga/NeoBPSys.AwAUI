@@ -54,17 +54,15 @@ public sealed partial class MainView
             Root?.Host?.Dispatcher?.Post(()=>{
                 if(!Current()){Report("当前对局或队员已变化，未替换图片");return;}
                 var previous=modalOpen.Peek()?modalContent:null;
-                bool busy=false;
                 void Resume(){if(previous is not null)ShowModal(previous);else CloseModal();}
                 // Original TeamInfo compression workflow requires an explicit choice first.
                 // Do not decode, compress or write any managed copy until the user accepts.
-                ShowModal(()=>DataStack(Tx("压缩图片","heading"),
-                    Tx("所选图片超过队伍标志或选手照片的尺寸限制。可在保留原图的情况下压缩后应用。"),
-                    RawText($"{Path.GetFileName(inspected.FilePath)} · {inspected.Width} × {inspected.Height} · {validation.FileBytes/1024d:F0} KB","subtitle"),
-                    Tx($"图片限制：{FrontedLayoutLimits.MaxUiImageLongSide} px、{FrontedLayoutLimits.MaxUiImageBytes/1024d/1024d:F0} MiB。"),
-                    busy?new F.ProgressRing{IsIndeterminate=true,Diameter=20}:new F.Border(),
-                    DataRow(new F.Button(AppLocale.Text("取消"),_=>Resume()){Id="TeamImageCompressCancel",IsEnabled=!busy},
-                            new F.Button(AppLocale.Text("压缩并应用"),e=>{if(busy)return;busy=true;Refresh();_ = DataPrepareAndApplyImage(inspected,true,sourceGame,apply,stillValid,previous,true);}){Id="TeamImageCompressConfirm",IsAccent=true,IsEnabled=!busy})));
+                ShowNativePrompt(new NativePromptDialogs.Prompt{Title="压缩图片",
+                    Content=Box("column",Tx("所选图片超过队伍标志或选手照片的尺寸限制。可在保留原图的情况下压缩后应用。"),RawText($"{Path.GetFileName(inspected.FilePath)} · {inspected.Width} × {inspected.Height} · {validation.FileBytes/1024d:F0} KB","subtitle"),Tx($"图片限制：{FrontedLayoutLimits.MaxUiImageLongSide} px、{FrontedLayoutLimits.MaxUiImageBytes/1024d/1024d:F0} MiB。")),
+                    PrimaryText="压缩并应用",CloseText="取消",PrimaryId="TeamImageCompressConfirm",CloseId="TeamImageCompressCancel",
+                    ValidatePrimary=()=>true,
+                    OnPrimary=()=>_ = DataPrepareAndApplyImage(inspected,true,sourceGame,apply,stillValid,previous,true),
+                    OnClose=()=>Resume()});
             });
         }
         catch(Exception ex){Root?.Host?.Dispatcher?.Post(()=>Report("图片选择失败："+ex.Message));}
@@ -147,10 +145,10 @@ public sealed partial class MainView
     {
         if(!member.IsImageValid||!DataMemberPresent(member))return;
         var previous=modalContent;
-        void Resume(){if(previous is not null)ShowModal(previous);else CloseModal();}
-        ShowModal(()=>DataStack(Tx("移除照片","heading"),Tx("是否确认移除选手照片？原文件不会被删除。"),
-            DataRow(new F.Button(AppLocale.Text("取消"),_=>Resume()){Id="TeamMemberClearCancel"},
-                new F.Button(AppLocale.Text("移除照片"),_=>{if(DataMemberPresent(member))member.ImageUri=string.Empty;Resume();Refresh();}){Id="TeamMemberClearConfirm",IsAccent=true})));
+        ShowNativePrompt(new NativePromptDialogs.Prompt{Title="移除照片",Content=Tx("是否确认移除选手照片？原文件不会被删除。"),
+            PrimaryText="移除照片",CloseText="取消",PrimaryId="TeamMemberClearConfirm",CloseId="TeamMemberClearCancel",
+            OnPrimary=()=>{if(DataMemberPresent(member))member.ImageUri=string.Empty;if(previous is not null)ShowModal(previous);Refresh();},
+            OnClose=()=>{if(previous is not null)ShowModal(previous);}});
     }
     void DataMemberInfo(Member member)
     {

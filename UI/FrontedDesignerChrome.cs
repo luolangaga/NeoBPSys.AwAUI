@@ -64,8 +64,8 @@ public sealed partial class MainView
    validation=issues.ToArray();return validation;
   }
   void ShowValidation(){checkedRevision=-1;var result=ValidateEditor();editorNotice.Value=result.Length==0?"结构检查通过：控件类型、引用的可见图像及背景路径均可解析。":"结构检查发现 "+result.Length+" 项：\n"+string.Join("\n",result);}
-  Node NoticeDialog(string content)=>new F.ContentDialog{IsOpen=true,IsOpenChanged=open=>{if(!open)editorNotice.Value=null;},IsLightDismissEnabled=true,Width=560,Content=Column(new Text("前台编辑器"){Style="font-size:20px;font-weight:600;"},new Div{Style="max-height:340px;overflow:auto;",Children=[new Text(content){Style="white-space:pre-wrap;"}]},new F.Button("关闭",_=>editorNotice.Value=null){Id="DesignerNoticeClose"})};
-  void ShowEditorHelp()=>editorNotice.Value="画布操作：左键选中/拖动，Ctrl 多选，拖空白矩形框选，右键拖动画布，Shift 临时吸附。\n键盘：方向键微调，Shift+方向键快速微调，Ctrl+A 全选，Ctrl+Z 撤销，Ctrl+Y 重做。\n顶部布局/编辑/视图菜单支持保存、重新加载、复制粘贴、删除及缩放；底部百分比与滑块调整实际画布比例。\n切换窗口前请确认保存、取消或放弃。";
+  Node NoticeDialog(string content)=>NativePromptDialogs.Build(new NativePromptDialogs.Prompt{Title=content.StartsWith("结构检查",StringComparison.Ordinal)?"结构检查":"提示",Content=new Div{Style="max-height:340px;overflow:auto;white-space:pre-wrap;",Children=[new Text(content){Style="font-size:14px;white-space:pre-wrap;"}]},PrimaryText="确定",PrimaryId="DesignerNoticeClose",LightDismiss=true,Width=520},editorNotice.Value!=null,open=>{if(!open)editorNotice.Value=null;},()=>editorNotice.Value=null,()=>Root);
+  void ShowEditorHelp()=>editorNotice.Value="画布操作：左键选中/拖动，Ctrl 多选，拖空白矩形框选，右键拖动画布，Shift 临时吸附。\n触控板：双指上下/左右滑动平移画布，双指捏合缩放；按住 Ctrl 滚动滚轮也可围绕指针缩放。\n键盘：方向键微调，Shift+方向键快速微调，Ctrl+A 全选，Ctrl+Z 撤销，Ctrl+Y 重做。\n顶部布局/编辑/视图菜单支持保存、重新加载、复制粘贴、删除及缩放；底部百分比与滑块调整实际画布比例。\n切换窗口前请确认保存、取消或放弃。";
   void SetZoomPercent(double percent){if(!double.IsFinite(percent))return;Reactive.Batch(()=>{manualZoom.Value=Math.Clamp(percent,25,400)/100;fitZoom.Value=false;});}
   Node EditorToolbar()
   {
@@ -91,15 +91,28 @@ public sealed partial class MainView
   {
    public double Percent{get;set;}
    public Action<double>? Apply{get;set;}
-   readonly State<string> draft=new("");
+   string draftText="";
    double? seen;
    protected override bool PropsEqual(Component other)=>other is DesignerZoomInput n&&Percent==n.Percent&&Equals(Apply,n.Apply);
    protected override void AdoptProps(Component other){var n=(DesignerZoomInput)other;Percent=n.Percent;Apply=n.Apply;}
-   protected override Node Build(){
-    if(seen!=Percent){seen=Percent;draft.Value=$"{Percent:0.0}%";}
-    var combo=new F.ComboBox(ZoomPercents.Select(p=>$"{p:0}%").ToArray()){Id="DesignerZoomCombo",Style="width:112px;height:32px;",IsEditable=true,Text=draft.Value};
-    combo.SelectedIndexChanged=i=>{if(i>=0&&i<ZoomPercents.Length)Apply?.Invoke(ZoomPercents[i]);};
-    combo.TextChanged=value=>{combo.Text=value;draft.Value=value;if(value.EndsWith('%')&&double.TryParse(value.TrimEnd('%'),NumberStyles.Float,CultureInfo.InvariantCulture,out double p))Apply?.Invoke(p);};return combo;
+   static string FormatPercent(double value)=>Math.Abs(value-Math.Round(value))<0.05?Math.Round(value).ToString("0",CultureInfo.InvariantCulture)+"%":value.ToString("0.0",CultureInfo.InvariantCulture)+"%";
+   void CommitDraft(string? value)
+   {
+    string raw=(value??draftText).Trim();
+    if(raw.EndsWith('%'))raw=raw[..^1].Trim();
+    if(double.TryParse(raw,NumberStyles.Float,CultureInfo.InvariantCulture,out double p)&&p>=25&&p<=400)
+    {
+     draftText=FormatPercent(p);
+     Apply?.Invoke(p);
+    }
+    else draftText=FormatPercent(Percent);
+   }
+   protected override Node Build()
+   {
+    if(seen!=Percent){seen=Percent;draftText=FormatPercent(Percent);}
+    var box=new F.TextBox{Id="DesignerZoomTextBox",Text=draftText,PlaceholderText="100%",ShowDeleteButton=false,Style="width:78px;height:30px;min-height:30px;",TextChanged=value=>draftText=value};
+    var menu=new F.MenuFlyout("▾",ZoomPercents.Select(p=>new F.MenuFlyoutItem($"{p:0}%",()=>Apply?.Invoke(p))).ToArray()){TriggerAriaLabel="选择缩放档位"};
+    return new Div{Id="DesignerZoomCombo",Style="width:118px;height:32px;display:flex;flex-direction:row;align-items:center;gap:2px;flex-shrink:0;flex-wrap:nowrap;",OnKeyDown=e=>{if(e.Key.Equals("Enter",StringComparison.OrdinalIgnoreCase)){CommitDraft(draftText);e.PreventDefault();e.StopPropagation();}},Children=[box,menu]};
    }
   }
   Node EditorFooter(FrontedLayout layout,double scale)

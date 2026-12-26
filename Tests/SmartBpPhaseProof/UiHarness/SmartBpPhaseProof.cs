@@ -17,7 +17,7 @@ public sealed partial class MainView
            async Task Ui(Func<Task> action){var t=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);dispatcher.Post(async()=>{try{await action();t.SetResult();}catch(Exception e){t.SetException(e);}});await t.Task.WaitAsync(TimeSpan.FromSeconds(12));}
            Task Do(Action a)=>Ui(()=>{a();return Task.CompletedTask;});
            void Check(bool ok,string label){if(!ok)throw new InvalidOperationException(label);File.AppendAllText(Path.Combine(output,"proof.txt"),"PASS "+label+Environment.NewLine);}
-           Element? Find(string id)=>FindTourElement(Root!.RootElement,e=>e.Id==id);
+           Element? Find(string id)=>FindTourElement(Root!.RootElement,e=>e.Id==id||e.GetAttribute("id")==id);
            void ClickNow(Element? el,string name){if(el==null)throw new InvalidOperationException("Missing "+name);var root=Root!;var r=el.GetBoundingClientRect();var center=new Point(r.X+r.Width/2,r.Y+r.Height/2);var hit=root.Input.HitTester?.HitTest(center);bool within=false;for(var p=hit;p!=null;p=p.Parent)if(ReferenceEquals(p,el)){within=true;break;}Check(within,"pointer hit "+name);
              root.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.Zero));
              root.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Down,PointerType.Mouse,1,center,PointerButtons.Left,PointerButtons.Left,KeyModifiers.None,TimeSpan.FromMilliseconds(1)));

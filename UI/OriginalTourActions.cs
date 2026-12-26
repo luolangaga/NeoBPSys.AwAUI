@@ -145,7 +145,19 @@ public sealed partial class MainView
       if(sb.Shared.CurrentGame.GameProgress==GameProgress.Free){sb.Shared.CurrentGame.GameProgress=GameProgress.Game1FirstHalf;isBo3.Value=false;Refresh();}
      }
     }
-    return !((owner is "FrontedDesignerWindow" or "BehaviorPanelView" or "FrontedBehaviorAnimationEditorWindow")&&nativeDesignerWindow is null);
+    if(owner=="BehaviorPanelView"&&(isolatedTourBehaviorWindow is null||isolatedTourBehaviorWindow.IsClosed)){
+     if(nativeDesignerWindow is null||nativeDesignerWindow.IsClosed)OpenNativeLayoutEditor("BpWindow");
+     OpenBehaviorEditor("BpWindow",null);
+    }
+    if(owner=="FrontedBehaviorAnimationEditorWindow"&&(isolatedTourAnimationWindow is null||isolatedTourAnimationWindow.IsClosed)){
+     OpenTourStandaloneAnimationWindow();
+    }
+    return owner switch{
+     "FrontedDesignerWindow"=>nativeDesignerWindow is not null&&!nativeDesignerWindow.IsClosed,
+     "BehaviorPanelView"=>isolatedTourBehaviorWindow is not null&&!isolatedTourBehaviorWindow.IsClosed,
+     "FrontedBehaviorAnimationEditorWindow"=>isolatedTourAnimationWindow is not null&&!isolatedTourAnimationWindow.IsClosed,
+     _=>true
+    };
    },ct);
    if(!ready)return false;await AwaitOriginalTourLayout(ct);
   }

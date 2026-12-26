@@ -84,13 +84,22 @@ public sealed partial class MainView : Component
       finally{dispatcher.Post(()=>pinInFlight=false);}
     }
     void Go(string target,bool animate=true){OnPostGameNavigating(target);GoBackendFrame(target,animate);notice.Value="";}
-    void ShowModal(Func<Node> content){OnPostGameModalOpening(content);CaptureClassicModalOwner();modalContent=content;if(modalOpen.Peek())revision.Value++;else modalOpen.Value=true;}
+    NativePromptDialogs.Prompt? nativePromptDialog;
+    void ShowModal(Func<Node> content){nativePromptDialog=null;OnPostGameModalOpening(content);CaptureClassicModalOwner();modalContent=content;if(modalOpen.Peek())revision.Value++;else modalOpen.Value=true;}
+    void ShowNativePrompt(NativePromptDialogs.Prompt prompt)
+    {
+        ShowModal(()=>new Fragment());
+        nativePromptDialog=prompt;
+        revision.Value++;
+    }
+    void ShowNativePrompt(string title,string description,string primaryText,string closeText,Action onPrimary,string primaryId="ConfirmAcceptButton",string closeId="ConfirmCancelButton",string? secondaryText=null,Action? onSecondary=null,string? secondaryId=null)
+        =>ShowNativePrompt(new NativePromptDialogs.Prompt{Title=title,Content=Tx(description),PrimaryText=primaryText,CloseText=closeText,OnPrimary=onPrimary,PrimaryId=primaryId,CloseId=closeId,SecondaryText=secondaryText,OnSecondary=onSecondary,SecondaryId=secondaryId});
     void CloseModal(){OnPostGameModalClosed();modalOpen.Value=false;Root?.Host?.Dispatcher?.Post(ProcessPendingBpuiActivation);}
-    void Confirm(string title, string description,Action confirm)=>ShowModal(()=>Box("column",Tx(title,"heading"),Tx(description),Row(TourTarget(Btn("取消",CloseModal),"ConfirmCancelButton"),TourTarget(Btn("确认",()=>{CloseModal();confirm();},"btn btn-primary"),"ConfirmAcceptButton"))));
+    void Confirm(string title, string description,Action confirm)=>ShowNativePrompt(title,description,"确认","取消",confirm);
     protected override void OnMount(){
        if(Root is {} root){root.LayoutCompleted+=ResizeLayout;root.LayoutCompleted+=OnTourLayoutCompleted;root.LayoutCompleted+=StampBackendNavigationIds;if(root.Host is {} host){AwA.FluentUI.FluentControls.UseFluentUI(host);ApplyTheme();}}
        if(HostWindow is {} win){win.NonClientHitTest=TitleHitTest;win.ClosingRequested+=OnPrimaryClosingRequested;}
-       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof(); BeginShellPolishProof(); BeginTeamNameTourProof();
+       ImageHelper.DispatchToUi=action=>Root?.Host?.Dispatcher?.Post(action); Root?.Host?.Dispatcher?.Post(HandlePackageActivation); _=InitializeAnnouncementCache(); _=InitializeProductTourAsync(); BeginHostInputProof(); BeginSmartBpInputProof(); BeginModalWorkflowProof(); BeginClassicStartupProof(); BeginFrontLayoutWebProof();BeginStaticExtensionProof(); BeginShellPolishProof(); BeginTeamNameTourProof(); BeginMigrationPolishProof();
     }
     protected override void OnUnmount(){CancelPostGameRecognition();
        bpCancellation?.Cancel(); previewCaptureCancel?.Cancel(); forceSyncCancel?.Cancel(); DisposeBpuiActivation(); DisposeTourSpotlight(); DisposeProductTour(); characterTransitions.Dispose(); CloseClassicWindows(); liveScoreService.Dispose(); liveShared.Dispose(); DisposeStaticExtensions(); _=StopWebStream(); foreach(var window in frontWindows.Values.ToArray())try{FrontedWindowHost.Close(window);}catch{} frontWindows.Clear();
@@ -143,7 +152,8 @@ public sealed partial class MainView : Component
        Node? content=ClassicStartupRequested?null:BackendFrame();
        var children=ClassicStartupRequested?new List<Node>{TitleBar(),BuildClassicPrimaryShell()}:new List<Node>{TitleBar(),GlobalStrip(),NavigationPane(content!)};
        if(!string.IsNullOrWhiteSpace(notice.Value))children.Insert(ClassicStartupRequested?1:2,new AwA.FluentUI.InfoBar{IsOpen=true,Message=notice.Value,Severity=AwA.FluentUI.InfoBarSeverity.Informational,IsOpenChanged=open=>{if(!open)notice.Value="";}});
-       if(ShouldRenderPrimaryModal&&modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=isModalOpen,IsOpenChanged=open=>{if(!open)OnPostGameModalClosed();modalOpen.Value=open;},Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
+       if(ShouldRenderPrimaryModal&&nativePromptDialog is {} np)children.Add(NativePromptDialogs.Build(np,isModalOpen,open=>{if(!open){if(modalOpen.Peek())OnPostGameModalClosed();modalOpen.Value=false;}},()=>{CloseModal();},()=>Root,()=>{if(ReferenceEquals(nativePromptDialog,np)&&!modalOpen.Peek()){nativePromptDialog=null;modalContent=null;revision.Value++;}}));
+       else if(ShouldRenderPrimaryModal&&modalContent is {} make)children.Add(new AwA.FluentUI.ContentDialog{IsOpen=isModalOpen,IsOpenChanged=open=>{if(!open)OnPostGameModalClosed();modalOpen.Value=open;},Closed=_=>{if(!modalOpen.Value){modalContent=null;revision.Value++;}},Content=make(),IsLightDismissEnabled=false,Width=Math.Min(720,width-48)});
        children.Add(PrimaryExitDialog());
        children.Add(BuildTourSpotlight());
        return Styled(dark.Value?"app app-dark":"app",$"width:{width}px;height:{height}px;",children.ToArray());
@@ -205,10 +215,10 @@ public sealed partial class MainView : Component
     void NewRound(){shared.NewGame();Refresh();OriginalTourSignal("NewGameCreated");OriginalTourSignal("GameGuidance.NextGameClicked");}
     bool CanAdvanceRound()=>(int)game.GameProgress<(isBo3.Value?7:11);
     void AdvanceRound(){NewRound();if(CanAdvanceRound()){game.GameProgress=(GameProgress)((int)game.GameProgress+1);Refresh();}}
-    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(!OriginalTourActive&&skipNextConfirm.Value){AdvanceRound();return;}var suppress=new State<bool>(false);ShowModal(()=>Box("column",Tx("开始下一局","heading"),Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),
-        new AwA.FluentUI.CheckBox{Content="下次不再询问",IsChecked=suppress.Value,IsCheckedChanged=v=>suppress.Value=v==true},
-        Row(new AwA.FluentUI.Button("是",_=>{CloseModal();if(suppress.Peek()&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();}){IsEnabled=CanAdvanceRound(),IsAccent=true},
-           Btn("仅重置",()=>{CloseModal();if(suppress.Peek()&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}NewRound();}),Btn("点错了",CloseModal))));}
+    void OpenNextRound(){if(guidance.IsGuidanceStarted||ocrAutoApply.Value)return;if(!OriginalTourActive&&skipNextConfirm.Value){AdvanceRound();return;}bool suppress=false;
+        ShowNativePrompt(new NativePromptDialogs.Prompt{Title="开始下一局",Content=Box("column",Tx("是否重置并进入下一局？保留队伍、地图及整场比分。"),new AwA.FluentUI.CheckBox{Content="下次不再询问",IsChecked=false,IsCheckedChanged=v=>suppress=v==true}),PrimaryText="是",SecondaryText="仅重置",CloseText="点错了",IsPrimaryEnabled=CanAdvanceRound(),
+            OnPrimary=()=>{if(suppress&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}AdvanceRound();},
+            OnSecondary=()=>{if(suppress&&!OriginalTourActive){skipNextConfirm.Value=true;PersistSettings();}NewRound();}});}
     void StartTimer(){if(!int.TryParse(timerInput.Value,out var sec)||sec<1||sec>3600){Report("倒计时需为1–3600秒。");return;}shared.TimerStart(sec);}
     void StopTimer()=>shared.TimerStop();
     async Task RunGuidance(int delta){try{int before=guidance.GetRuntimeSnapshot().CurrentStepIndex;string? result=delta==0?await guidance.StartGuidance():delta<0?await guidance.PrevStepAsync():await guidance.NextStepAsync();if(!string.IsNullOrEmpty(result))Report(result);Refresh();if(delta>0&&guidance.GetRuntimeSnapshot().CurrentStepIndex!=before)OriginalTourSignal("GuidanceNextClicked");}catch(Exception ex){Report(ex.Message);}}
@@ -233,9 +243,9 @@ public sealed partial class MainView : Component
         if(!result.IsOk||result.Value is null)return;dir=result.Value.Path;
         if(string.IsNullOrWhiteSpace(dir)||!Directory.Exists(dir))throw new InvalidOperationException("请选择已有的本地目录");
         var chosen=dir;customSaveDir.Value=chosen;
-        ShowModal(()=>Box("column",Tx("保存对局状态","heading"),Tx("以后不再询问保存目录？本次仍会保存到："+chosen),
-          Row(Btn("每次询问",()=>{CloseModal();settings.IsGameStateSaveDirectoryPromptSuppressed=false;PersistSettings();_ = SaveGameToDirectory(chosen);}),
-              Btn("记住目录",()=>{CloseModal();settings.IsGameStateSaveDirectoryPromptSuppressed=true;PersistSettings();_ = SaveGameToDirectory(chosen);},"btn btn-primary"))));
+        ShowNativePrompt(new NativePromptDialogs.Prompt{Title="保存对局状态",Content=Tx("以后不再询问保存目录？本次仍会保存到："+chosen),PrimaryText="记住目录",CloseText="每次询问",
+          OnPrimary=()=>{settings.IsGameStateSaveDirectoryPromptSuppressed=true;PersistSettings();_ = SaveGameToDirectory(chosen);},
+          OnClose=()=>{settings.IsGameStateSaveDirectoryPromptSuppressed=false;PersistSettings();_ = SaveGameToDirectory(chosen);}});
       }catch(Exception ex){Report("保存失败："+ex.Message);}
     }
     async Task SaveGameToDirectory(string directory){if(OriginalTourActive){Report("教程不保存真实比赛档案");return;}try{var target=await archive.SaveGameInfoAsync(directory);Report("已保存 "+target);}catch(Exception ex){Report("保存失败："+ex.Message);}}

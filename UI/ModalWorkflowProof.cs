@@ -11,7 +11,7 @@ public sealed partial class MainView
         _=Task.Run(async()=>{
           async Task Ui(Action action){var t=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);dispatcher.Post(()=>{try{action();t.SetResult();}catch(Exception e){t.SetException(e);}});await t.Task.WaitAsync(TimeSpan.FromSeconds(10));}
           void Check(bool ok,string msg){if(!ok)throw new InvalidOperationException(msg);File.AppendAllText(Path.Combine(output,"proof.txt"),"PASS "+msg+Environment.NewLine);}
-          Element? FindId(string id)=>FindTourElement(Root!.RootElement,e=>e.Id==id);
+          Element? FindId(string id)=>FindTourElement(Root!.RootElement,e=>e.Id==id||e.GetAttribute("id")==id);
           void Click(Element? e){if(e is null)throw new InvalidOperationException("Actual target missing");var root=Root!;var r=e.GetBoundingClientRect();var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);var hit=root.Input.HitTester?.HitTest(point);bool within=false;for(var h=hit;h!=null;h=h.Parent)if(ReferenceEquals(h,e)){within=true;break;}Check(within,"actual native button hit-test");root.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,point,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.Zero));root.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Down,PointerType.Mouse,1,point,PointerButtons.Left,PointerButtons.Left,KeyModifiers.None,TimeSpan.FromMilliseconds(1)));root.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Up,PointerType.Mouse,1,point,PointerButtons.Left,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(2)));}
           Element? NoticeClose()=>FindTourElement(Root!.RootElement,e=>e.HasClass("af-info-close"));
           try{
