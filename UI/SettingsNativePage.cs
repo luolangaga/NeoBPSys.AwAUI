@@ -21,7 +21,7 @@ public sealed partial class MainView {
  }
  static string SLocale(string key,string fallback)=>AppLocale.Key(key,fallback);
  Node SLink(string label,string url)=>new F.HyperlinkButton(label,url){OnNavigate=uri=>_=Platform.Launcher.LaunchUriAsync(uri)};
- string AuthorDetailsText()=>locale.Value switch{"en-US"=>"Author: 哈基毅","ja-JP"=>"作者：哈基毅",_=>"软件作者：哈基毅"};
+ string AuthorDetailsText()=>locale.Value switch{"en-US"=>"Author: 哈基毅力","ja-JP"=>"作者：哈基毅力",_=>"软件作者：哈基毅力"};
  Node SettingsAboutCard(){
   var header=Styled("column","min-height:82px;justify-content:center;gap:6px;",Tx("neo-bpsys-wpf · AwAUI"),Tx(AuthorDetailsText(),"subtitle"));
   return SExpander("SettingsAbout",header,settingsAboutOpen,Styled("column","gap:12px;",
@@ -43,7 +43,7 @@ public sealed partial class MainView {
   string originalAuthorRole=locale.Value switch{"en-US"=>"Original author · Lead WPF developer","ja-JP"=>"原作者 · 元ソフト主要開発者",_=>"原作者 · 软件主要作者"};
   return SExpander("SettingsContributors",SLocale("Settings.ContributorList","贡献者名单"),settingsContributorsOpen,
    Box("column",
-    SettingsContributor("", "哈基毅", mainAuthorRole, brandAvatar),
+    SettingsContributor("", "哈基毅力", mainAuthorRole, brandAvatar),
     SettingsContributor("plfjy.png","零风PLFJY",originalAuthorRole),
     SettingsContributor("zack.jpg","Zack","测试 · 对局引导 · 多语言 · 使用文档"),
     SettingsContributor("tianqi.jpg","天启","插件系统"),

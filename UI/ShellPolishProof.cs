@@ -301,7 +301,7 @@ public sealed partial class MainView
                     var about = FindIn(RootElement(), e => e.GetAttribute("id") == "SettingsAbout")!;
                     Check(TextLeaves(about, AuthorDetailsText()).Count > 0, "settings About header shows Author Hajiyi");
                     Check(TextLeaves(RootElement(), "软件作者：零风PLFJY").Count == 0, "old Zero PLFJY author line removed from header");
-                    string[] order = ["哈基毅", "零风PLFJY", "Zack", "天启", "张之律", "tp"];
+                    string[] order = ["哈基毅力", "零风PLFJY", "Zack", "天启", "张之律", "tp"];
                     double lastY = double.MinValue;
                     Element? hajiyiNameEl = null;
                     foreach (var name in order)
@@ -311,7 +311,7 @@ public sealed partial class MainView
                         Info($"Contributor {name} Y={r.Y:F1}");
                         Check(r.Y > lastY, $"contributor order: {name} is below previous contributor");
                         lastY = r.Y;
-                        if (name == "哈基毅") hajiyiNameEl = el;
+                        if (name == "哈基毅力") hajiyiNameEl = el;
                     }
                     Check(hajiyiNameEl is not null, "Hajiyi contributor row rendered");
                     Element? rowContainer = hajiyiNameEl;

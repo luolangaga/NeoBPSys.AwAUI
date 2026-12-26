@@ -38,7 +38,7 @@
 **Neo BP System（AwAUI 原生版）** 是 `neo-bpsys-wpf` 的跨平台 UI 与 Native AOT 重构版本，将原有 WPF 桌面体验迁移到跨平台原生渲染框架 **AwAUI**，界面控件采用 **AwA FluentUI**（Fluent Design 风格），并直接编译为 **Native AOT** 原生机器码，无需在目标机器预装 .NET 运行时。
 
 - **原项目**：[PLFJY/neo-bpsys-wpf](https://github.com/PLFJY/neo-bpsys-wpf/)（锁定参考提交：`27d200c337f938e8930b343eb35ee2c12aa6bc7f`）
-- **软件作者**：**哈基毅**（[@luolangaga](https://github.com/luolangaga)）—— 负责本版 AwAUI 原生移植、界面重构与持续维护
+- **软件作者**：**哈基毅力**（[@luolangaga](https://github.com/luolangaga)）—— 负责本版 AwAUI 原生移植、界面重构与持续维护
 - **原软件主要作者**：[零风PLFJY](https://github.com/PLFJY)
 - **原版使用文档**：[https://docs.bpsys.plfjy.top/](https://docs.bpsys.plfjy.top/)
 
@@ -51,7 +51,7 @@
 | 队伍信息与 BP 后台（组件库 NavigationView 侧栏） | 前台窗口与布局方案管理 |
 | :---: | :---: |
 | ![队伍信息](docs/images/team-info.png) | ![前台窗口](docs/images/front-windows.png) |
-| **独立前台布局设计器（单自定义标题栏）** | **设置与贡献者名单（哈基毅第一）** |
+| **独立前台布局设计器（单自定义标题栏）** | **设置与贡献者名单（哈基毅力第一）** |
 | ![前台布局设计器](docs/images/layout-editor.png) | ![贡献者名单](docs/images/contributors.png) |
 | **原生 Fluent 确认弹窗（ContentDialog）** | **前台行为图（深色原生节点图编辑器）** |
 | ![原生确认弹窗](docs/images/native-content-dialog.png) | ![前台行为图](docs/images/behavior-graph.png) |
@@ -265,12 +265,12 @@ NeoBPSys.AwAUI/
 ## 作者与鸣谢
 
 ### 软件作者（本版）
-- **哈基毅**（[@luolangaga](https://github.com/luolangaga)）—— 软件作者 · AwAUI 原生移植与维护
+- **哈基毅力**（[@luolangaga](https://github.com/luolangaga)）—— 软件作者 · AwAUI 原生移植与维护
 
 ### 贡献者名单（与程序内“设置 → 贡献者名单”一致）
 | 成员 | 贡献说明 |
 | --- | --- |
-| **哈基毅** | 软件作者 · AwAUI 原生移植与维护 |
+| **哈基毅力** | 软件作者 · AwAUI 原生移植与维护 |
 | **零风PLFJY** | 原作者 · 软件主要作者 |
 | **Zack** | 测试 · 对局引导 · 多语言 · 使用文档 |
 | **天启** | 插件系统 |

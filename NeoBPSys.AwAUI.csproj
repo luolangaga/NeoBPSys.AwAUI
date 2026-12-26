@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Authors>哈基毅力</Authors>
+    <Company>哈基毅力</Company>
+    <Product>Neo BP System · AwAUI</Product>
+    <Description>AwAUI Native AOT port of PLFJY/neo-bpsys-wpf.</Description>
+    <Copyright>Original neo-bpsys-wpf contributors; AwAUI port: 哈基毅力. GPL-3.0.</Copyright>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <TargetFramework>net10.0</TargetFramework><OutputType>WinExe</OutputType>
     <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <AwAUIUseMarkup>false</AwAUIUseMarkup><RuntimeIdentifier>win-x64</RuntimeIdentifier>
