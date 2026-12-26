@@ -14,6 +14,10 @@ on:
         description: 'Platforms to build: all, or comma-separated keys (win-x64,osx-arm64,osx-x64,linux-x64)'
         required: false
         default: 'all'
+      arm64_runner:
+        description: 'Optional runner label override for osx-arm64 (e.g. macos-15-intel for cross-arch build when macos-15 queue times out)'
+        required: false
+        default: 'macos-15'
 
 permissions:
   contents: write
@@ -29,10 +33,12 @@ jobs:
         shell: pwsh
         env:
           PLATFORMS: ${{ inputs.platforms }}
+          ARM64_RUNNER: ${{ inputs.arm64_runner }}
         run: |
+          $armOs = if ([string]::IsNullOrWhiteSpace($env:ARM64_RUNNER)) { 'macos-15' } else { $env:ARM64_RUNNER }
           $all = @(
             @{ key = 'win-x64'; os = 'windows-latest'; rid = 'win-x64'; platform = 'windows' },
-            @{ key = 'osx-arm64'; os = 'macos-15'; rid = 'osx-arm64'; platform = 'macos' },
+            @{ key = 'osx-arm64'; os = $armOs; rid = 'osx-arm64'; platform = 'macos' },
             @{ key = 'osx-x64'; os = 'macos-15-intel'; rid = 'osx-x64'; platform = 'macos' },
             @{ key = 'linux-x64'; os = 'ubuntu-latest'; rid = 'linux-x64'; platform = 'linux' }
           )
